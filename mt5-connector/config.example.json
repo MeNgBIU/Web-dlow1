@@ -1,0 +1,31 @@
+{
+  "mode": "live",
+  "site_url": "https://REPLACE-WITH-YOUR-WEBSITE.example",
+  "secret_file": "worker.secret",
+  "slots_root": "slots",
+  "evidence_wait_seconds": 60,
+  "servers": [
+    {
+      "key": "lirunex-demo",
+      "broker": "Lirunex",
+      "server": "LirunexLimited-Demo",
+      "type": "demo",
+      "verified": false,
+      "server_timezone": "",
+      "timezone_verified": false
+    },
+    {
+      "key": "exness-demo",
+      "broker": "Exness",
+      "server": "Exness-MT5Trial8",
+      "type": "demo",
+      "verified": false,
+      "server_timezone": "",
+      "timezone_verified": false
+    }
+  ],
+  "slots": [
+    { "id": "slot-1", "servers": ["lirunex-demo"] },
+    { "id": "slot-2", "servers": ["exness-demo"] }
+  ]
+}

@@ -1,0 +1,4 @@
+MetaTrader5==5.0.6231
+cryptography==51.0.1
+psutil==7.2.2
+tzdata==2026.6

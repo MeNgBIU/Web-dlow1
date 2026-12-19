@@ -1,0 +1,20 @@
+node_modules/
+.next/
+data/
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
+reference/raw/*.js
+
+# local MT5 bridge test copy: virtual env created by Start.cmd
+tools/mt5-bridge-local/.venv/
+tools/mt5-bridge-local/__pycache__/
+
+# self-hosted MT5 connector: virtual env, slot terminals, local settings and secrets
+mt5-connector/.venv/
+mt5-connector/slots/
+mt5-connector/logs/
+mt5-connector/config.json
+mt5-connector/worker.secret
+mt5-connector/**/__pycache__/
+mt5-connector/dist/

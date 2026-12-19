@@ -1,0 +1,128 @@
+ANGKOR TRADING COMMUNITY  |  PHASE 02
+Live charts, uploaded lessons, economic calendar and read-only MT5 accounts
+
+Continue in my current Claude Code repository. The frontend is already built. Your job is to wire these four features through to real data, durable storage and tested user workflows. Implement the changes in this workspace, run the application, fix failures and report back in Khmer. Keep code, filenames and commands in English.
+
+My existing V4 site is a visual reference only, if needed.
+https://angkor-trading-community.goldendrape1024.chatgpt.site/
+
+The following decisions supersede earlier instructions about demo defaults, video URL entry, news and account connection.
+
+1. A guest can see a public market chart. A connected user can switch between the public source and their own MT5 feed.
+2. I publish lessons by uploading video files from my computer only. Visitors can play published lessons.
+3. News opens on an economic calendar with CPI, PPI, FOMC and other important releases, with direct access to Forex Factory.
+4. The P&L Calendar connects a trading account through a broker/server selection and a secure MT5 login using read-only investor access.
+
+START WITH THE EXISTING PROJECT
+
+• Read the project instructions, inspect git status, routes, lockfiles, auth, storage, environment variable names and tests. Identify which interfaces are already functional, which use demo data and which are disconnected. Do not display secret values. Keep uncommitted work and existing data intact.
+• Keep the current frontend and stack. Retain the Light Blue theme, Midnight Blue, Emerald, Khmer/English text, Inter and Noto Sans Khmer, responsive navigation and chart tools. Keep the Lirunex referral link, logo and Broker page unchanged. Do not add a new landing page or replace the project with a template.
+• If this is still frontend-only, use its existing framework for the UI. For a separate VPS backend prefer FastAPI, WebSocket and PostgreSQL. If the repo already has a capable backend and database, integrate there. Add a persistent worker only where required by the runtime. Create additive migrations, a sample configuration with blank secrets and exact local startup steps.
+• Work in four testable stages. Implement the shared MT5 connection once and reuse it for Chart and P&L. When an external entitlement is missing, complete the adapter, tests and honest unavailable state, then continue to the other stages. Do not stop after writing a plan. Do not subscribe, spend money, open trading accounts or deploy to production in this task.
+
+STAGE 1  |  REAL-TIME CHART
+
+Put one source selector in the existing chart header. Use the existing control if present. On a fresh visit open XAUUSD at 1h. Preserve the existing interval options, chart settings, fullscreen, theme and mobile experience. Demo must be an explicit practice choice, never the automatic fallback.
+
+A. Public Market  ·  ទីផ្សារសាធារណៈ
+
+• Work without an MT5 connection or website account. For the immediately usable public route, mount the official TradingView Advanced Chart widget, starting with OANDA:XAUUSD where available. Keep its drawing controls, attribution, symbol selection and interval mapping. Use the provider's time and availability indicators. Test the actual symbol inside the embed. If unavailable, show a clear explanation and a link to view the instrument at the provider.
+• The widget is its own renderer. Do not scrape quotes, read its iframe, relay its prices or attach the app's drawing layer to the widget. Show the widget's own chart controls. Hide incompatible native controls and never put simulated prices, a simulated watchlist or private quotes beside it.
+• If my project already has a feed licensed for external website display, use that feed for the native public Lightweight Charts renderer, its watchlist and indicators. Keep provider secrets on the server and respect display terms. Without that entitlement, the official widget is the public implementation. Report which renderer is active.
+
+B. My MT5  ·  គណនី MT5 របស់ខ្ញុំ
+
+• When disconnected, selecting My MT5 opens the same Connect Account flow as the P&L Calendar. Return to the same symbol and interval when connected. Show the broker, resolved instrument, masked account and source. Do not stream one user's private prices to other users or the public.
+• Use the authenticated connection from Stage 4. Resolve broker symbols such as XAUUSDc using actual available instruments. Ask the user to choose if multiple suffixes match. Never silently substitute a different instrument or mix public history with MT5 quotes.
+• For the native chart, load historical OHLC bars, then subscribe to live candles or ticks and apply incremental updates. Handle the snapshot-to-stream gap, use provider timestamps, preserve broker precision, handle duplicate and out-of-order data, and backfill missed bars after reconnect. Update the open candle and append exactly one new bar at a timeframe boundary. Preserve viewport, zoom and drawings. Use provider bar boundaries and convert labels for display.
+• Update the quote header and watchlist from the selected source. Scope subscriptions, cache and drawings by user/account, provider, resolved symbol and interval. Cancel stale requests and reject late updates on a source or account switch. Switching back to Public must leave P&L sync available while the user stays connected. Disconnect must clear the private chart and return to Public.
+• For feeds under app control, show last update time and distinguish connecting, live, delayed, stale, disconnected and market closed. Only mark a market closed from reliable session information. Do not invent ticks during quiet periods or give an unverified live badge to an embed.
+
+Acceptance
+A fresh guest sees actual provider content without login. Switching between Public and My MT5 works without reloading. Verify a candle update, rollover, reconnect and rapid source switching. Record the observed provider, symbol and time. If markets are closed or access is missing, mark the live-tick check pending and demonstrate a separately labeled automated replay.
+
+STAGE 2  |  VIDEO LESSONS FROM MY COMPUTER ONLY
+
+Owner flow
+Lessons → បន្ថែមមេរៀន / Add lesson → Select video from computer → Preview → Save draft → Publish.
+
+• Remove YouTube, external URL and embed-code inputs from all new lesson forms. Reject those sources on the new lesson write API. Retain any previous records without destructive migration. Do not publish existing personal lessons automatically.
+• Only the authenticated owner or an explicitly authorized editor may upload, replace, publish, reorder, unpublish or delete lessons. Enforce roles on every server operation. Visitors can browse, search and play published videos. Keep per-user completion and resume progress separate from the shared lesson record.
+• Implement a real file picker and desktop drag-and-drop. Support at least browser-compatible MP4 with H.264 video and optional AAC audio. Show Khmer/English title, description, optional thumbnail, course/category, sort order, size, duration, progress, cancel, retry and processing state. Prevent double submissions. Only enable publication once a playable asset is confirmed.
+• Use durable storage. On a VPS, a mounted persistent media directory outside the web root is a suitable low-cost start. On an ephemeral host, use the configured object storage or a streaming provider. Store media identifiers and metadata in the database. Do not store video bytes in localStorage, base64 JSON, the source tree or a serverless temporary folder.
+• Use server-authorized uploads with configurable byte and duration limits. Accept large files via resumable uploads or multipart object uploads as the backend allows. Validate file signature and media metadata, reject unsafe or unsupported files, allocate opaque storage keys and clean up failed uploads. Keep draft files private, including direct requests. A replacement should leave the old published video available until the replacement is ready.
+• Play uploaded videos in a responsive 16-by-9 player with seek, volume, speed, fullscreen and playsInline. Support HTTP range requests for MP4 or adaptive streaming when available. Provide visible errors for unsupported codecs and missing storage. If Cloudflare Stream is already authorized, use one-time upload URLs and verify processing on the server.
+
+Acceptance
+Use a small permitted local test MP4. Upload as owner, save a draft, verify a guest cannot retrieve it, publish, then play and seek in a separate guest session. Reload and restart the app to verify persistence. Unpublish and confirm guest access is removed, including direct asset access. Test a rejected invalid file, an interrupted upload and an unauthorized write.
+
+STAGE 3  |  ECONOMIC CALENDAR IN NEWS
+
+• Make ប្រតិទិនសេដ្ឋកិច្ច / Economic Calendar the first view in News. Keep existing market stories and community posts in a secondary view. Add a clearly visible “Open Forex Factory” button to https://www.forexfactory.com/calendar with a new tab and safe link attributes.
+• Use Forex Factory as the integrated source only if I provide written permission and an approved delivery method that covers this public site. Keep the provider disabled without those requirements. Do not scrape, mirror, proxy or republish its weekly exports. If permission is absent, ship a working calendar using official sources and identify the actual source on each event. A link alone does not complete News.
+• Use an allowlist for upstream sources with timeouts, format validation, cached results and a parser test per source. Start with the U.S. Bureau of Labor Statistics schedule for CPI, PPI, Employment Situation (NFP and unemployment) and related releases. Use the Federal Reserve FOMC meeting calendar and monthly events calendar for the rate decision, statement, press conference and minutes. Use BEA for GDP and Personal Income and Outlays (PCE). Link directly to the originating release. Only show Core CPI, Core PPI and other metrics when the data identifies the correct measure and period.
+• Use Today, Tomorrow, This Week, Previous/Next Week, currency, importance and search controls. Display the next scheduled release with a countdown. Columns are Cambodia date/time, currency, impact, event, Actual, Forecast, Previous and source. Provide readable mobile rows. Use importance only from a licensed source or a clearly labeled, owner-defined classification.
+• Normalize timestamps to UTC and show Asia/Phnom_Penh. Preserve the source timezone and handle America/New_York daylight saving. A meeting date alone cannot establish a release time. Show a tentative label instead of guessing. Do not hardcode 7:30 PM.
+• Load actual values from authorized release data as available. Keep differing units, monthly and yearly comparisons separate. Preserve revisions and previous values. Display “—” for unknown numbers or non-numeric events, including statements. Keep Forecast empty without an authorized consensus source. Do not fabricate values, classify a higher number as universally positive or generate Buy/Sell signals.
+• Refresh on the server within provider limits, deduplicate by stable event identity and reference period, update rescheduled events and display last successful sync. If a source fails, keep last-known events visibly marked stale and offer source links. Distinguish failure from an empty day.
+
+Acceptance
+Demonstrate actual upcoming events, a published result with its source, a non-numeric FOMC event and a missing forecast. Test a simulated 08:30 New York release in January and July. It must appear at 20:30 and 19:30 respectively in Cambodia. Test midnight rollover, revisions and stale feeds.
+
+STAGE 4  |  CONNECT BROKER ACCOUNT AND SYNC P&L
+
+User flow
+P&L Calendar → ភ្ជាប់គណនី / Connect Account → Choose Broker → Choose MT5 Server → MT5 Login / Account Number → Investor Password → Verify read-only access → Sync history → Daily P&L.
+
+• The user wants to connect an existing MT5 trading account. This is separate from website sign-in and from the Lirunex referral signup page. Start with Lirunex. Populate searchable brokers and server names from a genuine provider directory or verified broker configuration. Differentiate real and demo servers. Never invent server names or assume Lirunex compatibility.
+• Prefer a documented broker-hosted read-only authorization method if the broker supplies one. Otherwise implement an optional cloud connection using a provider-hosted sign-in flow such as MetaApi. This is a third party. Name it before opening its page, explain which data it receives, and obtain the user's explicit action to continue. Explain in the UI that this read-only connection uses the MT5 investor password. Never request a master, trading, client-portal or withdrawal password.
+• In the hosted flow, choose Broker and Server inside Angkor. The user enters the account login and investor password only on the verified broker or provider page. Never build a password collection form in Angkor. Do not put passwords, provider tokens, configuration links or full account numbers in application logs, analytics, URLs of our site, client storage or chat.
+• For MetaApi use a server-only API token and documented MT5 server search. Create a provider connection in draft without credentials, bind it to the authenticated website user, and issue a short-lived configuration link with the documented API. Restrict outbound destinations to approved provider domains. Open the real provider page and verify the status server-side when the user returns. Never trust a client-supplied success flag or account identifier.
+• For supported MetaApi G2 connections require confirmed investorMode=true and tradeAllowed=false before enabling chart or history access. If the provider cannot prove read-only access, block use, clean up the pending connection safely and explain the next step. Never implement trading, copying, order execution or withdrawals. Keep billable provisioning off until the site owner configures and enables it. Enforce per-user limits and clean up abandoned sessions.
+• Keep the existing read-only Windows MT5 bridge as a separate, low-cost fallback. The user logs in inside MT5 on the same Windows PC, then pairs using the temporary bridge code. For an existing bridge keep its API compatible. If implementing the bridge, use the official MetaTrader5 Python integration in the user's already signed-in Windows terminal with read-only access. Keep the bridge loopback-only, authorize the exact website origin, mask the account and forget the code after disconnect or reload. Never present this as a remote mobile login. If no supported provider is configured, explicitly explain why direct connection is unavailable and keep Manual, the bridge and all independent features usable.
+• Show the connected broker, server, masked account digits, currency, sync state, last sync, refresh and disconnect. Use the same verified connection in Chart. Enforce account ownership on all HTTP requests, subscriptions and background jobs. On disconnect revoke access, stop active subscriptions and syncing, and release provider resources created for this connection according to its lifecycle. Do not delete the user's broker account or unrelated records.
+
+P&L calculation
+• Import every page of the selected month's deal history with the Cambodia month boundaries converted to UTC. Use the authoritative transaction timestamp. Deduplicate by provider, account and deal ticket. Handle partial closes, later corrections, opening costs and separate commission postings with idempotent sync.
+• Net posted P&L = signed profit + signed commission + signed swap + signed fee, counting each booked amount once where supplied. Check the provider's schema. Disclose any missing charges or incomplete history. Exclude deposits, withdrawals, transfers, credit and unrealized floating P&L. Reconcile the result against the same period in MT5 before claiming accuracy.
+• Use decimal arithmetic. Keep account currencies and units separate, including USD and USC. Do not infer the account unit from a symbol suffix. Preserve Manual mode with no mixing or duplicate totals. Keep Monday-first calendar, daily drill-down, monthly totals, deal count, winning and losing days. Show a failed sync or incomplete month distinctly from zero earnings.
+
+Acceptance
+Test with isolated fixtures first. Verify that two users cannot access each other's history or quotes. Reject unsupported servers, invalid sessions and unverified read-only connections. Test expiry and disconnect. For a deal with profit +12.50, commission −0.50, swap −0.20 and fee −0.05, expect +11.75. A duplicate ticket and a +500 deposit must leave that result unchanged. A separate −2.00 day gives a monthly total of +9.75. Verify 16:59:59 UTC and 17:00:00 UTC fall on different Cambodia dates. Mark real broker verification pending until the user can complete a supported read-only sign-in.
+
+FINAL DELIVERY
+
+Run migrations against an isolated test database. Run the existing type checks, tests and production build. Add regression tests for the flows above. Test desktop, tablet and mobile in Khmer and English. Do not use my production records for tests or follow the broker referral link to create accounts.
+
+Return a short Khmer report with a row for each feature, its implementation status, the verification evidence and any missing setup. Separate “verified with real data”, “tested with fixtures”, “provider setup needed” and “not tested”. Include changed files, commands to start the project, owner setup, where to add provider secrets locally, required permissions or costs, and any remaining limitations. Never ask me to paste secrets into chat.
+
+OFFICIAL REFERENCES TO CHECK BEFORE INTEGRATION
+
+TradingView embed, market coverage and limitations
+https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/
+https://www.tradingview.com/widget-docs/markets/worldwide/
+https://www.tradingview.com/widget-docs/faq/data/
+
+File upload guidance and optional managed video storage
+https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+https://developers.cloudflare.com/stream/uploading-videos/direct-creator-uploads/
+
+Forex Factory rights and official release sources
+https://www.forexfactory.com/notices
+https://www.bls.gov/schedule/news_release/bls.ics
+https://www.bls.gov/schedule/news_release/cpi.htm
+https://www.bls.gov/schedule/news_release/ppi.htm
+https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+https://www.federalreserve.gov/newsevents/calendar.htm
+https://www.bea.gov/news/schedule
+
+MT5 and optional cloud integration
+https://www.metatrader5.com/en/terminal/help/startworking/authorization
+https://www.mql5.com/en/docs/python_metatrader5
+https://metaapi.cloud/docs/provisioning/api/mtServers/getKnownTradingServers/
+https://metaapi.cloud/docs/provisioning/api/account/createAccount/
+https://metaapi.cloud/docs/provisioning/api/account/createConfigurationLink/
+https://metaapi.cloud/docs/client/models/metatraderAccountInformation/
+https://metaapi.cloud/docs/client/websocket/marketDataStreaming/subscribeToMarketData/
+https://metaapi.cloud/docs/client/restApi/api/retrieveHistoricalData/readDealsByTimeRange/
+https://metaapi.cloud/docs/client/models/metatraderDeal/

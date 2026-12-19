@@ -1,0 +1,11 @@
+LOCAL TEST COPY of the Windows MT5 Bridge 1.0 (owner approved, 2026-12-19)
+
+The original, unchanged package is public/Angkor-MT5-Bridge.zip (SHA-256 cf24383166aa0da6af5c97fc522c450f8f0a8c24f90216f1f7748f00ee11b489).
+Only one thing differs here: angkor_bridge.py also accepts requests from the local reproduction site
+  http://localhost:3000  and  http://127.0.0.1:3000
+in addition to the reference site. Everything else (read-only, 127.0.0.1:18741 only, ATC- code,
+account pin, no orders, no password) is unchanged.
+
+Use: open MT5 and sign in yourself (investor access preferred), run Start.cmd here, then open
+http://localhost:3000 on the same PC and paste the ATC- code into Connect MT5.
+Do not publish this copy; it is for local testing only.

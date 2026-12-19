@@ -1,0 +1,848 @@
+/* Angkor Trading Community V4 — reused verbatim from the published V4 stylesheet (@font-face moved to npm @fontsource-variable packages). */
+@media (min-width: 761px) {
+  .fold.app {
+    --nav: 68px;
+  }
+  .fold .sidebar span {
+    display: none;
+  }
+  .fold nav a,
+  .fold .utility button {
+    gap: 0;
+    height: 47px;
+  }
+}
+@media (max-width: 1340px) {
+  .app {
+    --nav: 96px;
+    --gutter: 14px;
+    --height: 68px;
+  }
+  .masthead {
+    gap: 11px;
+    padding: 0 19px;
+  }
+  .wlrow {
+    gap: 5px;
+    padding-inline: 12px;
+  }
+  .ticker {
+    font-size: 0.84rem;
+  }
+  .tickername {
+    gap: 6px;
+  }
+  .tickername .asset {
+    width: 27px;
+    height: 25px;
+  }
+  .watchhead {
+    padding-left: 15px;
+    padding-right: 10px;
+  }
+  .watchhead h2 {
+    font-size: 1rem;
+  }
+  .quote {
+    padding: 17px 17px 19px;
+  }
+}
+@media (max-width: 1140px) {
+  .app {
+    --nav: 87px;
+    --gutter: 12px;
+    --r: 14px;
+  }
+  .masthead {
+    gap: 7px;
+    padding-inline: 16px;
+  }
+  .brand {
+    margin-right: 8px;
+  }
+  .masthead .sep {
+    display: none;
+  }
+  .searchbox {
+    width: 224px;
+  }
+  .searchbox kbd {
+    display: none;
+  }
+  .sidebar {
+    padding-inline: 7px;
+  }
+  .sidebar span {
+    font-size: 0.815rem;
+  }
+  nav a.active:before {
+    left: -7px;
+  }
+}
+@media (max-height: 880px) {
+  .app {
+    --height: 66px;
+  }
+  .symbolbar {
+    min-height: 76px;
+    padding-block: 9px;
+  }
+  .chartbar {
+    height: 49px;
+  }
+  .watchhead {
+    min-height: 52px;
+  }
+  .wlhead {
+    height: 34px;
+  }
+  .quote {
+    padding-block: 15px;
+  }
+  .spark {
+    height: clamp(54px, 8.5vh, 74px);
+    margin: 9px 0 11px;
+  }
+  .marketstats {
+    margin-bottom: 10px;
+    padding-bottom: 12px;
+  }
+  .draw {
+    gap: 2px;
+    padding-block: 8px;
+  }
+  .tool.divided:before {
+    margin: 4px 3px 6px;
+  }
+}
+@media (max-height: 801px) {
+  .app {
+    --gutter: 12px;
+    --height: 62px;
+  }
+  .masthead .brand img {
+    width: 38px;
+    height: 38px;
+  }
+  .sidebar {
+    gap: 6px;
+    padding-block: 12px;
+  }
+  nav {
+    gap: 5px;
+  }
+  nav a {
+    gap: 6px;
+    height: 65px;
+  }
+  .utility button {
+    height: 55px;
+  }
+  .symbolbar {
+    min-height: 70px;
+    padding-block: 8px;
+  }
+  .chartbar {
+    height: 46px;
+  }
+  .chartfoot {
+    height: 40px;
+  }
+  .watchhead {
+    min-height: 47px;
+  }
+  .wlhead {
+    height: 31px;
+  }
+  .quote {
+    padding-block: 13px;
+  }
+  .spark {
+    height: 7.4vh;
+    margin: 7px 0 10px;
+  }
+  .marketstats {
+    margin-bottom: 8px;
+    padding-bottom: 10px;
+  }
+  .marketstats div {
+    gap: 3px;
+  }
+  .scale {
+    margin: 8px 0;
+  }
+  .draw {
+    gap: 1px;
+  }
+  .tool .ic {
+    height: 33px;
+    min-height: 30px;
+  }
+  .tool.divided:before {
+    margin: 4px 3px;
+  }
+  .ticker {
+    flex-basis: 42px;
+    min-height: 42px;
+  }
+}
+@media (max-height: 714px) {
+  nav a {
+    height: 56px;
+  }
+  .utility button {
+    height: 47px;
+  }
+  .marketstats {
+    border: none;
+    margin: 0;
+    padding: 0;
+  }
+  .range {
+    display: none;
+  }
+  .draw {
+    padding: 5px 0;
+  }
+  .tool .ic {
+    height: 30px;
+  }
+  .tool .ic svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-height: 570px) {
+  .sidebar .utility button,
+  .sidebar nav a {
+    height: 44px;
+  }
+  .sidebar span,
+  .summaryname,
+  .marketstats {
+    display: none;
+  }
+  .quote {
+    padding: 9px 14px;
+  }
+  .spark {
+    height: 55px;
+  }
+  .symbolbar {
+    min-height: 53px;
+    padding-block: 3px;
+  }
+  .chartbar {
+    height: 41px;
+  }
+  .chartfoot {
+    height: 33px;
+  }
+}
+@media (max-width: 1050px) {
+  .watch {
+    display: none;
+  }
+  .togglewatch {
+    display: inline-flex;
+  }
+  .narrow .watch {
+    z-index: 25;
+    background: var(--shell);
+    gap: 10px;
+    width: min(95vw, 365px);
+    padding: 10px;
+    display: flex;
+    position: fixed;
+    inset: 0 0 0 auto;
+    box-shadow: 0 0 40px #0c183338;
+  }
+  .narrow .veil {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    z-index: 24;
+    background: #0c1c3a66;
+    border-radius: 0;
+    display: block;
+    position: fixed;
+    inset: 0;
+  }
+  .themeToggle span,
+  .themeToggle svg:last-child {
+    display: none;
+  }
+  .themeToggle {
+    width: 36px;
+    padding: 0;
+  }
+  .masthead .primary,
+  .masthead .linked {
+    min-height: 38px;
+    padding: 7px 12px;
+  }
+  .searchbox {
+    width: 193px;
+  }
+}
+@media (max-width: 880px) {
+  .masthead {
+    gap: 6px;
+  }
+  .searchbox {
+    background: 0 0;
+    border: 0;
+    justify-content: center;
+    width: 34px;
+    height: 35px;
+    padding: 0;
+  }
+  .searchbox span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .app {
+    --height: 58px;
+    --r: 12px;
+    --gutter: 9px;
+    flex-direction: column;
+    display: flex;
+  }
+  .masthead {
+    height: var(--height);
+    flex-shrink: 0;
+    padding: 0 10px;
+  }
+  .masthead .brand {
+    gap: 7px;
+    margin-right: 0;
+  }
+  .masthead .brand img {
+    width: 34px;
+    height: 34px;
+  }
+  .brand b {
+    font-size: 1.04rem;
+  }
+  .brand small {
+    font-size: 0.485rem;
+  }
+  .mobilePrefs {
+    display: inline-flex;
+  }
+  .masthead .lang {
+    gap: 6px;
+    padding: 0 5px;
+  }
+  .lang svg {
+    display: none;
+  }
+  .sidebar {
+    border-right: none;
+    border-top: 1px solid var(--line);
+    padding: 5px 6px max(5px, env(safe-area-inset-bottom));
+    flex-shrink: 0;
+    order: 3;
+    display: block;
+  }
+  .sidebar .utility {
+    display: none;
+  }
+  .sidebar nav {
+    flex-direction: row;
+    gap: 4px;
+    display: flex;
+  }
+  .sidebar nav a {
+    border-radius: 9px;
+    flex: 1 1 0;
+    gap: 5px;
+    min-width: 0;
+    height: 56px;
+  }
+  .sidebar nav a svg {
+    width: 21px;
+    height: 21px;
+  }
+  .sidebar nav a.active:before {
+    display: none;
+  }
+  .sidebar nav span {
+    font-size: 0.745rem;
+    display: inline;
+  }
+  .tv .chartbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    height: auto;
+    min-height: 54px;
+    padding: 7px 8px;
+  }
+  .tv .chartbar small {
+    text-align: center;
+    order: 5;
+    width: 100%;
+    font-size: 0.68rem;
+    line-height: 1.45;
+  }
+  .tv .chartbar .feed span:not(.short) {
+    display: none;
+  }
+  .tv .chartbar .feed .short {
+    display: inline;
+  }
+}
+@media (max-width: 550px) {
+  .app {
+    --height: 56px;
+    --gutter: 7px;
+  }
+  .masthead {
+    gap: 4px;
+    padding: 0 8px 0 12px;
+  }
+  .masthead .primary,
+  .masthead .linked {
+    border-radius: 8px;
+    gap: 4px;
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 0.79rem;
+  }
+  .masthead .primary svg,
+  .masthead .linked svg {
+    width: 16px;
+    height: 16px;
+  }
+  .masthead :is(.primary, .linked) span:not(.short),
+  .searchbox {
+    display: none;
+  }
+  .masthead .short {
+    display: inline;
+  }
+  .masthead .lang {
+    font-size: 0.8rem;
+  }
+  .lang img {
+    width: 19px;
+    height: 19px;
+  }
+  .themeToggle,
+  .mobilePrefs {
+    width: 32px;
+  }
+  .modalbody {
+    gap: 13px;
+    padding: 17px;
+  }
+  .themeChoice {
+    gap: 11px;
+    padding: 10px;
+  }
+  .themeChoice strong {
+    font-size: 0.9rem;
+  }
+  .themeChoice small {
+    font-size: 0.76rem;
+  }
+  .modalbody input,
+  .modalbody select,
+  .modalbody textarea {
+    font-size: 16px;
+  }
+  .narrow .ticker {
+    font-size: 0.81rem;
+  }
+}
+@media (max-width: 374px) {
+  .masthead .brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .brand b {
+    font-size: 0.91rem;
+  }
+  .brand small {
+    font-size: 0.415rem;
+  }
+  .masthead {
+    gap: 1px;
+    padding: 0 4px 0 9px;
+  }
+  .masthead .lang {
+    gap: 0;
+    font-size: 0;
+  }
+  .themeChoice {
+    gap: 8px;
+  }
+  .themeChoice > svg {
+    width: 60px;
+  }
+  .themeChoice span {
+    gap: 1px;
+  }
+  .wlrow {
+    grid-template-columns: 1fr 1fr 0.87fr;
+  }
+  .wlrow .trend,
+  .wlrow .trendtitle {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (max-width: 950px) {
+  .app {
+    --height: 45px;
+    --gutter: 4px;
+  }
+  .sidebar nav a {
+    height: 37px;
+  }
+  .sidebar nav span {
+    display: none;
+  }
+  .sidebar {
+    padding-block: 2px;
+  }
+  .masthead .brand img {
+    width: 31px;
+    height: 31px;
+  }
+  .quote {
+    display: none;
+  }
+  .symbolbar {
+    min-height: 44px;
+  }
+  .pair small {
+    display: none;
+  }
+}
+@container (width<=840px) {
+  .chartbar {
+    gap: 3px;
+    padding: 0 12px;
+  }
+  .chartbar .sep {
+    margin: 0 5px;
+  }
+  .times {
+    gap: 1px;
+  }
+  .times button {
+    min-width: 31px;
+    padding: 0 6px;
+  }
+  .chartbar .ic:not(.tiny) {
+    width: 32px;
+  }
+  .symbolbar {
+    gap: 7px;
+    padding-inline: 16px;
+  }
+  .pair {
+    gap: 10px;
+  }
+  .quoteHeadline {
+    gap: 10px;
+    margin-left: 2px;
+    padding-left: 16px;
+  }
+  .quoteHeadline strong {
+    font-size: 1.46rem;
+  }
+  .quoteHeadline > span {
+    font-size: 0.83rem;
+  }
+  .draw {
+    width: 49px;
+  }
+}
+@container (width<=745px) {
+  .indicators span {
+    display: none;
+  }
+  .chartbar {
+    gap: 2px;
+    padding-inline: 9px;
+  }
+  .quoteHeadline {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .quoteHeadline > span.pos,
+  .quoteHeadline > span.neg {
+    background: 0 0;
+    padding: 0;
+    font-size: 0.8rem;
+  }
+  .quoteHeadline strong {
+    font-size: 1.29rem;
+  }
+  .ohlc,
+  .legends {
+    gap: 9px;
+  }
+  .chartfoot {
+    gap: 0;
+    padding-inline: 6px;
+  }
+  .chartfoot button {
+    padding-inline: 6px;
+  }
+  .legend {
+    top: 9px;
+    left: 9px;
+  }
+}
+@container (width<=662px) {
+  .candlechange,
+  .feed span:not(.short) {
+    display: none;
+  }
+  .feed .short {
+    display: inline;
+  }
+  .symbolbar {
+    gap: 6px;
+    min-height: 68px;
+    padding: 7px 13px;
+  }
+  .pair small {
+    max-width: 150px;
+  }
+  .pair strong {
+    font-size: 1.12rem;
+  }
+  .pair .big {
+    width: 38px;
+    height: 38px;
+  }
+  .feed {
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .chartbar .sep {
+    margin-inline: 3px;
+  }
+  .times button {
+    min-width: 28px;
+    padding: 0 5px;
+  }
+  .draw {
+    width: 45px;
+  }
+  .chartfoot .footset {
+    display: none;
+  }
+}
+@container (width<=557px) {
+  .edits,
+  .not-sm,
+  .chartbar .snap,
+  .pin {
+    display: none;
+  }
+  .tool.undoMobile {
+    display: flex;
+  }
+  .times button {
+    font-size: 0.81rem;
+  }
+  .quoteHeadline {
+    padding-left: 11px;
+  }
+  .pair small {
+    max-width: 130px;
+  }
+  .ohlc,
+  .legends {
+    gap: 6px;
+    font-size: 0.74rem;
+  }
+  .ohlc em {
+    margin-right: 2px;
+  }
+  .legend {
+    top: 5px;
+    left: 7px;
+  }
+  .chartfoot button {
+    padding-inline: 5px;
+    font-size: 0.75rem;
+  }
+  .chartfoot button:nth-child(4),
+  .chartfoot button:nth-child(5) {
+    display: none;
+  }
+  .chartfoot {
+    gap: 0;
+    height: 39px;
+  }
+  .clock {
+    font-size: 0.73rem;
+  }
+  .toolhint {
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+}
+@container (width<=466px) {
+  .times .opt:nth-child(2),
+  .times .opt:nth-child(n + 5) {
+    display: none;
+  }
+  .chartbar {
+    height: 45px;
+    padding: 0 6px;
+  }
+  .times button {
+    min-width: 29px;
+    padding-inline: 5px;
+  }
+  .times .tiny {
+    width: 21px;
+    min-width: 21px;
+  }
+  .indicators {
+    padding: 0 5px;
+  }
+  .symbolbar {
+    gap: 4px;
+    min-height: 65px;
+    padding: 7px 8px;
+  }
+  .pair {
+    gap: 7px;
+  }
+  .pair .big {
+    width: 30px;
+    height: 30px;
+  }
+  .big .metal svg {
+    width: 20px;
+    height: 20px;
+  }
+  .pair strong {
+    gap: 2px;
+    max-width: 115px;
+    font-size: 0.99rem;
+    overflow: hidden;
+  }
+  .pairtext small {
+    text-overflow: ellipsis;
+    max-width: 126px;
+    font-size: 0.722rem;
+    overflow: hidden;
+  }
+  .pair strong svg {
+    width: 14px;
+  }
+  .quoteHeadline {
+    gap: 2px;
+    margin: 0 0 0 4px;
+    padding-left: 9px;
+  }
+  .quoteHeadline strong {
+    font-size: 1.095rem;
+  }
+  .quoteHeadline > span.pos,
+  .quoteHeadline > span.neg {
+    font-size: 0;
+  }
+  .quoteHeadline b {
+    font-size: 0.75rem;
+  }
+  .feed {
+    gap: 5px;
+    min-height: 31px;
+    padding: 4px 7px;
+    font-size: 0.75rem;
+  }
+  .togglewatch {
+    width: 28px;
+  }
+  .draw {
+    gap: 2px;
+    width: 41px;
+    padding-block: 7px;
+  }
+  .tool .ic {
+    width: 33px;
+    height: 35px;
+  }
+  .tool .ic svg {
+    width: 19px;
+    height: 19px;
+  }
+  .ohlc {
+    grid-template-columns: repeat(2, max-content);
+    gap: 3px 10px;
+    display: grid;
+  }
+  .legends {
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 0.7rem;
+  }
+  .chartfoot button {
+    padding-inline: 4px;
+  }
+  .chartfoot .clock {
+    gap: 3px;
+  }
+  .chartfoot button:nth-child(6) {
+    display: none;
+  }
+  .legend {
+    max-width: calc(100% - 74px);
+  }
+}
+@container (width<=370px) {
+  .pairtext small {
+    max-width: 104px;
+  }
+  .feed svg {
+    display: none;
+  }
+  .symbolbar {
+    padding-inline: 6px;
+  }
+  .quoteHeadline {
+    border: 0;
+    padding: 0;
+  }
+  .times .opt:nth-child(4),
+  .chartfoot button:nth-child(3) {
+    display: none;
+  }
+  .chartfoot .ic {
+    width: 29px;
+  }
+  .chartfoot .clock {
+    font-size: 0.68rem;
+  }
+}
+@container (width<=335px) {
+  .pair .big,
+  .times .opt:nth-child(3) {
+    display: none;
+  }
+  .chartbar .ic:not(.tiny) {
+    width: 28px;
+  }
+  .feed {
+    padding: 3px 5px;
+  }
+  .chartfoot button:nth-child(2) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

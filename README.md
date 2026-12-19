@@ -1,0 +1,102 @@
+# Angkor Trading Community — local reproduction (V4)
+
+Local rebuild of the owner's reference site
+`https://angkor-trading-community.goldendrape1024.chatgpt.site/`, following
+`Angkor_Trading_V4_Master_Prompt.txt`. The reference site itself was not changed or deployed.
+
+- Next.js 16.5.3 (App Router), React 19, TypeScript 5, Lightweight Charts 5.4.0, lucide-react.
+- CSS is the reference's own compiled CSS, split into `app/globals.css`, `app/responsive.css`,
+  `app/sections.css` and `app/brokers.css`. Fonts: Inter Variable + Noto Sans Khmer Variable (npm).
+- Storage: `node:sqlite` (Node 24+) in `data/angkor.db` (ignored by git).
+
+## Run
+
+```powershell
+npm install
+npm run dev          # http://localhost:3000
+npm run typecheck
+npm test             # unit tests (P&L fixtures, time zones, calendar parsers, MP4 checks, bar merging, ...)
+npm run build
+npm run test:api     # starts `next start` (ports 3101/3102) with temporary databases and a fake MetaApi
+```
+
+## Environment variables (all optional locally)
+
+| Variable | Meaning |
+|---|---|
+| `ATC_LOCAL_AUTH=1` | Enables the **LOCAL TEST MODE** sign-in page at `/signin-with-chatgpt` in production builds (always on in `next dev`). Without it a production build refuses sign-in (503) and all writes. |
+| `ATC_OWNER_ID` | User id allowed to manage brokers. In local test mode the owner is `local-owner`. |
+| `ATC_SESSION_SECRET` | HMAC secret for the `atc_session` cookie. If missing, a random secret is created in `data/session-secret`. |
+| `ATC_DB_FILE` | Path to the SQLite file (default `data/angkor.db`). |
+
+"Sign in with ChatGPT" from the reference is not available outside its host, so this build uses a
+clearly marked local test sign-in instead. Configure real authentication before any public use.
+
+## Phase 02 — backend and real data
+
+Settings: copy `.env.example` to `.env.local` (ignored by git) and fill it in on this PC only.
+Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_version`).
+
+1. **Chart data sources** (one selector in the chart header; a new visit opens Public · XAUUSD · 1h)
+   - *Public market*: official TradingView Advanced Chart widget (`OANDA:XAUUSD`, BTC/ETH from Coinbase).
+     Its prices are never read, copied or drawn on; the watchlist beside it shows names only.
+   - *My MT5*: the same chart engine with the user's own broker bars through the Windows bridge or a
+     verified MetaApi connection (instrument suffixes resolved; the user chooses when several match).
+   - *Demo*: only when chosen; labelled practice data.
+2. **Video lessons** — the owner uploads MP4 (H.264, optional AAC) from this computer: drag-and-drop or
+   picker, preview, resumable 8 MB chunks with progress, cancel and retry, server-side signature and codec
+   check, draft → publish. Files live in `ATC_MEDIA_DIR` (default `data/media`) under random keys;
+   metadata in SQLite. Drafts and unpublished lessons are never served to visitors, even by direct URL.
+   Playback uses HTTP Range requests. YouTube/URL inputs are removed and refused by the API; earlier
+   personal YouTube records stay visible and editable.
+3. **Economic calendar** (first view in News) — official sources only, each event labelled:
+   Federal Reserve calendar JSON and FOMC page, BEA release schedule, BLS schedule (needs
+   `ATC_BLS_CONTACT` or an owner import of `bls.ics`), BLS data API for Actual/Previous with revisions.
+   Times are stored in UTC and shown in Asia/Phnom_Penh. Forecast is "—" (no licensed consensus source).
+   Importance is an Angkor classification. Forex Factory is only linked (no permission to use its data).
+4. **Broker connection** — MetaApi hosted flow: broker and server from MetaApi's directory, the user
+   enters login and **investor** password on MetaApi's own page, the server verifies
+   `investorMode=true` and `tradeAllowed=false` (otherwise the account is deleted and blocked), then syncs
+   deals for the P&L Calendar (Cambodia month boundaries, every page, de-duplicated, decimal totals,
+   deposits/withdrawals/credit excluded). Disconnect deletes the provider account and cached history.
+   Off until `ATC_METAAPI_TOKEN` and `ATC_METAAPI_ENABLED=1` are set; the Windows bridge stays available.
+
+5. **Self-hosted MT5 (demo pilot, off by default)** — members sign in on the site with broker, server, login and
+   **investor** password; the owner's Windows VPS runs the MT5 side (`mt5-connector/`, see its README and the Khmer
+   `RUNBOOK-KH.md`). Turned on with `ATC_MT5_SELFHOST=1`, independent of MetaApi, which it never falls back to.
+   Real accounts are accepted only over `ATC_MT5_PUBLIC_ORIGIN` (HTTPS) with `ATC_PILOT_AUTH=1` (invited members,
+   `node scripts/pilot-user.mjs`) and `ATC_LOCAL_AUTH=0`, for pairs listed in `data/mt5-pilots.json`.
+   The password is encrypted in the browser for the connector; this server cannot read it and stores none.
+   Simulated preview: `npm run mt5:sim`. Tests: `npm run test:mt5`. No real broker sign-in has been tested yet.
+
+Costs: TradingView widget, Fed/BEA/BLS data and the BLS API key are free. MetaApi is a paid service
+(billed for deployed accounts; see metaapi.cloud pricing) and stays disabled by default. Video storage
+uses this server's disk.
+
+## Safety rules kept
+
+- Demo data is labelled "Demo data"; nothing is presented as live unless the MT5 bridge sends it.
+- MT5: read-only same-PC bridge on `http://127.0.0.1:18741/`, `ATC-` code kept in tab memory only,
+  no broker passwords, no trade execution. `public/Angkor-MT5-Bridge.zip` is the original Windows MT5
+  Bridge 1.0, downloaded unchanged from the reference site on 2026-12-19 (6,587 bytes, SHA-256
+  `cf24383166aa0da6af5c97fc522c450f8f0a8c24f90216f1f7748f00ee11b489`).
+  **Limit:** the bridge only answers requests whose `Origin` is the reference site
+  (`ORIGIN` in `angkor_bridge.py`), so this local build on `http://localhost:3000` gets HTTP 403 from
+  it. For local testing, `tools/mt5-bridge-local/` holds an owner-approved **local test copy**
+  (2026-12-19) whose only change is that it also accepts `http://localhost:3000` and
+  `http://127.0.0.1:3000` (see `LOCAL-TEST-COPY.txt`). Do not publish that copy.
+  Only one bridge can use port 18741: stop any other running bridge first, because on Windows a
+  second one can bind the same port and requests then reach either of them.
+- Lirunex referral URL kept exactly:
+  `https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247`
+  (`target="_blank" rel="noopener noreferrer nofollow sponsored"`), seeded once.
+- Only the configured owner can change brokers (`/api/brokers`, optimistic concurrency → 409).
+
+## Folders
+
+- `app/`, `components/`, `lib/` — the site. `lib/server/` — database, auth, news parser, media,
+  lessons, economic calendar (`econ.ts`), MetaApi client, broker connections and P&L (`pnl.ts`).
+- `data/` — database, uploaded media (`data/media`), session secret. Ignored by git; back it up.
+- `tests/` — unit and API tests; `tests/visual/` — bounds-measuring scripts used for comparison.
+- `mt5-connector/` — Windows MT5 connector, its tests and VPS scripts.
+- `reference/` — downloaded reference assets and prettified bundles used for porting (not served).

@@ -1,0 +1,409 @@
+/* Phase 02 additions: uploaded lessons, economic calendar, broker connection. Only existing theme variables. */
+.spin {
+  animation: atc-spin 0.9s linear infinite;
+}
+@keyframes atc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- lessons ---------- */
+.thumb video {
+  object-fit: cover;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.thumb .nofile {
+  color: var(--icon);
+  width: 34px;
+  height: 34px;
+}
+.thumb .duration {
+  color: #fff;
+  background: #0e141fe8;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.76rem;
+  font-style: normal;
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+}
+.lessonform {
+  flex-direction: column;
+  gap: 14px;
+  display: flex;
+}
+.dropzone {
+  border: 1.5px dashed var(--line);
+  color: var(--muted);
+  text-align: center;
+  border-radius: 10px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  display: flex;
+}
+.dropzone.over {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.dropzone label {
+  cursor: pointer;
+}
+.lessonfields {
+  flex-direction: column;
+  gap: 12px;
+  display: flex;
+}
+.pair2 {
+  grid-template-columns: 1fr 160px;
+  gap: 12px;
+  display: grid;
+}
+.uploadstate {
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+.uploadstate small {
+  white-space: nowrap;
+}
+.uploadstate .bar {
+  background: var(--tint);
+  border-radius: 99px;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+}
+.uploadstate .bar i {
+  background: var(--accent);
+  height: 100%;
+  transition: width 0.25s;
+  display: block;
+}
+.uploadstate.failed .bar i,
+.uploadstate.cancelled .bar i {
+  background: var(--down);
+}
+.lessonbuttons {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  display: flex;
+}
+.speeds {
+  flex-wrap: wrap;
+  gap: 6px;
+  display: flex;
+}
+.speeds button {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 0.85rem;
+}
+.speeds button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on);
+  border-color: var(--accent);
+}
+
+/* ---------- economic calendar ---------- */
+.ff {
+  text-decoration: none;
+}
+.econ {
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+  display: flex;
+}
+.econbar,
+.econhead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+.econbar select {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 8px;
+  flex: 0 0 auto;
+  width: auto;
+  height: 40px;
+  padding: 0 10px;
+}
+.weeknav {
+  align-items: center;
+  gap: 4px;
+  display: flex;
+}
+.econbar .finder {
+  flex: 1 1 220px;
+}
+.econhead .next {
+  color: var(--text);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  display: flex;
+}
+.econhead .countdown {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.econhead small {
+  color: var(--muted);
+}
+.econtable {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.econrow {
+  border-top: 1px solid var(--subline, var(--line));
+  grid-template-columns: 118px 52px 92px minmax(200px, 1fr) 86px 86px 96px 150px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  display: grid;
+}
+.econrow.head {
+  color: var(--muted);
+  background: var(--tint);
+  border-top: 0;
+  font-size: 0.8rem;
+  font-weight: 560;
+}
+.econrow.past {
+  opacity: 0.78;
+}
+.econrow .when {
+  flex-direction: column;
+  display: flex;
+}
+.econrow .when b {
+  color: var(--text);
+  font-size: 0.8rem;
+}
+.econrow .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.econrow .num sup {
+  color: var(--muted);
+  margin-left: 2px;
+}
+.econrow .title small,
+.econrow .cur {
+  color: var(--muted);
+}
+.impact {
+  align-items: center;
+  gap: 6px;
+  display: flex;
+}
+.impact i {
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  display: block;
+}
+.impact.high i {
+  background: var(--down);
+}
+.impact.medium i {
+  background: var(--accent);
+}
+.impact.low i {
+  background: var(--icon);
+}
+.econrow .src {
+  color: var(--muted);
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  text-decoration: none;
+  display: flex;
+}
+.econrow .src:hover {
+  color: var(--accent);
+}
+.econempty {
+  color: var(--muted);
+  text-align: center;
+  padding: 26px;
+}
+.econlatest h3,
+.econsources h3 {
+  margin: 4px 0 10px;
+  font-size: 1rem;
+}
+.econlatest > div {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  display: grid;
+}
+.econlatest a {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 10px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  text-decoration: none;
+  display: flex;
+}
+.econlatest a b {
+  font-size: 1.25rem;
+}
+.econlatest small,
+.econsources p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.econsources p {
+  margin: 4px 0;
+  line-height: 1.6;
+}
+.econsources a {
+  color: var(--text);
+}
+.econsources label {
+  cursor: pointer;
+  display: inline-flex;
+}
+
+/* ---------- broker connection ---------- */
+.cloudflow {
+  flex-direction: column;
+  gap: 12px;
+  display: flex;
+}
+.serverlist {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  max-height: 260px;
+  overflow: auto;
+}
+.serverlist button {
+  border-top: 1px solid var(--line);
+  text-align: left;
+  border-radius: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  display: flex;
+}
+.serverlist button:disabled {
+  opacity: 0.55;
+}
+.serverlist p {
+  padding: 12px;
+}
+.mode.ways button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 6px;
+  font-size: 0.82rem;
+}
+.warning.flat {
+  margin: 0;
+}
+.ledgernote {
+  margin-top: 12px;
+}
+.serverlist button:first-child {
+  border-top: 0;
+}
+.serverlist button.chosen {
+  background: var(--tint);
+}
+.serverlist em {
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  font-style: normal;
+}
+.serverlist em.real {
+  color: var(--down);
+  border-color: var(--down);
+}
+.syncline {
+  color: var(--muted);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  display: flex;
+}
+
+@media (max-width: 900px) {
+  .econrow.head {
+    display: none;
+  }
+  .econrow {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "when impact"
+      "title title"
+      "a f"
+      "p src";
+    row-gap: 6px;
+  }
+  .econrow .when {
+    flex-direction: row;
+    gap: 8px;
+    grid-area: when;
+  }
+  .econrow .cur {
+    display: none;
+  }
+  .econrow .impact {
+    grid-area: impact;
+  }
+  .econrow .title {
+    grid-area: title;
+    font-weight: 560;
+  }
+  .econrow .num {
+    text-align: left;
+  }
+  .econrow .num::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  .econrow .num:nth-of-type(5) {
+    grid-area: a;
+  }
+  .econrow .num:nth-of-type(6) {
+    grid-area: f;
+  }
+  .econrow .num:nth-of-type(7) {
+    grid-area: p;
+  }
+  .econrow .src {
+    grid-area: src;
+    justify-content: flex-end;
+  }
+  .pair2 {
+    grid-template-columns: 1fr;
+  }
+}

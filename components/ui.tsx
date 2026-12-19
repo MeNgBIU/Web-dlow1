@@ -1,0 +1,103 @@
+"use client";
+import { X } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { SYMBOLS } from "@/lib/data";
+
+export type T = (km: string, en: string) => string;
+
+/** Native modal dialog: close button, Escape and backdrop click all close it. */
+export function Modal({ title, close, children, wide = false }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
+    d.showModal();
+    return () => {
+      d.close();
+      // Give focus back to the control that opened the dialog when it is still on the page.
+      if (opener && opener.isConnected && !document.querySelector("dialog[open]")) opener.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={wide ? "wide" : ""}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="modalbody">
+        <div className="modalhead">
+          <h2>{title}</h2>
+          <button type="button" aria-label="Close" className="ic" onClick={close}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** Paired flags, or a metal / coin badge. */
+export function Asset({ sym, large = false }: { sym: string; large?: boolean }) {
+  const [, base, quote] = SYMBOLS[sym];
+  const coin = ["gold", "silver", "btc", "eth"].includes(base);
+  return (
+    <span className={"asset " + (large ? "big " : "") + (coin ? "coin" : "")}>
+      {coin ? (
+        <span className={"metal " + base}>
+          {base === "btc" ? (
+            "₿"
+          ) : base === "eth" ? (
+            "♦"
+          ) : (
+            <svg viewBox="0 0 30 25" width="83%" fill="currentColor" aria-hidden="true">
+              <path d="m12 4-3 7h12l-3-7zM5 13l-3 7h12l-3-7zm14 0-3 7h12l-3-7z" />
+            </svg>
+          )}
+        </span>
+      ) : (
+        <>
+          <img alt="" src={"/flags/" + base + ".svg"} />
+          <img alt="" src={"/flags/" + quote + ".svg"} />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Custom drawing-tool glyphs used by the V4 rail. */
+export function DrawIcon({ name }: { name: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" aria-hidden="true">
+      {name === "fib" ? (
+        <>
+          <path d="M3 4H21M6 9h15M3 14h15M3 19h18" />
+          <circle cx="4" cy="9" r="1.5" />
+          <circle cx="20" cy="14" r="1.5" />
+        </>
+      ) : name === "level" ? (
+        <>
+          <path d="M2 12h8m4 0h8" />
+          <circle cx="12" cy="12" r="2" />
+        </>
+      ) : name === "trend" ? (
+        <>
+          <circle cx="4" cy="20" r="2" />
+          <circle cx="20" cy="4" r="2" />
+          <path d="M5.5 18.5l13-13" />
+        </>
+      ) : name === "cross" ? (
+        <path d="M12 2v6m0 8v6M2 12h6m8 0h6M12 12h.01" />
+      ) : (
+        <path d="M3 20C10 20 6 4 14 4m-10 6h9m1 4 6 7m0-7-7 7" />
+      )}
+    </svg>
+  );
+}

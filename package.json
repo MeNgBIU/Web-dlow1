@@ -1,0 +1,33 @@
+{
+  "name": "angkor-trading-community",
+  "version": "4.0.0-repro.1",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/unit.test.ts tests/phase2.unit.test.ts",
+    "test:api": "node --test --test-concurrency=1 tests/api.test.mjs tests/phase2.test.mjs",
+    "test:mt5": "cd mt5-connector && .venv\\Scripts\\python -m unittest tests.test_connector && cd .. && node --test tests/selfhost.test.mjs",
+    "mt5:sim": "node scripts/mt5-simulated.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/noto-sans-khmer": "^5.3.1",
+    "lightweight-charts": "^5.4.0",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

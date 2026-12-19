@@ -1,0 +1,169 @@
+ANGKOR TRADING COMMUNITY  |  V4 REPRODUCTION PROMPT
+
+You are the senior frontend engineer and full-stack developer for my Forex education and charting website. Build a working reproduction of my published Angkor Trading Community V4. Target 100% visual and interaction fidelity across desktop, tablet and mobile. Keep the original branding, hierarchy, Khmer wording, colors, component states and workflows. Implement the application, run it and test it. Reply to me in Khmer, keeping filenames, commands and technical names in English.
+
+01  SOURCE OF TRUTH
+
+My reference site is https://angkor-trading-community.goldendrape1024.chatgpt.site/
+The reference version is V4, source commit 6bba412660c53f04e498de040e2094d1fb65e80d if that history is available.
+
+Inspect these routes in a clean visitor session before implementation.
+
+https://angkor-trading-community.goldendrape1024.chatgpt.site/#chart
+https://angkor-trading-community.goldendrape1024.chatgpt.site/#lessons
+https://angkor-trading-community.goldendrape1024.chatgpt.site/#news
+https://angkor-trading-community.goldendrape1024.chatgpt.site/#calendar
+https://angkor-trading-community.goldendrape1024.chatgpt.site/#brokers
+https://angkor-trading-community.goldendrape1024.chatgpt.site/#tradingview
+
+Use the V4 source and assets if I provided them. First inspect the existing project, dependencies and uncommitted changes. Preserve unrelated work and use the existing build system. For V4, read app/layout.tsx, app/page.tsx, app/globals.css, app/responsive.css, app/sections.css, app/brokers.css and app/themes.ts. Reuse the original Chart, Watch, Sections, Calendar, Brokers, BrokerArt, Connect and Appearance components where available. Keep the existing data and authentication boundaries. The live site is a read-only visual reference. Work in the local project and leave production unchanged.
+
+If starting from an empty folder, use React, TypeScript, a Next.js-compatible app structure, CSS variables, Lucide React and TradingView Lightweight Charts 5.4.0. Use server routes with a persistent database for user records and broker publishing. The original uses Vinext, Cloudflare Workers, Drizzle and D1. Preserve those integrations when present. If a service or asset is unavailable, build the remaining features from this specification and state the exact gap. Never fabricate a successful connection or a visual comparison.
+
+Use the public artwork from my site when the supplied project lacks local copies. Resolve the paths below against the reference origin. Use only the brand and content assets available for this project. Preserve attribution and licenses.
+
+  /favicon.svg                 blue Angkor temple mark
+  /flags/kh.svg and /flags/gb.svg   language controls
+  /flags/                      existing currency flags
+  /brokers/lirunex.webp        original 308 × 60 transparent wordmark
+  /lesson.svg and /candles.mp4   introductory lesson
+  app/BrokerArt.tsx            original theme-aware 490 × 248 SVG if source is available
+
+02  SHARED APPEARANCE
+
+Open directly on XAUUSD, 1h candlesticks, Khmer, Light Blue, Demo data and UTC+7. A new visitor should see the chart immediately. Keep marketing sections off the trading screen. Match measured sizes from the reference before adding any personal design choices.
+
+Use Inter Variable for Latin text and numbers, then Noto Sans Khmer Variable for Khmer, then sans-serif. Root size 16px. Use tabular numbers for prices, time and P&L. Keep Khmer letter spacing at zero with room above and below for combining marks. Match the original line breaks and type weights. Use Lucide outline icons with a 1.8 stroke and 2.2 for active navigation.
+
+Use these exact colors. UI colors and chart colors have separate roles.
+
+Role                  Light Blue        Midnight Blue     Emerald
+App background        #f3f6fb           #091122           #080f10
+Panel                 #ffffff           #111c30           #0f191a
+Text                  #132344           #eef4ff           #eefdf9
+Secondary text        #61718b           #a3b4ce           #98b5b2
+Icons                 #53647e           #b7c5de           #acc7c4
+Border                #dfe6f0           #263751           #253738
+Divider               #eaf0f6           #202f46           #1e3031
+Search surface        #f5f8fc           #192842           #19292a
+Table header          #f8fafe           #14213a           #142122
+Hover                 #f0f5fc           #1b2f50           #1f3333
+Focus / active ink    #2260e8           #85b6ff           #42e5ba
+Primary action        #2062ee           #3678f3           #2bd4a6
+Selected fill         #eaf2ff           #1b3861           #103c34
+Hover border          #c6dbff           #345a92           #266354
+On primary            #ffffff           #ffffff           #06211a
+Positive text         #008368           #3bdbb4           #32dbb1
+Negative text         #d43952           #ff8594           #ff8295
+Gain background       #e6f8f2           #123a39           #12392e
+Loss background       #ffedf1           #432335           #3b2226
+
+Role                  Light Blue        Midnight Blue     Emerald
+Chart canvas          #ffffff           #111c30           #0f191a
+Chart axis            #52647d           #a2b2ca           #9eb7b5
+Chart grid            #eaf0f6           #202f46           #203031
+Chart accent          #2166ee           #71a9ff           #31dbab
+Rising candle         #00a485           #28c4ab           #28c89b
+Falling candle        #f14f65           #fb6c80           #ff697d
+Drawing text          #101f37           #edf5ff           #f0f9f5
+EMA 20                #c27917           #ffc45d           #fac363
+SMA 50                #7652dc           #b7a1ff           #89afff
+Crosshair             #8094b0           #889bbd           #92aaa9
+
+Use 1px borders, 16px panel corners, 10px primary button corners, 12px navigation corners and 8px inputs on wide desktop. The Light Blue panel shadow is 0 2px 5px rgba(26,51,95,.032), 0 1px 2px rgba(26,51,95,.018). Dark themes have no panel shadow. Use 160–180ms hover transitions, a 2px focus outline and reduced motion support. Keep gradients confined to matching reference elements such as the broker illustration, metal icon and sparklines.
+
+03  APPLICATION FRAME
+
+At 1440 × 900 the app occupies 100dvh. The white masthead spans the full width at 74px high with 24px side padding. Below it place a 106px navigation rail and a fluid main area. Keep the page frame still while long content scrolls inside its section. The chart should use all remaining space.
+
+Masthead, left to right
+• A 42px Angkor temple mark and a two-line ANGKOR / TRADING COMMUNITY wordmark. Set ANGKOR at 1.275rem, weight 810, tracking .105em. Use the smaller blue subtitle. The brand returns to the chart.
+• Symbol search with a magnifier, ស្វែងរកគូរូបិយប័ណ្ណ and Ctrl K keycap. Width clamp(212px,24.2vw,378px), height 41px.
+• Flexible space, theme selector with sun icon, Cambodian flag and ខ្មែរ / English language selector, slim separator and a blue ភ្ជាប់ MT5 button with plug icon.
+
+Navigation order, captions and icons
+1. #chart     ក្រាហ្វ      ChartCandlestick
+2. #lessons   មេរៀន      GraduationCap
+3. #news      ព័ត៌មាន     Newspaper
+4. #calendar  ប្រតិទិន    CalendarDays
+5. #brokers   Broker      Landmark
+
+Stack a 23px icon above its text in a 74px navigation item. Give the selected item a pale blue tile, blue icon and label, plus a 4 × 38px indicator on the far left. Place Help, Settings and Collapse at the bottom. The folded rail is 68px wide. Preserve hash navigation, browser Back and direct URL entry. Closing an overlay must restore usable focus. Use native dialogs with a close button, Escape and backdrop dismissal. Normal dialogs are up to 440px wide, wide dialogs 800px, maximum height 90dvh, backdrop #091b3b60 with 4px blur.
+
+The theme picker shows three miniature charts and a selected check. Switching theme updates the chart, text, backgrounds, drawings and broker artwork immediately. Persist language, theme, symbol, interval, watchlist, rail state and chart preferences in the browser. Keep the original “atc:” storage keys when upgrading an existing project. Keep the Khmer / English toggle working on every route.
+
+04  CHART AND WATCHLIST
+
+Desktop layout uses a fluid chart panel and a right column of width clamp(328px,25.2vw,392px). Use clamp(14px,1.35vw,24px) for outer padding and the gap. On a 1440 × 900 viewport this gives approximately 19px gutters, a 363px right column and a 913px chart panel.
+
+The chart panel has five parts.
+• An 86px symbol bar with gold or paired flag icon, XAUUSD, Gold / U.S. Dollar, favorite star, price, signed change and percentage, then the data source menu. Use 1.25rem / 720 for the symbol and 1.6rem / 690 for the price. The V4 sample opens at 2,658.42 and +22.14 (+0.84%). Keep this value confined to labeled demo data.
+• A 54px toolbar with 1m, 5m, 15m, 1h, 4h, 1D and a full interval menu including 30m and 1W. Then chart type, Indicators, Undo, Redo, chart settings, Save PNG and fullscreen.
+• A 54px internal drawing rail with 35px controls. In order show crosshair, trend line, horizontal line, Fibonacci retracement, rectangle, brush, text, measure, magnet, lock, hide, delete and color.
+• A real interactive chart with OHLC and volume legend, thin grid, right price axis, bottom time axis and draggable crosshair. Match the active candle legend to the hovered bar. Use borderless candles and matching wicks. Show volume in the lower 15%. Default grid and volume on, EMA 20 and SMA 50 off. Include Candles, Line and Area. Leave my own custom indicator for a later phase.
+• A 45px bottom bar with 1D, 5D, 1M, 3M, 6M, 1Y, All, reset scale, clock and settings. Allow Phnom Penh UTC+7 and UTC.
+
+Fit the initial series to clamp(42,round((plotWidth - 76)/7.75),133) bars, limited by available history. Leave roughly 6% space on the right with a minimum of three bars. Use 12px Inter axis labels, a 76px minimum price axis and 33px minimum time axis. Maintain pan, wheel zoom, pinch and resize. Preserve chart attribution. Apply incremental updates without resetting the viewport on each tick.
+
+Draw by drag or two clicks. Anchor marks to time and price so zooming and resizing keep them aligned. Support editing endpoints, moving, recoloring, deletion, hide, lock, magnet and confirmation before clearing all. Match Fibonacci levels 0, 23.6, 38.2, 50, 61.8, 70.5, 79 and 100 percent. Support Escape, Delete, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z. Save drawings separately by feed, resolved symbol and timeframe. Export PNG with drawings.
+
+Show Watchlist above the instrument detail panel. Default order is XAUUSD, EURUSD, GBPUSD, USDJPY, AUDUSD, USDCAD, BTCUSD. Also support XAGUSD, USDCHF, NZDUSD, EURJPY, GBPJPY and ETHUSD in search. Use Symbol, 24h sparkline, Last and Chg% columns. Provide three-state change sorting, add/remove favorites, hide/reopen and a blue highlighted selection. The lower panel contains instrument name, 24H/64H area graph, open, previous close and a day-range marker. Clicking a row or selecting through Ctrl/Cmd+K must update all related panels together.
+
+05  DATA SOURCE AND MT5
+
+• Demo data. Use the existing deterministic V4 data generator when available. Label this mode visibly as ទិន្នន័យសាកល្បង / Demo data. Selecting Demo disconnects MT5.
+• TradingView. Use the separate official Advanced Chart widget, with its own drawing toolbar, symbol, matching interval, theme, attribution, fullscreen and data-delay notice. Use OANDA for metals and FX and COINBASE for crypto as configured in V4. Keep this separate from the native Lightweight Charts drawing layer.
+• MetaTrader 5. Keep the same-PC, Windows, read-only bridge workflow. Users select their broker server and sign in inside the MT5 terminal, preferably with investor access. In ភ្ជាប់ MT5 they download the Windows bridge, run Start.cmd, paste the temporary ATC code, verify the masked account and currency, and can disconnect. Keep broker passwords out of the website. Do not add trade execution.
+
+The V4 bridge binds to 127.0.0.1 on port 18741. It checks the exact site origin and requires a session code. Use a separately configured allowed origin for a different local installation. Never weaken origin checks or expose the bridge to the public internet. Keep the code and market data in tab memory only. Clear access on reload or disconnect. Handle XAUUSDc and other broker suffixes. Show unsupported devices, unavailable bars, stale data, retries and disconnects honestly. The same-PC bridge is not a mobile connection.
+
+Match the original refresh behavior when the bridge is available. Load up to 1,600 bars initially, then merge recent bars by timestamp. Refresh visible bars about every 900ms, quotes about every 3.5s and monthly deals every 30s. Slow background polling. Never silently replace missing live prices with sample values.
+
+06  LESSONS, NEWS AND P&L
+
+Use centered scrolling content up to 1270px wide, with clamp(18px,3.4vw,48px) padding on desktop. Keep the global frame visible. Preserve sign-in prompts and return to the requested route after authentication. Private records belong to the current signed-in user. Keep user IDs and permissions server-side. Use the reference sign-in integration if available. If local authentication is missing, provide a clearly marked local test mode with production writes disabled until configured.
+
+មេរៀនវីដេអូ  |  Lessons
+Place the title, short introduction and បន្ថែមមេរៀន button above a search field and completion count. Use a responsive card grid with a 315px minimum where space allows, 20px gaps and 16-by-9 thumbnails. Match the centered dark circular play icon, completion badge, title, description and player actions. Include the reference introductory lesson របៀបអានទៀនតម្លៃ. Open the player in a wide modal, allow complete/incomplete toggling and update the counter. Persist intro completion locally. Allow signed-in users to add, validate, edit and remove their own lessons with YouTube links, a title and description. Support watch, short, embed, live and youtu.be formats and use youtube-nocookie.com for playback. Do not publish personal records automatically.
+
+ព័ត៌មានទីផ្សារ  |  Market News
+Match the two-column 1.5fr / 1fr layout, 20px gap and stacked layout at 960px or narrower. Place TradingView Latest stories, Forex and XAUUSD links on the left. On the right show central bank releases from the Federal Reserve and ECB with source, UTC+7 time, refresh and direct source links. Fetch on the server using /api/market-news, refresh every five minutes and display up to 12 newest releases. Show a clear fallback when a feed fails. Keep the Angkor Trading Community section below, including signed-in personal news entries with optional HTTPS source links, edit and delete. Preserve the distinction between external news and private entries.
+
+ប្រតិទិន P&L  |  Trading calendar
+Use Manual and MT5 tabs. In Manual mode provide separate USD and USC ledgers. Click a date to open daily details, enter a symbol, date, signed amount and notes, then save, edit or delete. Show four summary cards for monthly net P&L, entries/deals, winning days and losing days. Under them show a Monday-first seven-column calendar with previous month, Today and next month controls. Highlight today with a blue date badge, positive days with the gain fill and negative days with the loss fill. Empty dates and zero-net dates must remain distinguishable.
+
+In MT5 mode, preserve the original reporting currency. Group posted buy/sell deals and separate commission postings by Cambodia day, UTC+7. Sum signed profit, commission, swap and fee once per unique deal ticket. Exclude deposits, withdrawals, transfers and floating P&L. Use integer micro-units or decimal arithmetic. Keep manual and MT5 records separate. Show the last sync time and manual refresh. Failed sync must be distinguishable from zero P&L. A day ending at zero counts as neither winning nor losing.
+
+07  BROKER RECOMMENDATIONS  |  HIGH PRIORITY
+
+Match the exact guest view on /#brokers. Keep this page public and usable without site login. Show only published cards with valid HTTPS destinations. Reuse the existing Lirunex record. In a fresh database create the supplied listing once as initial content. Respect later edits, unpublishing and deletion. Never republish on each page load.
+
+• Center the page in a 1220px maximum-width wrapper. Desktop padding is clamp(20px,2.8vw,42px) above and clamp(22px,3.15vw,45px) on each side.
+• Use a pale 111-degree blue gradient banner, rounded corners and a small blue line before ANGKOR TRADING COMMUNITY. The left side occupies 57%. Title the page “Broker ដែលយើងណែនាំ” and use “ជ្រើសរើស Broker ហើយចុច «បង្កើតគណនី» ដើម្បីចុះឈ្មោះតាមតំណណែនាំរបស់យើង។” Place the blue bank, Angkor emblem, gold coins, subtle skyline and candles on the right at 44% width. Keep the reference illustration colors #629ffe, #4182f3, #1c54cc, #c7e3ff, #103faa and #e6f1ff.
+• After a 22px gap, show one horizontal white broker card. On the left display the original Lirunex logo at 190px wide with its original aspect ratio, a thin divider and globe icon next to client.lirunextrd.com. Place the blue UserRoundPlus button បង្កើតគណនី / Create account on the far right, about 217 × 45px on large desktop. Keep the logo on a white inset in dark themes. Use initials for brokers without matching artwork.
+• Both the Lirunex logo and button must use this exact raw destination, including both query parameters in order.
+
+https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247
+
+Use target="_blank" and rel="noopener noreferrer nofollow sponsored". Give each link an accessible name that mentions Lirunex and the new tab. Display the Lirunex artwork only when the trimmed broker name matches Lirunex case-insensitively and the validated hostname equals client.lirunextrd.com. Do not add a tracking redirect, alter the code values or invent ratings, fees, performance claims or broker endorsements.
+• Below the card show the commission disclosure “Angkor Trading Community អាចទទួលបានកម្រៃ ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណណែនាំទាំងនេះ។”
+• Match the white three-step panel របៀបបង្កើតគណនី with pale-blue icon tiles, thin dividers and these steps in order. ជ្រើសរើស Broker, ចុច «បង្កើតគណនី», បំពេញព័ត៌មាន. Finish with the Forex/CFD risk notice and discreet owner sign-in.
+• Only the configured, authenticated publisher can manage public brokers. Enforce this in /api/brokers on the server. Provide a visitor preview and editor with name, HTTPS referral URL, optional description, platform, accent color and card preview. Preserve drafts, publish, edit, copy, unpublish and confirmed deletion. Keep the preview inert and reject conflicting stale edits. Never expose the editor controls to visitors. Keep legacy private links private.
+
+08  RESPONSIVE BEHAVIOR
+
+Follow the actual CSS cascade. Width and height both matter.
+• At widths up to 1340px use a 96px rail and 68px header. At 1140px use an 87px rail and 14px panel radius. At heights up to 880px use a 66px header and at 801px use a 62px header, 70px symbol strip, 46px toolbar and 40px footer before narrower overrides.
+• At 1050px or less move the watchlist into a right drawer up to min(95vw,365px) with a dismissible backdrop. At 880px show the compact search icon. At 760px switch to a 58px header, 9px gutter, 12px panel radius and five equal bottom navigation tabs with safe-area padding. At 550px use a 56px header, 7px gutter, compact MT5 and Settings buttons and hide the masthead search. Keep symbol search accessible from the pair selector.
+• Use chart container queries. Compress labels progressively. At 557px move undo/redo into the drawing rail. At 466px use a 41px drawing rail, 45px toolbar and two-column OHLC legend. Keep all intervals accessible. Preserve usable touch targets and avoid accidental drawing during pan.
+• Stack broker instructions at 1000px. At 620px or less put the 235 × 120px broker illustration above the centered title. Center the logo over the domain, with a full-width signup button beneath and 18px inset. At 810px or less arrange the calendar summary cards in two columns. Keep all seven calendar columns visible.
+
+09  DELIVERY AND VERIFICATION
+
+Work in this order. Capture the reference first. If the V4 source is already present, audit for gaps and keep matching behavior intact. If the public reference has changed, prioritize the V4 files, screenshots and listed specifications. Build the shared frame, themes and navigation. Implement the chart and drawing tools. Complete the content pages, broker card, calendar and read-only integrations. Compare, fix and retest. Continue through implementation without waiting for approval on routine layout choices.
+
+• Capture the five main routes at 1440 × 900, 1366 × 768, 810 × 830 and 390 × 844. Also check 430 × 932 for iPhone 15 Pro Max. Use the same browser, zoom, device scale, fonts, theme, language and demo state for both sides. Wait for fonts and images to load. Compare overlays and screenshot differences. Mask only dynamic content such as clocks, live quotes and changing third-party stories. Keep the chart frame, navigation and other static details in the comparison. Aim for identical colors, matching line wraps and at most 1 CSS pixel deviation in key element bounds. Resolve mismatches before reporting.
+• Test keyboard and touch, navigation and browser Back, theme persistence, English and Khmer, symbol changes, watchlist sorting, drawings across reload and timeframes, undo/redo, fullscreen, PNG export, lesson completion, failed feeds and the MT5 disconnected state. Verify a fresh guest cannot read another account’s records or modify public brokers.
+• Use isolated fixtures for write tests. A USD day with +12.50 and −3.25 totals +9.25. A separate −2.00 day brings the month to +7.25 with one winning day and one losing day. Adding 500 USC must leave USD totals unchanged. Check a deal just before and just after 17:00 UTC to verify the Cambodia date rollover. Check duplicate tickets and connection failures.
+• Verify the public broker card appears once. Assert both rendered href values, target, rel and decoded logo dimensions without following the affiliate link or opening a financial account. Verify that an owner can hide or delete a test listing without recreation.
+• Run the available type checks, tests and production build. Provide the runnable project, exact setup commands, screenshots or side-by-side comparisons, test results and a brief Khmer report of remaining differences. Distinguish verified behavior from unavailable external services. Claim a 100% match only when the evidence supports it. Do not deploy or change the reference site as part of this reproduction.

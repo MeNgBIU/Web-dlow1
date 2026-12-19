@@ -1,0 +1,63 @@
+ANGKOR TRADING COMMUNITY
+Claude Code implementation prompt — Multi-broker MT5 login and private P&L on my Windows VPS
+
+Continue in my existing website repository. Implement and test this feature now. Return the final report in Khmer, with code, filenames and commands in English. This request replaces the earlier MetaApi-first connection plan for the P&L Calendar.
+
+THE RESULT I WANT
+
+A signed-in member can use Safari on iPhone, Android or desktop to connect an existing MT5 account, then see their own daily results. The member needs only a browser. All MT5 software runs on my Windows VPS. No member-side EA, bridge, VPS, desktop terminal, file upload or MetaApi subscription.
+
+P&L Calendar → Connect MT5 → Broker → Server → MT5 Login → Investor Password → Connect & Sync → personal P&L Calendar.
+
+Use Lirunex and Exness as the first two broker test cases. Keep the design extensible to other MT5 brokers. This milestone is a private demo pilot for the owner and authorized testers. Do not enable live-money accounts or public onboarding yet.
+
+1. Inspect the real project
+
+• Read the repo instructions, git status, authentication, database, P&L calendar, existing connection handlers and tests. Preserve user work. Identify what currently causes “Online connection not enabled” and which routes depend on MetaApi.
+• Inspect the existing Angkor bridge and demo kit if present. These read a local terminal and the old kit restricts use to Lirunex Demo. Reuse tested accounting logic where appropriate. Preserve the old kit and current features. Do not simply remove its broker check or expose the old localhost service to the internet.
+• Use the existing stack. Keep the white, light grey and light blue design, Khmer and English, mobile navigation, existing manual entries, chart, lessons, news and referral links. Scope this task to the online MT5 connection and P&L.
+• If the repository lacks a backend, use FastAPI and PostgreSQL or the project's existing database. Keep the official MetaTrader5 Python integration on Windows. Inspect available runtime capabilities before choosing the transport.
+
+2. Build the connection on the server
+
+• Add a self-hosted MT5 provider behind an owner-controlled feature flag. Make it selectable independently of MetaApi. Never silently use a paid service. Preserve the current manual mode and bridge as separate options.
+• Run the connector under a dedicated non-admin Windows identity. Use a private authenticated encrypted channel such as a restricted private network with mutual TLS, or a Windows-initiated authenticated relay if the website runtime cannot join the network. Expose only the authenticated website interface to members. Do not publish RDP, raw MT5, a development server or the connector port.
+• The browser must never try to reach localhost on the member's phone. Only represent a connection as ready after a successful server-side check. If no worker is reachable, show a useful error and keep prior data visibly stale.
+• Provide searchable Broker and Server selectors backed by owner-verified MT5 demo server records. Preserve exact broker server names, demo/live distinction and terminal mapping. Do not invent production servers. Never let a client supply a network address, executable or filesystem path. If Exness is unavailable, mark it unverified and continue with the available broker.
+• Do not switch the account inside any terminal used for my own trading or EAs. Use dedicated test terminals with separate data directories and per-account isolation. For concurrent tasks, reserve a worker exclusively, serialize its SDK calls, and bound the queue. If only one isolated slot exists, queue or reject the second request safely. Clear an old session before reuse and prevent stale history from reaching another user.
+• Use the official Python integration on the VPS. Select the approved terminal explicitly, verify terminal connectivity and actual account identity, read the required history and release the Python session in a finally block. Remember that shutting down the Python connection does not prove the terminal forgot a login.
+
+3. Protect account access
+
+• Keep website authentication distinct from the MT5 connection. Only test with accounts the tester owns or is authorized to use. Gate actual broker requests to pre-approved demo server and login pairs. No real credentials in fixtures, prompts, source code or chat.
+• Label the field “Investor Password (read-only)” and explain the destination and purpose before the user submits. Never ask for a master, trading, client portal or withdrawal password. Prefer a verified broker-hosted consent flow if one exists. For a direct pilot require authenticated HTTPS and the private connector channel. Keep real input disabled on insecure or untrusted deployments.
+• Pass any investor credential only for the authorized sign-in attempt in memory. No body logging, analytics, recording, URL parameters, local storage, persistent job queue, debug traces or database storage of passwords. Obtain the worker slot before accepting a secret. Clear the field after submission. Avoid automatic login retries. Do not enable terminal password saving. If no safe session remains, request reconnection honestly.
+• Validate broker, exact server, MT5 login, demo mode, currency, account identity and access rights before reading and again before returning data. Reject real, contest, unknown or mismatched accounts. A disabled trading flag alone does not prove an investor login. If investor access cannot be verified, report that explicitly, keep member onboarding blocked and separate any owner-only diagnostic from verified read-only login. Never test permissions by placing an order.
+• Implement no buy, sell, close, modify, copy trading, money movement or order execution functionality. Require authenticated ownership on every request, cache key and background job. Use CSRF protection as applicable, rate limits and redacted errors. Never trust a browser-supplied user ID to determine account ownership.
+
+4. Show correct P&L
+
+• On successful connection, load the selected month automatically with history_deals_get. Show the broker, masked account, currency, connection state, last successful sync, Refresh and Disconnect. A member should not need to click another button to see the first result.
+• Cache results per member and connection. On calendar open, refresh stale data automatically while a verified session is available. Combine repeated refreshes. Do not promise background updates after a session expires. On disconnect cancel pending work and revoke access to the session.
+• Calculate daily posted trading P&L in Asia/Phnom_Penh. Use exact decimal arithmetic and the signed profit, commission, swap and fee fields once each. Include opening costs, partial closes and separate commission postings without duplicates. Exclude deposits, withdrawals, credits, transfers and unrealized floating results. Flag unrecognized ledger adjustments or incomplete history.
+• Import overlapping windows safely using account-scoped deal tickets. Verify timestamps against a known MT5 statement before asserting accuracy. Keep USD and cent accounts separate. Do not silently convert USC into USD. Preserve personal manual journal records separately.
+• Provide a mobile calendar with daily amounts, monthly net and a tap-to-view breakdown. Distinguish an empty month, no eligible deals, history unavailable and an interrupted sync.
+
+5. Run tests, then deliver
+
+• Run the backend tests, migrations on a disposable database, type checks, production build and browser tests. Test in two independent browser sessions including an iPhone-size viewport. Use explicitly labeled synthetic credentials and data for automated tests. A simulated login is never evidence of a live broker connection.
+• Test member A with a Lirunex fixture and member B with an Exness fixture, including identical numeric login and deal ticket values on different servers. Verify each member sees only their own totals during simultaneous syncs, account changes, repeated refreshes and disconnects. A stale response from A must never update B.
+• Test bad credentials, unsupported servers, wrong account identity, unavailable VPS, changed permissions, expired sessions, duplicate tickets and missing fees. Verify that no secret appears in logs, traces, storage or errors.
+• Fixture A has profit +12.50, commission -0.50, swap -0.20 and fee -0.05. The first day must be +11.75. A duplicate and a +500 deposit leave that unchanged. The next day is -2.00, so the month is +9.75. Fixture B must produce an independent total. Test 16:59:59 UTC and 17:00:00 UTC on different Cambodia dates.
+• If the authorized Windows demo environment is available, test the actual website through the backend and connector against the approved demo account. Verify login, account matching, deal retrieval and daily totals against the terminal. Record a real second-broker result only if tested. A connected demo with no eligible trades cannot verify profit accuracy. Never open a trade to create data.
+• If Windows is inaccessible, finish every independent task and supply a Windows x64 setup script, a diagnostic script and a short Khmer runbook. Include a sanitized status file without logins, credentials, personal details, account history or balances. Provide startup and rollback instructions. Do not publish, purchase services, create broker accounts, open public ports or change my production data.
+• Finish with changed files, how to start each component, passed and failed tests, and a separate evidence row for each of browser workflow, Windows connector, real Lirunex demo, second broker, user isolation and P&L reconciliation. Label each item as verified, fixture-only, blocked or untested.
+
+Check the official references before implementation
+
+https://www.mql5.com/en/docs/python_metatrader5/mt5initialize_py
+https://www.mql5.com/en/docs/python_metatrader5/mt5login_py
+https://www.mql5.com/en/docs/python_metatrader5/mt5accountinfo_py
+https://www.mql5.com/en/docs/python_metatrader5/mt5historydealsget_py
+https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties
+https://www.metatrader5.com/en/terminal/help/startworking/authorization
