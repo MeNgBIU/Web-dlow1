@@ -1,3 +1,24 @@
+# Test report: drawings in steps of 45 degrees, 2026-12-20 22:30
+
+On a copy with temporary databases. "FIXTURE" uses invented prices.
+
+| Check | Result |
+|---|---|
+| Type check, production build | PASS |
+| `npm test`, `test:api` | PASS, 144/144 (7 new) and 30/30 |
+| `test:mt5`, `test:ui` | PASS, 29/29 + 27/27 and 20/20, SIMULATED |
+| `test:market`, `test:market-ui` | PASS, 24/24 + 21/21 and 34/34 (3 new), FIXTURE |
+| Trend line in all eight directions, the hand 12 degrees beside each: level has exactly one price, upright exactly one moment, diagonals within 0.75 pixel of 45 degrees | PASS, FIXTURE |
+| Both ends of an existing line dragged: level, 45 degrees, upright; the other end is the same; one step of undo | PASS, FIXTURE |
+| Switching the mode on, a click on an end, zoom, another window size, four timeframes and a reload move no anchor; the mode is still on | PASS, FIXTURE |
+| Shift while drawing, pressed while the pointer stands still, and let go; off again: free lines | PASS, FIXTURE |
+| Square, round ellipse, circle, channel (drawn, level, upright with its width kept, words, settings); the channel's record unchanged on 21 timeframes | PASS, FIXTURE |
+| All 13 tools painted on 21 timeframes | PASS, FIXTURE |
+| Magnet and alignment together, each switched without the other | PASS, FIXTURE |
+| Touch events at 390 x 844, 360 x 740 (Khmer), 820 x 1180 and 1180 x 820: button, level, 45 degrees, upright, channel, off; nothing covered or outside the chart | PASS, in desktop Chrome |
+| Drawing work in a frame, M1, six indicators | median 6.7 ms, 95 % 7.6 ms; processor slowed four times 37.8 and 55.5 ms |
+| **iPhone Safari and iPad Safari**, a physical phone or tablet, live ticks, real Lirunex history, 3010 | NOT TESTED. There is no Safari on this PC; the sizes and touches above are Chrome's |
+
 # Test report: chart customization, 2026-12-20 21:52
 
 On a copy with temporary databases. "FIXTURE" uses invented prices.

@@ -568,3 +568,64 @@ dialog.side::backdrop {
 .plot td {
   border: 0;
 }
+/* Angle alignment: filled while it is on, so it cannot be missed. */
+.drawbar .angle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.shapepick {
+  position: relative;
+}
+.shapepick:after {
+  content: "";
+  border: 3px solid;
+  border-color: transparent currentColor currentColor transparent;
+  opacity: 0.6;
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+}
+.shapes {
+  z-index: 10;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
+  border-radius: 12px;
+  flex-direction: column;
+  padding: 4px;
+  display: flex;
+  position: absolute;
+  left: 6px;
+}
+.shapes button {
+  color: var(--text);
+  white-space: nowrap;
+  border-radius: 8px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  font-size: var(--t14);
+  display: flex;
+}
+.shapes button:hover {
+  background: var(--hover);
+}
+.shapes svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 760px) {
+  .drawbar.ready {
+    bottom: 106px;
+  }
+  .drawbar .barrow {
+    gap: 0;
+  }
+  /* Eight buttons fit beside the toolbar of a phone that is 360 pixels wide. */
+  .drawbar .ic {
+    width: 36px;
+  }
+}

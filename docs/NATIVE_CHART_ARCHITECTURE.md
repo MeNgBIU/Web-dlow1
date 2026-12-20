@@ -29,7 +29,7 @@ Lirunex MT5 server
 | Market data server | `scripts/market-server.mjs`, `lib/server/market/{hub,ws,tickets}.ts` |
 | Shared rules | `lib/market/candles.ts` (candles), `lib/market/protocol.ts` (messages) |
 | Website | `app/api/market/{ticket,timeframes}/route.ts`, `lib/server/settings.ts`, `next.config.ts` |
-| Browser | `lib/marketFeed.ts`, `lib/chartEngine.ts`, `lib/drawings.ts` (keeping), `lib/chartTime.ts` (place on the time axis), `lib/indicators.ts`, `lib/{drawingStyle,chartLook,color}.ts`, `components/{App,Chart,ChartStyle,Timeframes}.tsx`, `components/useLook.ts`, `app/native.css` |
+| Browser | `lib/marketFeed.ts`, `lib/chartEngine.ts`, `lib/drawings.ts` (keeping), `lib/chartTime.ts` (place on the time axis), `lib/indicators.ts`, `lib/{align,drawingStyle,chartLook,color}.ts`, `components/{App,Chart,ChartStyle,Timeframes}.tsx`, `components/useLook.ts`, `app/native.css` |
 | Tools | `scripts/market-compare.mjs`, `tests/market*`, `market-data/tests/` |
 
 ## Rules for the data
@@ -71,7 +71,7 @@ Lirunex MT5 server
 
 - All 21 MT5 timeframes, grouped, with stars for the toolbar (saved for each person in `user_settings`). Timeframes that the bridge does not read are grey.
 - Volume, crosshair, zoom, fullscreen, older candles when scrolling back.
-- Drawings: trend line, ray, arrow, horizontal and vertical line, rectangle, Fibonacci, text, measure, brush. See the next section.
+- Drawings: trend line, ray, arrow, parallel channel, horizontal and vertical line, rectangle, ellipse, circle, Fibonacci, text, measure, brush. See the next section.
 - **Look** (`lib/chartLook.ts`): a theme (as the website, light, dark, custom), background, both grids, texts of both scales, crosshair, and the colours of body, borders and wicks. A part without a colour of its own has the theme's. `paintOf()` makes
   the colours for the engine; a background of one's own brings the light or the dark set with it, and texts that could not be read on it become black or white.
   The engine sets them with `applyOptions` (`recolor`) on the same chart. Do not put colours into `opts` of `Chart.tsx`: a change there makes the chart again.
@@ -90,6 +90,8 @@ Lirunex MT5 server
 - One drawing: `{ id, type, points: [{ t, p }], color, text?, tf?, style?, label?, locked?, hidden?, off? }` (record version 3). `t` is the trade server's clock in seconds, `p` the exact price, `tf` only a note of where
   it was made. `style` has width, dashes, opacity, fill and extended sides; `label` how the text looks and where it stands; `off` the timeframes that do not show it. All are optional: without them a
   drawing looks as it did in version 2. `cleanLooks()` leaves out a wrong value and never touches id, time or price. What each tool can have: `CAN` in `lib/drawingStyle.ts`.
+- **Anchors of the shapes:** an ellipse has two opposite corners of its box; a circle its centre and a point on it; a channel the two ends of its first line and the start of its second one, which has the time of the first anchor (or its price, when the line is upright). `handlesOf()` says which ones can be taken.
+- **Angle alignment** (`lib/align.ts`, `align()` in the engine): while a drawing is made or an end is dragged, the pointer is held to steps of 45 degrees in pixels, seen from the anchor that stays. The result becomes a time and a price at once. Nothing recalculates it later, so the angle is that of the moment it was drawn. Which tools: `align` in `CAN`.
 - **Text of a drawing** is painted with `fillText`, so it is never HTML. `labelPlace()` calculates its place from the anchors on the screen, each time.
 - **Place on the screen** (`timeAxis`): calculated again for the candles that are loaded. A moment between two candles (10:15 on H4, a missing candle, a weekend) has a place between
   them. Before the oldest loaded candle the place is an estimate from the loaded candles; a measure then shows "≈". Saved moments and prices are never changed by this.

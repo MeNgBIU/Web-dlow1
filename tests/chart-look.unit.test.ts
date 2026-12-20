@@ -127,8 +127,8 @@ test("the text of a rectangle: nine places in it, and beside it", () => {
 });
 
 test("each tool has only the settings that fit it", () => {
-  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].fill), ["rect", "measure"]);
-  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].extend), ["trend", "rect", "fib"]);
+  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].fill), ["channel", "rect", "ellipse", "circle", "measure"]);
+  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].extend), ["trend", "channel", "rect", "fib"]);
   assert.deepEqual([CAN.level.time, CAN.vline.price, CAN.brush.text, CAN.brush.time], [undefined, undefined, undefined, undefined]);
 });
 

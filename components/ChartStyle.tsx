@@ -5,11 +5,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CANDLE, paintOf, SCENE, type Look, type Pair, type Part } from "@/lib/chartLook";
 import { hex } from "@/lib/color";
 import { load, save } from "@/lib/data";
-import { CAN, cleanLooks, FILL, LINE, labelOf, MAX_TEXT, SIZES, WIDTHS, type Dash, type Label, type Style } from "@/lib/drawingStyle";
-import type { Drawing } from "@/lib/drawings";
+import { ALONG, BOXES, CAN, cleanLooks, FILL, LINE, labelOf, MAX_TEXT, SIZES, WIDTHS, type Dash, type Label, type Style } from "@/lib/drawingStyle";
+import { carry, handlesOf, type Drawing } from "@/lib/drawings";
 import type { ChartTheme } from "@/lib/themes";
 import { Segments } from "./Parts";
-import { Modal, type T } from "./ui";
+import { DrawIcon, Modal, type T } from "./ui";
 
 const PALETTE = [
   "#ffffff", "#e2e8f0", "#b4bfcd", "#8593a6", "#5b6b80", "#37465a", "#1b2738", "#000000",
@@ -112,8 +112,18 @@ const dashName = (t: T, d: Dash) => ({ solid: t("បន្ទាត់ពេញ"
 /** The button that is marked when nobody has chosen a width: the nearest one. */
 const widthOf = (d: Drawing) => d.style?.width ?? (d.type === "fib" ? 1 : Math.round(LINE));
 
+/** Angle alignment, on or off: steps of 45 degrees for what is drawn or edited from now on. */
+export function AngleButton({ t, on, click }: { t: T; on: boolean; click: () => void }) {
+  const name = t("តម្រង់មុំ 45°", "Angle alignment 45°");
+  return (
+    <button type="button" className="ic angle" title={name + " (Shift)"} aria-label={name} aria-pressed={on} onClick={click}>
+      <DrawIcon name="angle" />
+    </button>
+  );
+}
+
 /** What can be done at once with the selected drawing. */
-export function DrawingBar({ t, who, d, put, remove, settings }: { t: T; who: string; d: Drawing; put: (d: Drawing) => void; remove: () => void; settings: () => void }) {
+export function DrawingBar({ t, who, d, put, remove, settings, angle }: { t: T; who: string; d: Drawing; put: (d: Drawing) => void; remove: () => void; settings: () => void; angle: ReactNode }) {
   const [open, setOpen] = useState<"" | "color" | "dash" | "width">("");
   const can = CAN[d.type] ?? {};
   const style = (s: Style) => put({ ...d, style: { ...d.style, ...s } });
@@ -135,6 +145,7 @@ export function DrawingBar({ t, who, d, put, remove, settings }: { t: T; who: st
             </button>
           </>
         )}
+        {can.align && angle}
         <button type="button" className="ic" title={t("ការកំណត់", "Settings")} aria-label={t("ការកំណត់", "Settings")} onClick={settings}>
           <Settings2 />
         </button>
@@ -212,8 +223,8 @@ export function DrawingSettings(p: {
     p.done(next);
   };
   const l = labelOf(d.type, d.label);
-  const along = ["trend", "ray", "arrow"].includes(d.type);
-  const box = d.type === "rect";
+  const along = ALONG.includes(d.type);
+  const box = BOXES.includes(d.type);
   const off = new Set(d.off);
   const frames = (next: Set<string>) => {
     const list = p.frames.filter((f) => next.has(f));
@@ -221,8 +232,13 @@ export function DrawingSettings(p: {
     if (list.length === p.frames.length) setD((x) => ({ ...x, hidden: true, off: undefined }));
     else setD((x) => ({ ...x, off: [...(x.off ?? []).filter((f) => !p.frames.includes(f)), ...list] }));
   };
-  const spot = (i: number, patch: { t?: number; p?: number }) => setD((x) => ({ ...x, points: x.points.map((q, n) => (n === i ? { ...q, ...patch } : q)) }));
-  const ends = d.points.length > 1 ? [0, d.points.length - 1] : [0];
+  const spot = (i: number, patch: { t?: number; p?: number }) =>
+    setD((x) => {
+      const next = { ...x.points[i], ...patch };
+      return { ...x, points: x.points.map((q, n) => (n === i ? next : x.type === "channel" && i === 0 && n === 2 ? carry(x.points, next) : q)) };
+    });
+  // The third point of a channel is the start of its second line. It goes with the first point, so only its own fields change its width.
+  const ends = handlesOf(d);
   const opacity = <Opacity label={t("ភាពច្បាស់នៃគំនូរ", "Drawing opacity")} min={0.1} value={d.style?.opacity ?? 1} change={(v) => style({ opacity: v })} />;
   return (
     <Modal side={p.side} title={p.title} close={keep}>
@@ -311,7 +327,7 @@ export function DrawingSettings(p: {
                 label={t("បញ្ឈរ", "Vertical")}
                 value={l.v}
                 change={(v) => label({ v })}
-                choices={along || d.type === "level" ? [["top", t("លើ", "Above")], ["middle", t("ចំបន្ទាត់", "On line")], ["bottom", t("ក្រោម", "Below")]] : [["top", t("លើ", "Top")], ["middle", t("កណ្ដាល", "Middle")], ["bottom", t("ក្រោម", "Bottom")]]}
+                choices={along || d.type === "level" ? [["top", t("លើ", "Above")], ["middle", d.type === "channel" ? t("កណ្ដាល", "Middle") : t("ចំបន្ទាត់", "On line")], ["bottom", t("ក្រោម", "Below")]] : [["top", t("លើ", "Top")], ["middle", t("កណ្ដាល", "Middle")], ["bottom", t("ក្រោម", "Bottom")]]}
               />
             </div>
           )}
@@ -332,7 +348,7 @@ export function DrawingSettings(p: {
               {can.price && (
                 <label className="setrow">
                   <span>{t("តម្លៃ", "Price")}</span>
-                  <input type="number" step="any" inputMode="decimal" defaultValue={+d.points[i].p.toFixed(p.digits)} onChange={(e) => e.target.value !== "" && Number.isFinite(+e.target.value) && spot(i, { p: +e.target.value })} />
+                  <input type="number" step="any" inputMode="decimal" key={i === 2 ? d.points[0].p : undefined} defaultValue={+d.points[i].p.toFixed(p.digits)} onChange={(e) => e.target.value !== "" && Number.isFinite(+e.target.value) && spot(i, { p: +e.target.value })} />
                 </label>
               )}
               {can.time && (
@@ -340,6 +356,7 @@ export function DrawingSettings(p: {
                   <span>{t("ពេលវេលា", "Time")}</span>
                   <input
                     type="datetime-local"
+                    key={i === 2 ? d.points[0].t : undefined}
                     defaultValue={iso(d.points[i].t, p.zone)}
                     onChange={(e) => {
                       const at = Date.parse(e.target.value + "Z") / 1e3 - p.zone * 3600;

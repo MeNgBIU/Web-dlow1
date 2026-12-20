@@ -34,6 +34,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { BRAND } from "@/lib/brand";
 import { paintOf } from "@/lib/chartLook";
 import { Drawings, keyOf, mark, type Old, type Scope } from "@/lib/drawings";
+import { CAN } from "@/lib/drawingStyle";
 import { createEngine, DEFAULT_TOOLS, type ChartOptions, type Engine, type ToolState } from "@/lib/chartEngine";
 import { demoBars, fmt, INTERVALS, inkOn, load, mergeBars, mt5Get, save, signed, SYMBOLS, type Bar, type Quote, type Session } from "@/lib/data";
 import { lengthOf, STUDIES, type StudyId } from "@/lib/indicators";
@@ -42,13 +43,15 @@ import type { Tick } from "@/lib/market/protocol";
 import { warningOf } from "@/lib/feedWarning";
 import { closesIn, MarketFeed, stateOf, type Candles, type Feed } from "@/lib/marketFeed";
 import type { ChartTheme } from "@/lib/themes";
-import { AppearanceSettings, DrawingBar, DrawingSettings, SymbolSettings } from "./ChartStyle";
+import { AngleButton, AppearanceSettings, DrawingBar, DrawingSettings, SymbolSettings } from "./ChartStyle";
 import { Segments } from "./Parts";
 import { frameName, TimeframeList, useFavorites, useFit } from "./Timeframes";
 import { Asset, DrawIcon, Modal, type T } from "./ui";
 import { useLook } from "./useLook";
 
-const TOOLS = ["cross", "trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear"];
+const TOOLS = ["cross", "trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear", "ellipse", "circle", "channel"];
+/** These share one place in the toolbar, so every tool still fits on the screen. It shows the one that was used last. */
+const SHAPES = ["rect", "ellipse", "circle", "channel"];
 const DEFAULT_OPTIONS: ChartOptions = { style: "candle", zone: 7, volume: true, sma: false, ema: false };
 // Range button, timeframe, bars to show
 const RANGES: [string, string, number][] = [
@@ -171,10 +174,16 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     t("ចាក់សោគំនូរ", "Lock drawings"),
     t("លាក់គំនូរ", "Hide drawings"),
     t("លុបគំនូរ", "Remove drawings"),
+    t("អេលីប", "Ellipse"),
+    t("រង្វង់", "Circle"),
+    t("ឆានែលស្រប", "Parallel Channel"),
   ];
   const [opts, setOpts] = useState<ChartOptions>(DEFAULT_OPTIONS);
   const [tools, setTools] = useState<ToolState>(DEFAULT_TOOLS);
   const [dialog, setDialog] = useState("");
+  const [shape, setShape] = useState("rect");
+  const [shapes, setShapes] = useState<number | null>(null); // the list of shapes is open, at this height
+  const align = useRef<boolean | null>(null); // angle alignment stays on until it is switched off, also after a reload
   const [status, setStatus] = useState("loading");
   const [last, setLast] = useState<Bar | null>(null);
   const [hover, setHover] = useState<Bar | null>(null);
@@ -324,6 +333,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           () => setDialog("storage"),
           paintRef.current,
           {
+            align: (align.current ??= load<unknown>("align", false) === true),
             credit: native, // the Credits page and Chart settings name TradingView and link to it
             onEdge: native ? () => market.current?.older() : undefined,
             onValues: setValues,
@@ -434,6 +444,22 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     hidden: tools.hidden ? <EyeOff /> : <Eye />,
     clear: <Trash2 />,
   };
+  const toggleAlign = () => {
+    save("align", (align.current = !tools.align));
+    act("align");
+  };
+  const angle = <AngleButton t={t} on={tools.align || tools.held} click={toggleAlign} />;
+  useEffect(() => {
+    if (shapes === null) return;
+    const away = (e: Event) => !(e.target as Element).closest?.(".shapes, .shapepick") && setShapes(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setShapes(null);
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [shapes]);
   function pick(name: string) {
     if (name === "clear") {
       if (tools.locked) return;
@@ -572,13 +598,18 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
       </div>
       <div className="chartframe">
         <div className="draw">
-          {TOOLS.map((name, i) => (
-            <div key={name} className={"tool " + (["magnet", "clear", "rect"].includes(name) ? "divided" : "")}>
+          {TOOLS.slice(0, 15).map((x) => [x, x === "rect" ? shape : x]).map(([place, name]) => [place, name, TOOLS.indexOf(name)] as const).map(([place, name, i]) => (
+            <div key={place} className={"tool " + (["magnet", "clear", "rect"].includes(place) ? "divided" : "")}>
               <button
-                className={"ic " + (tools.tool === name || (tools as any)[name] === true ? "chosen" : "")}
+                aria-haspopup={place === "rect" ? "menu" : undefined}
+                aria-expanded={place === "rect" ? shapes !== null : undefined}
+                className={(place === "rect" ? "shapepick " : "") + "ic " + (tools.tool === name || (tools as any)[name] === true ? "chosen" : "")}
                 title={name === "clear" && tools.selected >= 0 ? "Delete selected" : names[i]}
                 aria-label={names[i]}
-                onClick={() => pick(name)}
+                onClick={(e) => {
+                  if (place === "rect") setShapes(tools.tool === name ? null : e.currentTarget.getBoundingClientRect().top - plot.current!.getBoundingClientRect().top);
+                  pick(name);
+                }}
                 disabled={name === "clear" && tools.locked}
               >
                 {glyph[name] || <DrawIcon name={name} />}
@@ -666,8 +697,34 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 )}
               </div>
             )}
+            {shapes !== null && (
+              <div className="shapes" role="menu" aria-label={t("រាង", "Shapes")} style={{ top: `clamp(4px, ${Math.round(shapes)}px, calc(100% - 172px))` }}>
+                {SHAPES.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={shape === name}
+                    className={shape === name ? "chosen" : ""}
+                    onClick={() => {
+                      setShape(name);
+                      setShapes(null);
+                      if (tools.tool !== name) act("tool", name);
+                    }}
+                  >
+                    {glyph[name] || <DrawIcon name={name} />}
+                    {names[TOOLS.indexOf(name)]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!selected && CAN[tools.tool]?.align && (
+              <div className="drawbar ready" role="toolbar" aria-label={names[TOOLS.indexOf(tools.tool)]}>
+                <div className="barrow">{angle}</div>
+              </div>
+            )}
             {selected && dialog !== "drawing" && (
-              <DrawingBar key={selected.id} t={t} who={who} d={selected} put={(d) => engine.current?.put(d)} remove={() => act("delete")} settings={() => setDialog("drawing")} />
+              <DrawingBar angle={angle} key={selected.id} t={t} who={who} d={selected} put={(d) => engine.current?.put(d)} remove={() => act("delete")} settings={() => setDialog("drawing")} />
             )}
             {!selected && !!tools.unseen && !tools.hidden && tools.tool === "cross" && (
               <button className="unseen" onClick={() => engine.current?.unhide()} title={t("បង្ហាញគំនូរដែលបានលាក់", "Show hidden drawings")}>
@@ -677,7 +734,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             )}
             {tools.tool !== "cross" && (
               <button className="toolhint" onClick={() => act("tool", "cross")}>
-                {names[TOOLS.indexOf(tools.tool)]}
+                {tools.widening ? t("ចុចដើម្បីកំណត់ទទឹង", "Tap to set the width") : names[TOOLS.indexOf(tools.tool)]}
                 {"　×"}
               </button>
             )}

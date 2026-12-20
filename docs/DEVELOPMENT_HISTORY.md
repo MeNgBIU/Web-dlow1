@@ -48,3 +48,4 @@ handover log and file dates.
 | 2026-12-20 19:46 | Pilot site rebuilt and restarted with the coloured P&L cards |
 | 2026-12-20 20:37 | Drawings belong to the symbol and are on all 21 timeframes; apart for each person; old drawings copied over; exact place between candles |
 | 2026-12-20 21:52 | Settings for each drawing (style, text, coordinates, visibility), Ray and Arrow, bar of the selected drawing, six candle colours, chart themes and own colours, kept for each person |
+| 2026-12-20 22:30 | Angle alignment for drawings (button, Shift, eight directions), and the tools ellipse, circle and parallel channel |

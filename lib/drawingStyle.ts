@@ -25,20 +25,26 @@ export type Label = {
   turn?: boolean; // along the line; upright for a rectangle and a vertical line
 };
 
-type Can = { line?: true; fill?: true; extend?: true; text?: true; time?: true; price?: true };
-/** What each tool has. The settings show only this. */
+type Can = { line?: true; fill?: true; extend?: true; text?: true; time?: true; price?: true; align?: true };
+/** What each tool has. The settings show only this. `align`: it can be held to steps of 45 degrees while it is drawn or edited. */
 export const CAN: Record<string, Can> = {
-  trend: { line: true, extend: true, text: true, time: true, price: true },
-  ray: { line: true, text: true, time: true, price: true },
-  arrow: { line: true, text: true, time: true, price: true },
+  trend: { line: true, extend: true, text: true, time: true, price: true, align: true },
+  ray: { line: true, text: true, time: true, price: true, align: true },
+  arrow: { line: true, text: true, time: true, price: true, align: true },
+  channel: { line: true, fill: true, extend: true, text: true, time: true, price: true, align: true },
   level: { line: true, text: true, price: true },
   vline: { line: true, text: true, time: true },
-  rect: { line: true, fill: true, extend: true, text: true, time: true, price: true },
+  rect: { line: true, fill: true, extend: true, text: true, time: true, price: true, align: true },
+  ellipse: { line: true, fill: true, text: true, time: true, price: true, align: true },
+  circle: { line: true, fill: true, text: true, time: true, price: true, align: true },
   fib: { line: true, extend: true, time: true, price: true },
   measure: { line: true, fill: true, time: true, price: true },
   brush: { line: true },
   text: { text: true, time: true, price: true },
 };
+/** Drawings whose text goes along a line, and those whose text has a place in a box. */
+export const ALONG = ["trend", "ray", "arrow", "channel"];
+export const BOXES = ["rect", "ellipse", "circle"];
 export const LINE = 1.7; // the width of a line that nobody has changed
 export const FILL = 30 / 255;
 export const WIDTHS = [1, 2, 3, 4, 6];
@@ -47,12 +53,12 @@ export const MAX_TEXT = 300;
 
 /** The text settings of a drawing, with what is used when nothing was chosen. */
 export function labelOf(type: string, l: Label = {}): Required<Omit<Label, "color" | "bold">> & Pick<Label, "color" | "bold"> {
-  const line = ["trend", "ray", "arrow"].includes(type);
+  const line = ALONG.includes(type);
   return {
     size: type === "text" ? 15 : 13,
     italic: false,
     h: type === "vline" ? "right" : type === "text" ? "left" : "center",
-    v: type === "rect" || type === "vline" ? "middle" : "top",
+    v: BOXES.includes(type) || type === "vline" ? "middle" : "top",
     out: false,
     turn: line,
     ...l,
@@ -112,7 +118,7 @@ export function labelPlace(type: string, l: Label | undefined, a: XY, z: XY, siz
   const { w, h: tall } = size;
   if (type === "text") return { x: a.x + (h === "left" ? w / 2 : h === "right" ? -w / 2 : 0), y: a.y - 0.925 * font + tall / 2, angle: 0 };
   const gap = 5 + (style.width ?? LINE) / 2;
-  if (type === "rect" || type === "vline") {
+  if (BOXES.includes(type) || type === "vline") {
     const angle = turn ? -Math.PI / 2 : 0;
     const [bw, bh] = turn ? [tall, w] : [w, tall];
     if (type === "vline")

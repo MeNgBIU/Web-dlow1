@@ -83,9 +83,10 @@ async function on(p, tf) {
 }
 /** Writes down what the drawing layer really paints, by colour: the ends of a line, the corners of a box, the place of a text. */
 const WATCH = `(() => { const c = CanvasRenderingContext2D.prototype; let path = []; window.seen = {};
-  for (const n of ["beginPath", "moveTo", "lineTo", "stroke", "strokeRect", "fillText"]) { const f = c[n]; c[n] = function (...a) {
+  for (const n of ["beginPath", "moveTo", "lineTo", "ellipse", "stroke", "strokeRect", "fillText"]) { const f = c[n]; c[n] = function (...a) {
     if (n === "beginPath") path = [];
     else if (n === "moveTo" || n === "lineTo") path.push(a);
+    else if (n === "ellipse") path.push([a[0] - a[2], a[1] - a[3]], [a[0] + a[2], a[1] + a[3]]);
     else if (n === "fillText") seen[this.fillStyle] ??= [[a[1], a[2]]];
     else if (Math.abs(this.lineWidth - 1.7) < 0.01 && (n === "strokeRect" || path.length)) seen[this.strokeStyle] = n === "stroke" ? path.slice() : [[a[0], a[1]], [a[0] + a[2], a[1] + a[3]]];
     return f.apply(this, a); }; } })()`;
@@ -499,7 +500,7 @@ test("every drawing tool is painted on every timeframe, with its own colour", { 
   await sleep(1200); // the next price has come
   const price = await p.ev(`+document.querySelector(".native .ohlc").innerText.match(/C\\s*([\\d,.]+)/)[1].replace(",", "")`);
   const points = [{ t: from, p: price + 1 }, { t: to, p: price - 1 }];
-  const tools = ["trend", "ray", "arrow", "level", "vline", "fib", "rect", "measure", "text", "brush"].map((type, i) => ({ id: "t" + i, type, color: "#0a0b" + (16 + i).toString(16), points: ["level", "vline", "text"].includes(type) ? points.slice(0, 1) : type === "brush" ? [points[0], { t: from + 777, p: price }, points[1]] : points, ...(type === "text" && { text: "Note" }) }));
+  const tools = ["trend", "ray", "arrow", "level", "vline", "fib", "rect", "measure", "text", "brush", "channel", "ellipse", "circle"].map((type, i) => ({ id: "t" + i, type, color: "#0a0b" + (16 + i).toString(16), points: ["level", "vline", "text"].includes(type) ? points.slice(0, 1) : type === "brush" ? [points[0], { t: from + 777, p: price }, points[1]] : type === "channel" ? [...points, { t: from, p: price + 2 }] : points, ...(type === "text" && { text: "Note" }) }));
   await p.ev(`(() => { const k = Object.keys(localStorage).find((k) => k.startsWith("atc:drawings:v2:")), f = JSON.parse(localStorage[k]); f.drawings = ${JSON.stringify(tools)}; localStorage[k] = JSON.stringify(f) })()`);
   await p.open("/?tools#chart");
   await p.until(`!!document.querySelector(".native .ohlc")`);
@@ -887,7 +888,7 @@ test("the bar of the selected drawing: colour, style, width, lock, hide, delete;
   const tool = (name) => p.click(`.drawbar .ic[aria-label="${name}"]`);
   const INK = "#0a0b24";
   const visible = async () => (await repaint(p), p.ev(`!!lines["${INK}"]`));
-  assert.deepEqual(await p.ev(`[...document.querySelectorAll(".drawbar .ic")].map((b) => b.getAttribute("aria-label"))`), ["Color", "Line style", "Line width", "Settings", "Lock", "Hide", "Delete"]);
+  assert.deepEqual(await p.ev(`[...document.querySelectorAll(".drawbar .ic")].map((b) => b.getAttribute("aria-label"))`), ["Color", "Line style", "Line width", "Angle alignment 45°", "Settings", "Lock", "Hide", "Delete"]);
   await tool("Color");
   await p.click(`.drawbar .colordot[aria-label="${PURPLE}"]`);
   await p.type('.drawbar [aria-label="HEX"]', INK);
@@ -1121,6 +1122,311 @@ test("the look belongs to one person: guests in this browser, members in their a
   assert.doesNotMatch(await p.ev(`Object.entries(localStorage).filter(([k]) => /^atc:(look|colors)/.test(k)).flat().join()`), /example\.test|password/);
   assert.deepEqual(p.errors, []);
   await p.close();
+});
+
+const ANGLE = "Angle alignment 45°";
+/** Presses at the first point, goes to the others and lets go, in pixels of the price pane. `shift`: with the Shift key down. `touch`: with a finger. */
+async function sweep(p, points, { shift = false, touch = false, end = true } = {}) {
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  const at = ([x, y]) => ({ x: r[0] + x, y: r[1] + y });
+  const path = points.flatMap((q, i) => (i ? [0.2, 0.5, 0.8, 1].map((k) => [0, 1].map((n) => points[i - 1][n] + (q[n] - points[i - 1][n]) * k)) : []));
+  if (touch) {
+    const send = (type, q) => p.s("Input.dispatchTouchEvent", { type, touchPoints: q ? [at(q)] : [] });
+    await send("touchStart", points[0]);
+    for (const q of path) await send("touchMove", q);
+    return end && send("touchEnd");
+  }
+  const send = (type, q) => p.s("Input.dispatchMouseEvent", { type, ...at(q), button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, modifiers: shift ? 8 : 0 });
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", ...at(points[0]), modifiers: shift ? 8 : 0 });
+  await send("mousePressed", points[0]);
+  for (const q of path) await send("mouseMoved", q);
+  if (end) await send("mouseReleased", points.at(-1));
+}
+const shiftKey = (p, type) => p.s("Input.dispatchKeyEvent", { type, key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16, modifiers: type === "keyDown" ? 8 : 0 });
+const angleOn = (p) => p.ev(`document.querySelector('.drawbar [aria-label="${ANGLE}"]')?.getAttribute("aria-pressed") ?? "no button"`);
+const angle = async (p, on) => {
+  await p.click(`.drawbar [aria-label="${ANGLE}"]`);
+  await p.until(`document.querySelector('.drawbar [aria-label="${ANGLE}"]')?.getAttribute("aria-pressed") === "${on}"`);
+};
+const newest = async (p) => (await drawings(p)).at(-1);
+/** The newest drawing as it is painted: from its first point to its last, to the right and down. */
+async function reachOf(p) {
+  const s = await painted(p, (await newest(p)).color);
+  return [s.at(-1)[0] - s[0][0], s.at(-1)[1] - s[0][1]];
+}
+const close = (a, b, what, by = 0.75) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`);
+/** Where an anchor of the newest drawing is on the screen: the middle of its painted handle. */
+async function spotOf(p, d, n) {
+  await p.ev(`(() => { const c = CanvasRenderingContext2D.prototype; if (window.knobs) return (knobs.length = 0); window.knobs = []; const f = c.arc; c.arc = function (...a) { if (a[2] === 4) knobs.push([a[0], a[1]]); return f.apply(this, a) } })()`);
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0] + 30 + Math.random() * 9, y: r[1] + 60 });
+  await p.until(`knobs.length >= ${d.points.length}`);
+  return p.ev(`knobs.slice(-${d.points.length})[${n}]`);
+}
+const shapeTool = async (p, name) => {
+  await p.click(".draw .shapepick");
+  await p.click(".shapes button", name);
+  await p.until(`!document.querySelector(".shapes")`);
+};
+
+test("angle alignment: eight directions, new and existing lines, Shift, and off again; saved anchors never move by themselves", { skip }, async () => {
+  const p = await watched(await native());
+  await on(p, "H1");
+  assert.equal(await angleOn(p), "no button", "only with a drawing or a tool it belongs to");
+  await p.click(".draw button", "Trend Line");
+  assert.equal(await angleOn(p), "false");
+  // Free.
+  const A = [420, 300];
+  await sweep(p, [A, [620, 237]]);
+  const free = await newest(p);
+  let [dx, dy] = await reachOf(p);
+  close(dy / dx, -63 / 200, "a free line has the slope of the hand", 0.04);
+  assert.notEqual(free.points[0].p, free.points[1].p);
+  // Switching it on moves nothing.
+  await angle(p, true);
+  assert.deepEqual(await drawings(p), [free]);
+  await shot(p, "a1-angle-on");
+  const color = await p.ev(`getComputedStyle(document.querySelector('.drawbar .angle')).backgroundColor`);
+  assert.equal(color, "rgb(24, 84, 255)", "filled while it is on");
+  // Eight directions, with the hand 12 degrees beside each.
+  for (let step = 0; step < 8; step++) {
+    const rad = ((step * 45 + 12) * Math.PI) / 180;
+    await p.click(".draw button", "Trend Line");
+    assert.equal(await angleOn(p), "true", "still on for the next drawing");
+    await sweep(p, [A, [A[0] + 160 * Math.cos(rad), A[1] - 160 * Math.sin(rad)]]);
+    const d = await newest(p);
+    [dx, dy] = await reachOf(p);
+    const [x, y] = [[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1]][step];
+    const what = step * 45 + " degrees";
+    if (!y) assert.equal(d.points[0].p, d.points[1].p, what + ": exactly the same price");
+    if (!x) assert.equal(d.points[0].t, d.points[1].t, what + ": exactly the same moment");
+    if (x && y) close(Math.abs(dx), Math.abs(dy), what);
+    assert.deepEqual([dx, dy].map((n) => Math.sign(Math.round(n)) || 0), [x, y], what);
+    assert.ok(Math.hypot(dx, dy) > 100, what + " has a length");
+    await p.key("Delete");
+    await p.until(`${KEPT()}.length === 1`);
+  }
+  // The end of the free line, dragged: level, then diagonal. Its other end stays.
+  const ends = async () => painted(p, free.color);
+  let s = await ends();
+  await sweep(p, [s[0]]);
+  assert.deepEqual(await drawings(p), [free], "a click on an end moves nothing");
+  await sweep(p, [s.at(-1), [s[0][0] + 230, s[0][1] + 25]]);
+  let d = await newest(p);
+  assert.deepEqual([d.id, d.points[0], d.points[1].p], [free.id, free.points[0], free.points[0].p]);
+  await sweep(p, [(await ends()).at(-1), [s[0][0] + 170, s[0][1] + 140]]);
+  d = await newest(p);
+  [dx, dy] = await reachOf(p);
+  close(dx, dy, "edited to 45 degrees");
+  assert.deepEqual(d.points[0], free.points[0]);
+  // The first end too.
+  await sweep(p, [(await ends())[0], [(await ends()).at(-1)[0] + 14, s[0][1] - 40]]);
+  const upright = await newest(p);
+  assert.deepEqual([upright.points[1], upright.points[0].t], [d.points[1], d.points[1].t]);
+  await p.click('.edits [title="Undo"]');
+  assert.deepEqual(await newest(p), d, "one step of undo");
+  // Moving the whole line is free.
+  await sweep(p, [[(s = await ends())[0][0] + dx / 2, s[0][1] + dy / 2], [s[0][0] + dx / 2 + 60, s[0][1] + dy / 2 - 25]]);
+  close((await reachOf(p))[0], (await reachOf(p))[1], "moved as it is", 1.5);
+  // Other timeframes, another size of the screen and a reload: the mode stays on, the anchors stay.
+  const saved = JSON.stringify(await drawings(p));
+  for (const tf of ["M5", "H4", "D1", "H1"]) {
+    await on(p, tf);
+    assert.equal(JSON.stringify(await drawings(p)), saved, tf);
+  }
+  await p.size(1100, 700);
+  await p.size(1440);
+  const box = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x + 400, r.y + 200] })()`);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseWheel", x: box[0], y: box[1], deltaX: 0, deltaY: -300 });
+  assert.equal(JSON.stringify(await drawings(p)), saved, "zoomed and resized");
+  await p.open("/?angle#chart");
+  await p.until(`!!document.querySelector(".native .ohlc")`);
+  assert.equal(JSON.stringify(await drawings(p)), saved);
+  await p.click(".draw button", "Ray");
+  assert.equal(await angleOn(p), "true", "on after a reload");
+  await angle(p, false);
+  await sweep(p, [[300, 420], [480, 380]]);
+  d = await newest(p);
+  assert.notEqual(d.points[0].p, d.points[1].p, "free again");
+  // Shift: for as long as it is down.
+  await p.click(".draw button", "Arrow");
+  await sweep(p, [[300, 450], [480, 430]], { shift: true });
+  d = await newest(p);
+  assert.deepEqual([d.type, d.points[0].p], ["arrow", d.points[1].p]);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 900, y: 30 });
+  await p.click(".draw button", "Trend Line");
+  assert.equal(await angleOn(p), "false", "Shift does not switch it on for good");
+  await sweep(p, [[300, 480], [480, 440]], { end: false });
+  await shiftKey(p, "keyDown");
+  assert.equal(await angleOn(p), "true", "shown while Shift is down");
+  await p.s("Input.dispatchMouseEvent", { type: "mouseReleased", x: box[0] - 400 + 480, y: box[1] - 200 + 440, button: "left", clickCount: 1, modifiers: 8 });
+  await shiftKey(p, "keyUp");
+  d = await newest(p);
+  assert.deepEqual([d.type, d.points[0].p], ["trend", d.points[1].p], "Shift pressed while the pointer stood still");
+  assert.equal(await angleOn(p), "false");
+  assert.equal(await p.ev(`localStorage.getItem("atc:align")`), "false");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("angle alignment of shapes: square, round ellipse, circle, channel; the magnet stays a mode of its own", { skip }, async () => {
+  const p = await watched(await native());
+  await on(p, "H1");
+  for (const [name, type] of [["Ellipse", "ellipse"], ["Circle", "circle"], ["Rectangle", "rect"]]) {
+    await shapeTool(p, name);
+    assert.equal(await p.ev(`document.querySelector(".shapepick").getAttribute("aria-label")`), name);
+    await sweep(p, [[400, 180], [520, 240]]);
+    const d = await newest(p);
+    assert.equal(d.type, type);
+    let [w, h] = (await reachOf(p)).map(Math.abs);
+    if (type === "circle") close(w / 2, Math.hypot(120, 60), "the circle goes through the pointer", 8);
+    else close(w / h, 2, type + " has the shape of the hand", 0.15);
+    await angle(p, true);
+    assert.deepEqual(await newest(p), d);
+    const corner = type === "circle" ? [400 + 120, 240] : [520, 240];
+    await sweep(p, [corner, [550, 300]]);
+    const held = await newest(p);
+    assert.deepEqual(held.points[0], d.points[0], "its other anchor stays");
+    assert.notDeepEqual(held.points[1], d.points[1]);
+    [w, h] = (await reachOf(p)).map(Math.abs);
+    close(w, h, type + " has equal sides", 1.5);
+    if (type === "ellipse") await shot(p, "a2-ellipse");
+    if (type === "circle") {
+      await sweep(p, [[400, 180], [400, 180]]); // its centre: a click only
+      assert.deepEqual(await newest(p), held);
+      await p.key("Escape");
+      await shapeTool(p, "Circle");
+      await sweep(p, [[700, 300], [780, 312]]);
+      const flat = await newest(p);
+      assert.equal(flat.points[0].p, flat.points[1].p);
+      await p.key("Delete");
+      await sweep(p, [[400, 180]]);
+    }
+    await angle(p, false);
+    await p.key("Delete");
+    await p.until(`${KEPT()}.length === 0`);
+  }
+  // A channel: its first line, then its width.
+  await shapeTool(p, "Parallel Channel");
+  await angle(p, true);
+  await sweep(p, [[380, 330], [560, 160]]);
+  await p.until(`document.querySelector(".toolhint")?.textContent.includes("width")`);
+  assert.equal((await drawings(p)).length, 0, "not finished");
+  await sweep(p, [[470, 320]]);
+  let c = await newest(p);
+  assert.deepEqual([c.type, c.points.length, c.points[2].t], ["channel", 3, c.points[0].t]);
+  await p.until(`!!document.querySelector(".drawbar")`);
+  let [dx, dy] = await reachOf(p);
+  close(dx, -dy, "the second line is at 45 degrees as well");
+  await shot(p, "a3-channel");
+  await p.click('.drawbar [aria-label="Settings"]');
+  assert.equal(await tabsOf(p), "Style,Text,Coordinates,Visibility");
+  await section(p, "Text");
+  await p.type("dialog textarea", "Channel");
+  await section(p, "Coordinates");
+  assert.equal(await p.ev(`document.querySelectorAll("dialog fieldset").length`), 3);
+  await done(p);
+  assert.deepEqual([(await newest(p)).text, (await newest(p)).points], ["Channel", c.points], "words move no anchor");
+  // Its second anchor, level: the first one and the width stay, and both lines have one price each.
+  const wide = c.points[2].p - c.points[0].p;
+  await sweep(p, [await spotOf(p, c, 1), [600, 340]]);
+  c = await newest(p);
+  assert.equal(c.points[0].p, c.points[1].p);
+  assert.ok(Math.abs(c.points[2].p - c.points[0].p - wide) < 1e-9);
+  // Upright: the width goes to the side.
+  await sweep(p, [await spotOf(p, c, 1), [388, 180]]);
+  c = await newest(p);
+  assert.equal(c.points[0].t, c.points[1].t);
+  assert.ok(c.points[2].t !== c.points[0].t && c.points[2].p === c.points[0].p, "still a channel");
+  const all = JSON.stringify(await drawings(p));
+  for (const tf of ALL) {
+    await on(p, tf);
+    if (/^(H|D|W)/.test(tf)) assert.ok((await painted(p, c.color)).length, "painted on " + tf); // on the small ones it lies days before the screen
+    assert.equal(JSON.stringify(await drawings(p)), all, tf);
+  }
+  await on(p, "H1");
+  // The magnet: a level line keeps the price of its first anchor, an upright one ends at a price of its candle. Neither mode switches the other.
+  await p.click(".draw button", "Magnet");
+  await p.click(".draw button", "Trend Line");
+  assert.deepEqual([await angleOn(p), await p.ev(`document.querySelector('.draw [aria-label="Magnet"]').className.includes("chosen")`)], ["true", true]);
+  await sweep(p, [[700, 300], [860, 330]]);
+  let m = await newest(p);
+  assert.equal(m.points[0].p, m.points[1].p);
+  assert.equal(m.points[1].t % 3600, 0);
+  await p.click(".draw button", "Trend Line");
+  await sweep(p, [[700, 300], [712, 120]]);
+  m = await newest(p);
+  assert.equal(m.points[0].t, m.points[1].t);
+  assert.ok(Math.abs(m.points[1].p * 100 - Math.round(m.points[1].p * 100)) < 1e-6, "a price of a candle has two digits");
+  await angle(p, false);
+  assert.equal(await p.ev(`document.querySelector('.draw [aria-label="Magnet"]').className.includes("chosen")`), true);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("angle alignment with a finger: phone and tablet sizes, both directions of the tablet", { skip }, async () => {
+  for (const [name, width, height, lang] of [["phone", 390, 844, "en"], ["small", 360, 740, "km"], ["tablet", 820, 1180, "en"], ["tablet-wide", 1180, 820, "en"]]) {
+    const p = await watched(await native({ width, height, lang }));
+    await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const label = lang === "km" ? "តម្រង់មុំ 45°" : ANGLE;
+    const pressed = () => p.ev(`document.querySelector('.drawbar [aria-label="${label}"]')?.getAttribute("aria-pressed")`);
+    /** A tap in the middle of a button, after making sure that nothing lies on it. */
+    const tap = async (selector, text) => {
+      await p.until(`!!${p.find(selector, text)}`);
+      await p.ev(`${p.find(selector, text)}.scrollIntoView({ block: "nearest" })`);
+      await p.still(selector, text);
+      const [x, y, free] = await p.ev(`(() => { const e = ${p.find(selector, text)}, r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return [x, y, e.contains(document.elementFromPoint(x, y))] })()`);
+      assert.ok(free, `${selector} ${text ?? ""} is covered at ${width}`);
+      await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const bar = () =>
+      p.ev(`(() => { const e = document.querySelector(".drawbar"), area = document.querySelector(".plotarea").getBoundingClientRect(), r = e.getBoundingClientRect(); return [r.left >= area.left, r.right <= area.right, e.scrollWidth <= e.clientWidth + 1, ...[...e.querySelectorAll("button")].map((b) => b.getBoundingClientRect()).map((q) => q.width >= 34 && q.height >= 34 && q.right <= r.right && q.left >= r.left)].every(Boolean) })()`);
+    await tap('.draw [aria-label="Trend Line"]');
+    assert.equal(await pressed(), "false");
+    assert.ok(await bar(), "the button of the tool at " + width);
+    await tap(".drawbar .angle");
+    await p.until(`document.querySelector(".drawbar .angle")?.getAttribute("aria-pressed") === "true"`);
+    if (name === "phone") await shot(p, "a4-phone-ready");
+    const r = await p.ev(`(() => { const c = document.querySelector(".plot tr td:nth-child(2) canvas"); return [c.clientWidth, c.clientHeight] })()`);
+    const A = [r[0] * 0.25, r[1] * 0.45];
+    const far = r[0] * 0.4;
+    await sweep(p, [A, [A[0] + far, A[1] + 14]], { touch: true });
+    await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar .barwidth")`);
+    let d = await newest(p);
+    assert.equal(d.points[0].p, d.points[1].p, "level at " + width);
+    assert.equal(await pressed(), "true");
+    assert.ok(await bar(), "the bar of the drawing at " + width);
+    await shot(p, "a5-" + name);
+    // The end, dragged with a finger: 45 degrees, then upright.
+    const first = d.points[0];
+    await sweep(p, [await spotOf(p, d, 1), [A[0] + far * 0.8, A[1] - far * 0.7]], { touch: true });
+    d = await newest(p);
+    const [dx, dy] = await reachOf(p);
+    close(dx, -dy, "45 degrees at " + width);
+    await sweep(p, [await spotOf(p, d, 1), [A[0] + 6, A[1] - far * 0.7]], { touch: true });
+    d = await newest(p);
+    assert.deepEqual([d.points[0], d.points[1].t], [first, first.t], "upright at " + width);
+    // A channel with three touches: one line, then a tap for the width.
+    await tap(".draw .shapepick");
+    assert.deepEqual(await p.ev(`(() => { const r = document.querySelector(".shapes").getBoundingClientRect(), a = document.querySelector(".plotarea").getBoundingClientRect(); return [r.top >= a.top, r.bottom <= a.bottom, r.right <= a.right] })()`), [true, true, true]);
+    if (name === "phone") await shot(p, "a6-phone-shapes");
+    await tap(".shapes button:nth-child(4)");
+    await sweep(p, [[A[0], A[1] + 40], [A[0] + far, A[1] + 46]], { touch: true });
+    await p.until(`!!document.querySelector(".toolhint")`);
+    await sweep(p, [[A[0] + 30, A[1] + 90]], { touch: true });
+    await p.until(`${KEPT()}.length === 2`);
+    d = await newest(p);
+    assert.deepEqual([d.type, d.points[0].p], ["channel", d.points[1].p]);
+    // Off: free again.
+    await tap(".drawbar .angle");
+    await p.until(`document.querySelector(".drawbar .angle")?.getAttribute("aria-pressed") === "false"`);
+    await sweep(p, [await spotOf(p, d, 1), [A[0] + far, A[1] + 10]], { touch: true });
+    d = await newest(p);
+    assert.notEqual(d.points[0].p, d.points[1].p, "free at " + width);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
 });
 
 test("on a phone: fingers select, open the settings with two taps and change a drawing; nothing is wider than the screen", { skip }, async () => {

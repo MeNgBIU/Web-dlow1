@@ -16,12 +16,13 @@ import {
   type SeriesType,
   type Time,
 } from "lightweight-charts";
+import { arcs, beside, breadth, cut, diagonal, inChannel, inOval, ovalOf, steep, wayOf } from "./align";
 import { alpha, contrast, hex } from "./color";
 import type { Paint } from "./chartLook";
 import { clip, timeAxis, type TimeAxis } from "./chartTime";
 import { fmt, inkOn, type Bar } from "./data";
 import { CAN, cleanLooks, FILL, fontOf, labelOf, labelPlace, LINE, reach, type Dash, type XY } from "./drawingStyle";
-import { Drawings, newId, shownOn, type Drawing, type Point } from "./drawings";
+import { carry, Drawings, handlesOf, newId, shownOn, type Drawing, type Point } from "./drawings";
 import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
 import type { ChartTheme } from "./themes";
 
@@ -35,6 +36,7 @@ export type EngineExtras = {
   drawings?: Drawings; // the drawings of this symbol, the same for all its timeframes. Without it they are temporary
   tf?: string; // written down with a new drawing
   shutAtWeekends?: boolean; // what to expect of this symbol when no weekend is among the loaded candles
+  align?: boolean; // angle alignment is on
   onSettings?: () => void; // a drawing was clicked twice
 };
 /** The part of the chart on screen, counted from the newest candle. */
@@ -45,6 +47,9 @@ export type ToolState = {
   hidden: boolean;
   locked: boolean;
   magnet: boolean;
+  align: boolean; // angle alignment, until it is switched off
+  held: boolean; // the same for as long as Shift is down
+  widening: boolean; // the first line of a channel is there, its width is not
   selected: number;
   drawing: Drawing | null; // the selected one
   unseen: number; // drawings that were hidden one by one
@@ -58,6 +63,9 @@ export const DEFAULT_TOOLS: ToolState = {
   hidden: false,
   locked: false,
   magnet: false,
+  align: false,
+  held: false,
+  widening: false,
   selected: -1,
   drawing: null,
   unseen: 0,
@@ -126,6 +134,37 @@ function geometry(
     }
     return { t: axis().moment(l), p };
   }
+  /**
+   * The pointer held to a step of 45 degrees, as seen on the screen, from a fixed anchor. A level line takes the anchor's own price and an
+   * upright one its own moment, so both are exact. On a diagonal the end stands on a candle and the price is calculated for that candle.
+   */
+  function align(anchor: Point, p: XY, free: Point, type: string): Point {
+    const a = screen(anchor);
+    const box = type === "rect" || type === "ellipse";
+    const to = wayOf(a, p);
+    if (!box && !to.y) return { t: free.t, p: anchor.p };
+    if (!box && !to.x) return { t: anchor.t, p: free.p };
+    const { way, far } = diagonal(a, p, box);
+    const x = a.x + way.x * far;
+    const l = Number(ts.coordinateToLogical(x) ?? 0);
+    const near = [l - 1, l, l + 1].filter((n) => (across(n) - a.x) * way.x > 0.5);
+    const place = near.length ? near.reduce((u, v) => (Math.abs(across(v) - x) < Math.abs(across(u) - x) ? v : u)) : l + way.x;
+    return { t: axis().moment(place), p: Number(series.coordinateToPrice(a.y + way.y * Math.abs(across(place) - a.x)) ?? anchor.p) };
+  }
+  /** Where the second line of a channel starts when it goes through the pointer. */
+  function width([a, b]: Point[], p: XY): Point {
+    const [A, B] = [screen(a), screen(b)];
+    const c = beside(A, B, p);
+    return steep(A, B) ? { t: price(c).t, p: a.p } : { t: a.t, p: Number(series.coordinateToPrice(c.y) ?? a.p) };
+  }
+  const wide = ([a, b, c]: Point[]) => breadth(screen(a), screen(b), screen(c));
+  /** A channel whose first line was turned along its width would have none left. Then the same width is put on the other side. */
+  function keepWide(next: Point[], was: Point[]): Point[] {
+    const old = wide(was);
+    if (old < 1 || wide(next) >= 1) return next;
+    const [a, b] = next.map(screen);
+    return [next[0], next[1], width(next, steep(a, b) ? { x: a.x + old, y: a.y } : { x: a.x, y: a.y - old })];
+  }
   /** The two ends as they are painted: a line may go on to the edge of the chart. */
   function ends(d: Drawing, a: XY, z: XY): [XY, XY] {
     if (d.type === "ray") return [a, reach(a, z, true, true)[1]];
@@ -142,9 +181,9 @@ function geometry(
       const d = list[i];
       const s = d.points.map(screen);
       const a = s[0];
-      const z = s.at(-1)!;
-      if (dist(a, pt) < 10 + more) return { i, h: 0 };
-      if (dist(z, pt) < 10 + more) return { i, h: s.length - 1 };
+      const z = d.type === "channel" ? s[1] : s.at(-1)!;
+      const end = handlesOf(d).find((n) => dist(s[n], pt) < 10 + more);
+      if (end !== undefined) return { i, h: end };
       const near = 7 + more;
       const [x0, x1] = sides(d, a, z);
       const inBox = pt.x >= x0 - 6 && pt.x <= x1 + 6 && pt.y >= Math.min(a.y, z.y) - 6 && pt.y <= Math.max(a.y, z.y) + 6;
@@ -153,10 +192,12 @@ function geometry(
       if (
         (text && inside(pt, text, 4 + more)) ||
         (["rect", "measure"].includes(d.type) && inBox) ||
+        (["ellipse", "circle"].includes(d.type) && inOval(pt, ovalOf(d.type, a, z), 6 + more)) ||
+        (d.type === "channel" && inChannel(pt, from, to, s[2], a, near)) ||
         (d.type === "fib" && inBox && FIB_LEVELS.some((f) => Math.abs(a.y + (z.y - a.y) * f - pt.y) < near)) ||
         (d.type === "level" && Math.abs(pt.y - a.y) < near + 1) ||
         (d.type === "vline" && Math.abs(pt.x - a.x) < near + 1) ||
-        (s.length === 2 && nearSegment(pt, from, to) < near) ||
+        (s.length === 2 && d.type !== "ellipse" && nearSegment(pt, from, to) < near) ||
         (s.length > 2 && s.some((q, n) => n > 0 && nearSegment(pt, s[n - 1], q) < near))
       )
         return { i, h: -1 };
@@ -173,6 +214,16 @@ function geometry(
     const lines = d.text!.split("\n");
     ctx.font = fontOf(d.type, d.label ?? {});
     const size = { w: Math.max(...lines.map((x) => ctx.measureText(x).width)), h: lines.length * l.size * 1.25 };
+    if (d.type === "circle") {
+      const o = ovalOf(d.type, a, z);
+      [a, z] = [{ x: o.x - o.rx, y: o.y - o.ry }, { x: o.x + o.rx, y: o.y + o.ry }];
+    } else if (d.type === "channel") {
+      // Above the upper line, below the lower one, or in the middle between them.
+      const c = screen(d.points[2]);
+      const o = { x: c.x - a.x, y: c.y - a.y };
+      const k = l.v === "middle" ? 0.5 : (l.v === "top") === (o.y < 0 || (!o.y && o.x < 0)) ? 1 : 0;
+      [a, z] = [a, z].map((q) => ({ x: q.x + k * o.x, y: q.y + k * o.y }));
+    }
     const at = labelPlace(d.type, d.label, a, z, size, { w: ts.width(), h: height }, d.style);
     const far = size.w + size.h;
     if (at.x < -far || at.x > ts.width() + far || at.y < -far || at.y > height + far) return;
@@ -196,7 +247,7 @@ function geometry(
   function draw(ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean, height: number, faint = false) {
     const s = d.points.map(screen);
     const a = s[0];
-    const z = s.at(-1)!;
+    const z = d.type === "channel" ? (s[1] ?? a) : s.at(-1)!;
     const h = z.y - a.y;
     const th = theme();
     const look = d.style ?? {};
@@ -265,6 +316,46 @@ function geometry(
         }
         break;
       }
+      case "ellipse":
+      case "circle": {
+        const o = ovalOf(d.type, a, z);
+        if (o.x + o.rx < 0 || o.x - o.rx > ts.width() || o.y + o.ry < 0 || o.y - o.ry > height) break;
+        ctx.fillStyle = alpha(look.fill ?? ink, look.fillOpacity ?? FILL);
+        ctx.beginPath();
+        if (Math.max(o.rx, o.ry) < 5e3) {
+          ctx.ellipse(o.x, o.y, o.rx, o.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Far bigger than the screen: only the part that can be seen.
+          const edges = arcs(o, -20, right);
+          [...edges[0], ...[...edges[1]].reverse()].forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, within(q.y, bottom)));
+          ctx.fill();
+          for (const e of edges) for (let i = 1; i < e.length; i++) line(e[i - 1].x, e[i - 1].y, e[i].x, e[i].y);
+        }
+        if (selected && d.type === "ellipse") {
+          ctx.save();
+          ctx.globalAlpha *= 0.5;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 4]);
+          for (const [x1, y1, x2, y2] of [[a.x, a.y, z.x, a.y], [z.x, a.y, z.x, z.y], [z.x, z.y, a.x, z.y], [a.x, z.y, a.x, a.y]]) line(x1, y1, x2, y2);
+          ctx.restore();
+        }
+        break;
+      }
+      case "channel": {
+        line(from.x, from.y, to.x, to.y);
+        if (!s[2]) break;
+        const o = { x: s[2].x - a.x, y: s[2].y - a.y };
+        const second = [from, to].map((q) => ({ x: q.x + o.x, y: q.y + o.y }));
+        const area = cut([from, to, second[1], second[0]], { x: -20, y: -20 }, { x: right, y: bottom });
+        ctx.fillStyle = alpha(look.fill ?? ink, look.fillOpacity ?? FILL);
+        ctx.beginPath();
+        area.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y));
+        ctx.fill();
+        line(second[0].x, second[0].y, second[1].x, second[1].y);
+        break;
+      }
       case "text":
         break;
       case "fib": {
@@ -315,7 +406,7 @@ function geometry(
     if (selected) {
       ctx.globalAlpha = 1;
       ctx.setLineDash([]);
-      for (const q of [a, z]) {
+      for (const q of handlesOf(d).map((n) => s[n])) {
         ctx.beginPath();
         if (d.locked) ctx.rect(q.x - 3, q.y - 3, 6, 6);
         else ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
@@ -328,7 +419,7 @@ function geometry(
     }
     ctx.restore();
   }
-  return { price, screen, shift, hit, draw };
+  return { price, align, width, wide, keepWide, screen, shift, hit, draw };
 }
 
 export type Engine = {
@@ -375,12 +466,14 @@ export function createEngine(
   let bars = initial;
   let axis = timeAxis(bars, step, extras.shutAtWeekends);
   let kept = extras.drawings ?? new Drawings();
-  let state: ToolState = { ...DEFAULT_TOOLS, color: th.accent, ...kept.tools };
+  let state: ToolState = { ...DEFAULT_TOOLS, color: th.accent, ...kept.tools, align: !!extras.align };
   let picked: string | null = null; // the id of the selected drawing
   let draft: Drawing | null = null;
   let drag: { h: number; origin: XY; orig: Drawing } | null = null;
   let reach: ReturnType<typeof setTimeout> | undefined;
   let down: XY | null = null;
+  let last: XY | null = null; // where the pointer was in a drawing that is not finished
+  let widening = false;
   let clickMode = false;
   let request = () => {};
   let moved = false;
@@ -601,7 +694,7 @@ export function createEngine(
     const selected = kept.list.findIndex((d) => d.id === select);
     const unseen = kept.list.filter((d) => d.hidden).length;
     picked = selected < 0 ? null : select;
-    state = { ...state, ...patch, selected, drawing: kept.list[selected] ?? null, unseen, canUndo: kept.canUndo, canRedo: kept.canRedo };
+    state = { ...state, ...patch, selected, drawing: kept.list[selected] ?? null, unseen, widening, canUndo: kept.canUndo, canRedo: kept.canRedo };
     const { locked, hidden, magnet, color } = state;
     kept.tools = { locked, hidden, magnet, ...(color !== th.accent && { color }) }; // for the next timeframe
     onTools(state);
@@ -616,6 +709,8 @@ export function createEngine(
   const listen = () => (kept.onChange = () => emit()); // also an edit in another tab
   function reset() {
     down = null;
+    last = null;
+    widening = false;
     drag = null;
     draft = null;
     clickMode = false;
@@ -623,6 +718,11 @@ export function createEngine(
     pointer = -1;
   }
   function action(name: string, value?: string) {
+    if (name === "align") {
+      // Only what is drawn or edited now follows it. Saved drawings stay where they are, and a drawing that was begun goes on.
+      emit({ align: !state.align });
+      return again();
+    }
     reset();
     if (name === "undo") {
       if (kept.canUndo) saved(kept.undo());
@@ -669,6 +769,50 @@ export function createEngine(
     const h = geo.hit(p, list, e.pointerType === "touch" ? 7 : 0);
     return h && { d: list[h.i], h: h.h };
   }
+  const aligned = (type: string) => !!CAN[type]?.align && (state.align || state.held);
+  /** The end of a drawing at the pointer. `from` is the anchor that stays. The magnet works on its own; where both want something else, the angle is kept. */
+  const aim = (p: XY, from: Point, type: string) => (aligned(type) ? geo.align(from, p, geo.price(p, state.magnet), type) : geo.price(p, state.magnet));
+  const through = (p: XY) => (state.magnet ? geo.screen(geo.price(p, true)) : p);
+  /** The unfinished drawing goes to the pointer. */
+  function follow(p: XY) {
+    if (!draft) return;
+    last = p;
+    const type = draft.type;
+    if (drag) {
+      const { h, origin, orig } = drag;
+      const all = geo.shift(orig.points, origin, p);
+      if (h === -1) draft.points = all;
+      else if (type === "channel" && h === 2) draft.points = [orig.points[0], orig.points[1], geo.width(orig.points, through(p))];
+      else {
+        const was = orig.points[h];
+        const at = geo.price(p, state.magnet);
+        const next = aligned(type)
+          ? aim(p, orig.points[type === "channel" ? 1 - h : orig.points.length - 1 - h], type)
+          : // An end that is only moved up or down keeps its exact moment, also between two candles of this timeframe.
+            { t: all[h].t === was.t && !state.magnet ? was.t : at.t, p: p.y === origin.y ? was.p : at.p };
+        draft.points = orig.points.map((q, i) => (i === h ? next : q));
+        if (type === "channel") {
+          if (h === 0) draft.points[2] = carry(orig.points, next);
+          draft.points = geo.keepWide(draft.points, orig.points);
+        }
+      }
+    } else if (type === "brush") {
+      if (draft.points.length < 2e3) draft.points.push(geo.price(p, state.magnet));
+    } else if (SINGLE.includes(type)) draft.points[0] = geo.price(p, state.magnet);
+    else if (widening) draft.points[2] = geo.width(draft.points, through(p));
+    else draft.points[1] = aim(p, draft.points[0], type);
+    request();
+  }
+  /** The alignment changed while the pointer stands still. */
+  function again() {
+    if (draft && last && draft.type !== "brush" && (!drag || moved)) follow(last);
+  }
+  /** Shift is the same as the button, for as long as it is down. */
+  function hold(on: boolean) {
+    if (on === state.held) return;
+    emit({ held: on });
+    again();
+  }
   function onDown(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
     const p = pos(e);
@@ -689,6 +833,7 @@ export function createEngine(
       draft = { ...drag.orig };
       if (draft.type === "brush") drag.h = -1;
     } else {
+      tap = { id: "", at: 0 }; // a click on a drawing before this one is not the first of two
       const at = geo.price(p, state.magnet);
       if (state.tool === "text") {
         stop(e);
@@ -701,7 +846,7 @@ export function createEngine(
       }
       if (draft) {
         clickMode = true;
-        draft.points[1] = at;
+        follow(p);
       } else draft = { id: newId(), type: state.tool, points: [at], color: state.color, tf: extras.tf };
     }
     down = p;
@@ -718,20 +863,11 @@ export function createEngine(
       return;
     }
     if (pointer !== -1 && e.pointerId !== pointer) return;
-    const at = geo.price(p, state.magnet);
+    hold(e.shiftKey);
     if (down && Math.hypot(p.x - down.x, p.y - down.y) > 4) moved = true;
-    if (drag) {
-      const g = drag;
-      if (!moved) return stop(e); // a click selects, also when the hand trembles a little
-      const all = geo.shift(g.orig.points, g.origin, p);
-      // An end that is only moved up or down keeps its exact moment, also between two candles of this timeframe.
-      draft.points = g.h === -1 ? all : g.orig.points.map((q, i) => (i !== g.h ? q : { t: all[i].t === q.t && !state.magnet ? q.t : at.t, p: p.y === g.origin.y ? q.p : at.p }));
-    } else if (draft.type === "brush") {
-      if (draft.points.length < 2e3) draft.points.push(at);
-    } else if (SINGLE.includes(draft.type)) draft.points[0] = at;
-    else draft.points[1] = at;
+    if (drag && !moved) return stop(e); // a click selects, also when the hand trembles a little
+    follow(p);
     if (pointer !== -1) stop(e);
-    request();
   }
   function onUp(e: PointerEvent) {
     if (!draft || pointer !== e.pointerId) return;
@@ -756,7 +892,20 @@ export function createEngine(
       down = null;
       return;
     }
-    if (draft.type !== "brush" && !SINGLE.includes(draft.type)) draft.points[1] = geo.price(pos(e), state.magnet);
+    if (draft.type !== "brush" && !SINGLE.includes(draft.type)) follow(pos(e));
+    if (draft.type === "channel" && (!widening || geo.wide(draft.points) < 4)) {
+      // The first line is there. The next press, click or tap says how wide the channel is.
+      const [a, b] = draft.points.map(geo.screen);
+      down = null;
+      moved = clickMode = false;
+      if (dist(a, b) < 4) draft.points.length = 1;
+      else if (!widening) {
+        widening = true;
+        draft.points[2] = draft.points[0];
+        emit();
+      }
+      return;
+    }
     const done = draft;
     reset();
     if (done.type !== "brush" || done.points.length > 1) commit([...kept.list, done], done.id);
@@ -766,8 +915,12 @@ export function createEngine(
     reset();
     emit({ tool: "cross" }, null);
   };
+  const onKeyUp = (e: KeyboardEvent) => e.key === "Shift" && hold(false);
+  const onBlur = () => hold(false);
+  const onPress = (e: PointerEvent) => hold(e.shiftKey); // anywhere on the page: the end of Shift can be missed
   const onKey = (e: KeyboardEvent) => {
     if (document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName)) return;
+    if (e.key === "Shift") hold(true);
     if (e.key === "Escape") cancel();
     if (e.key === "Delete" || e.key === "Backspace") action("delete");
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -786,6 +939,9 @@ export function createEngine(
   el.addEventListener("mousedown", guard, true);
   el.addEventListener("touchstart", guard, { capture: true, passive: false });
   window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+  window.addEventListener("pointerdown", onPress, true);
   listen();
   emit();
 
@@ -836,7 +992,7 @@ export function createEngine(
       );
     },
     middle: (d) => {
-      const x = [d.points[0], d.points.at(-1)!].map((q) => Math.min(ts.width(), Math.max(0, geo.screen(q).x)));
+      const x = [d.points[0], d.type === "channel" ? d.points[1] : d.points.at(-1)!].map((q) => Math.min(ts.width(), Math.max(0, geo.screen(q).x)));
       return (x[0] + x[1]) / 2 > ts.width() / 2 ? "right" : "left";
     },
     unhide: () => commit(kept.list.map(({ hidden, ...d }) => d), picked),
@@ -857,6 +1013,9 @@ export function createEngine(
       clearTimeout(reach);
       kept.onChange = () => {};
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pointerdown", onPress, true);
       el.removeEventListener("pointerdown", onDown, true);
       el.removeEventListener("pointermove", onMove, true);
       el.removeEventListener("pointerup", onUp, true);

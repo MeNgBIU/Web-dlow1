@@ -3,6 +3,28 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 22:30: drawings in steps of 45 degrees (owner's request)
+
+**Committed on `main` (local, owner approved), not pushed, not on 3010.** Reference: TradingView's post of 2024-08-08 about 45-degree alignment on mobile. The screenshot named in the request did not arrive in the session, only its text.
+
+- **The angle button** is in the bar of the selected drawing, and alone on the chart while a tool is chosen that can use it. It is filled with blue while it is on. It stays on for new drawings, other symbols and timeframes, and after a reload, until it is pressed again (`atc:align` in this browser). On a computer Shift does the same for as long as it is down.
+- **It works** when a line is drawn and when an end is dragged: 0, 45, 90 ... 315 degrees as seen on the screen. Level: both ends get the same price, the same number. Upright: the same moment. Diagonal: the end stands on a candle and its price is calculated there.
+- **It never moves a saved drawing by itself.** Moving a whole drawing is free. On another timeframe or zoom a 45-degree line has another slope on the screen, because time and price are what is kept.
+- **Shapes:** rectangle with equal sides, round ellipse, circle (its second anchor in one of the eight directions), channel (its first line in one of the eight directions).
+- **Three new tools: Ellipse, Circle, Parallel Channel.** They did not exist; the request named them among the tools. With the rectangle they share one button of the toolbar (it shows the last one; a small list opens beside it), so the toolbar still fits. A channel needs a third press or tap for its width.
+- **Magnet and alignment are two modes.** With both on, a level line keeps the price of its first anchor, an upright one ends at a price of its candle, and on a diagonal the angle wins.
+- **Different from TradingView:** there, the post says, the drawing that is already selected is turned when the mode is switched on. Here it is not (point 5 of the request).
+- **Found and fixed on the way:** a click on a drawing, then drawing something else quickly, then a click on the first one opened its settings, as if it was a double click.
+- Files: new `lib/align.ts`, `tests/align.unit.test.ts`; changed `lib/{chartEngine,drawings,drawingStyle}.ts`, `components/{Chart,ChartStyle,ui}.tsx`, `app/native.css`, `package.json` (test list), `tests/{market-ui.test.mjs,chart-look.unit.test.ts}`. No new dependency.
+- Films and pictures (FIXTURE): `docs/screenshots/angle-alignment/`. Tests: `TEST_REPORT.md`.
+
+### Codex review prompt
+
+> Review the commit "Drawings in steps of 45 degrees, and three new shapes" against `AGENTS.md` and `docs/NATIVE_CHART_ARCHITECTURE.md` (Drawings). Files: see the list above.
+> Look for: a saved anchor that changes without the person dragging it (switching the mode, zoom, size, timeframe, reload, a click on an end); a level line whose two prices differ, an upright one whose moments differ; a diagonal that is not at 45
+> degrees on the screen when it is let go; Shift that stays on; the magnet switched by the alignment or the other way round; a channel without width or with an anchor lost; an ellipse or circle far bigger than the screen that makes the chart slow; a
+> drawing that a finger cannot finish. Report file, line and a way to reproduce. Do not edit code.
+
 ## 2026-12-20 21:52: settings for drawings, candles and the look of the chart (owner's request)
 
 Committed as `d66c9ab` on `main` (local, owner approved), not pushed.

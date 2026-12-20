@@ -104,6 +104,19 @@ export function DrawIcon({ name }: { name: string }) {
           <circle cx="13" cy="11" r="2" />
           <path d="M6.5 17.5l5-5M14.5 9.5L21 3" />
         </>
+      ) : name === "channel" ? (
+        <>
+          <path d="M3 14L15 3M9 21L21 10" />
+          <circle cx="3.5" cy="13.5" r="1.7" />
+          <circle cx="15" cy="3.5" r="1.7" />
+          <circle cx="9" cy="20.5" r="1.7" />
+        </>
+      ) : name === "ellipse" ? (
+        <ellipse cx="12" cy="12" rx="10" ry="6" />
+      ) : name === "circle" ? (
+        <circle cx="12" cy="12" r="8.5" />
+      ) : name === "angle" ? (
+        <path d="M18 4L4 19h17M13.5 19a9 9 0 0 0-3.2-6.6" />
       ) : name === "arrow" ? (
         <path d="M4 20L20 4M11 4h9v9" />
       ) : name === "cross" ? (

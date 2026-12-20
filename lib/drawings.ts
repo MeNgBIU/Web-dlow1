@@ -19,7 +19,7 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 type Change = { id: string; at: number; from: Drawing | null; to: Drawing | null };
 type File = { v: 3; source: string; symbol: string; drawings: Drawing[]; imported: Record<string, string[]> };
 
-const TYPES = ["trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure"];
+const TYPES = ["trend", "ray", "arrow", "channel", "level", "vline", "fib", "rect", "ellipse", "circle", "brush", "text", "measure"];
 const HISTORY = 50; // steps of undo
 const OWNERS = "atc:drawings:old-owners";
 export const keyOf = (s: Scope) => ["atc:drawings:v2", s.workspace, s.source, s.symbol].join(":");
@@ -37,6 +37,11 @@ export function mark(text: string) {
   return (a >>> 0).toString(36) + (b >>> 0).toString(36);
 }
 
+/** The anchors that can be taken and moved, by their number. A channel has two for its first line and one where the second line starts. */
+export const handlesOf = (d: Pick<Drawing, "type" | "points">): number[] => (d.type === "brush" ? [...new Set([0, d.points.length - 1])] : d.points.map((_, i) => i));
+/** The second line of a channel goes with its first anchor, so moving that one does not change how wide the channel is. */
+export const carry = (points: Point[], next: Point): Point => ({ t: next.t + (points[2].t - points[0].t), p: next.p + (points[2].p - points[0].p) });
+
 /** Whether a drawing is shown on this timeframe. */
 export const shownOn = (d: Drawing, tf?: string) => !d.hidden && !(tf && d.off?.includes(tf));
 
@@ -47,7 +52,7 @@ function usable(d: any): boolean {
     TYPES.includes(d.type) &&
     typeof d.color === "string" &&
     Array.isArray(d.points) &&
-    d.points.length >= (["level", "vline", "text"].includes(d.type) ? 1 : 2) &&
+    d.points.length >= (["level", "vline", "text"].includes(d.type) ? 1 : d.type === "channel" ? 3 : 2) &&
     d.points.every((q: any) => Number.isFinite(q?.t) && Number.isFinite(q?.p))
   );
 }
