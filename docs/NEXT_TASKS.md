@@ -5,8 +5,8 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 ## Drawings in steps of 45 degrees (2026-12-20 22:30)
 
 1. Done: code, tests, films and commit (local, `main`).
-2. **Owner:** approve the update of 3010 separately (backup, build and restart; the restart ends the open MT5 session).
-3. **Owner, after that, on the iPhone (Safari) and the iPad:** draw a trend line, press the angle button, draw again, drag an end, switch it off. Safari was not tested.
+2. Done: backup, build and restart of 3010 (2026-12-20 22:34). **Owner:** sign in to the website first, then to the MT5 demo account again.
+3. **Owner, on the iPhone (Safari) and the iPad:** draw a trend line, press the angle button, draw again, drag an end, switch it off. Safari was not tested.
 4. Codex review: prompt in `HANDOVER.md`.
 
 ## Chart customization (2026-12-20 21:52)

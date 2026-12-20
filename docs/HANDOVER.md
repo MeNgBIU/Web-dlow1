@@ -5,7 +5,10 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 
 ## 2026-12-20 22:30: drawings in steps of 45 degrees (owner's request)
 
-**Committed on `main` (local, owner approved), not pushed, not on 3010.** Reference: TradingView's post of 2024-08-08 about 45-degree alignment on mobile. The screenshot named in the request did not arrive in the session, only its text.
+Committed as `280130c` on `main` (local, owner approved), not pushed.
+**On 3010 since 2026-12-20 22:34** (owner approved): pilot backup of 22:33 checked, build PASS, only 3010 restarted, tailnet only, PILOT, real closed, all counts the same, VPS connector back with a free slot. Seen there as a guest in a temporary browser profile with real Lirunex history: free line, button on (the line stayed), level, upright, diagonal, ellipse, circle, channel; the same record on M15, M30, H1, H4, D1 and after a reload, the mode still on, then off and free again; no page errors. The last MT5 session had already ended before the restart; a sign-in after it was NOT seen.
+
+Reference: TradingView's post of 2024-08-08 about 45-degree alignment on mobile. The screenshot named in the request did not arrive in the session, only its text.
 
 - **The angle button** is in the bar of the selected drawing, and alone on the chart while a tool is chosen that can use it. It is filled with blue while it is on. It stays on for new drawings, other symbols and timeframes, and after a reload, until it is pressed again (`atc:align` in this browser). On a computer Shift does the same for as long as it is down.
 - **It works** when a line is drawn and when an end is dragged: 0, 45, 90 ... 315 degrees as seen on the screen. Level: both ends get the same price, the same number. Upright: the same moment. Diagonal: the end stands on a candle and its price is calculated there.

@@ -17,7 +17,8 @@ On a copy with temporary databases. "FIXTURE" uses invented prices.
 | Magnet and alignment together, each switched without the other | PASS, FIXTURE |
 | Touch events at 390 x 844, 360 x 740 (Khmer), 820 x 1180 and 1180 x 820: button, level, 45 degrees, upright, channel, off; nothing covered or outside the chart | PASS, in desktop Chrome |
 | Drawing work in a frame, M1, six indicators | median 6.7 ms, 95 % 7.6 ms; processor slowed four times 37.8 and 55.5 ms |
-| **iPhone Safari and iPad Safari**, a physical phone or tablet, live ticks, real Lirunex history, 3010 | NOT TESTED. There is no Safari on this PC; the sizes and touches above are Chrome's |
+| **Real Lirunex history** on 3010 (22:34, guest, temporary browser profile, desktop size): level, upright and diagonal lines, ellipse, circle, channel, five timeframes, reload, off again | PASS |
+| **iPhone Safari and iPad Safari**, a physical phone or tablet, live ticks, a signed-in member on 3010 | NOT TESTED. There is no Safari on this PC; the sizes and touches above are Chrome's |
 
 # Test report: chart customization, 2026-12-20 21:52
 

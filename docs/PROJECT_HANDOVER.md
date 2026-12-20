@@ -25,7 +25,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Native real-time chart | Code complete, real history PASS | Real Lirunex demo history (`XAUUSD.std`) reaches 3010. All 21 timeframes: PASS with real history. Live ticks: PENDING. Guests may watch on 3010 (private network only). `NATIVE_CHART_ARCHITECTURE.md` |
 | Drawings on every timeframe | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 20:37. FIXTURE, and real history |
 | Settings of drawings, candles and chart look | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 21:52. FIXTURE, and real history |
-| Drawings in steps of 45 degrees; ellipse, circle, channel | Code complete, committed, not on 3010 | `HANDOVER.md`, 2026-12-20 22:30. FIXTURE |
+| Drawings in steps of 45 degrees; ellipse, circle, channel | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 22:30. FIXTURE, and real history |
 | Dashboard redesign V5 | Complete, on 3000, 3010 and 3105 | `HANDOVER.md`, 2026-12-20 12:15 |
 | Coloured P&L cards | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 19:42. SIMULATED |
 | Same Dashboard for everyone | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 18:50. SIMULATED |
