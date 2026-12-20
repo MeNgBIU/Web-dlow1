@@ -5,7 +5,7 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 ## Chart customization (2026-12-20 21:52)
 
 1. Done: code, tests, pictures and commit (local, `main`).
-2. **Owner:** approve the update of 3010 separately (backup, build and restart; the restart ends the open MT5 session).
+2. Done: backup, build and restart of 3010 (2026-12-20 22:00). **Owner:** sign in to the MT5 demo account again.
 3. Codex review: prompt in `HANDOVER.md`.
 4. On a real phone: select a drawing, two taps, change its text. When the market is open: change colours while prices arrive.
 

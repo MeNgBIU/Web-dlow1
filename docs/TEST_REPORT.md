@@ -19,7 +19,8 @@ On a copy with temporary databases. "FIXTURE" uses invented prices.
 | Phone, 390 and 360 pixels, English and Khmer, touch events: select, two taps, drag; nothing wider than the screen | PASS, in a desktop browser |
 | Text on 586 backgrounds with each theme: contrast of 4.5 or more | PASS, calculated |
 | Drawing work in a frame, M1, six indicators | three runs: median 6.6 to 7.7 ms, 95 % 7.0 to 9.8 ms; processor slowed four times 34.1 to 41.3 and 48.4 to 85.1 ms |
-| Live ticks of the real broker, real Lirunex history with the new settings (3000 asks to sign in and would have written into `data/`), physical phones, real old drawings of the owner, 3010 | NOT TESTED |
+| **Real Lirunex history** on 3010 (22:00, guest, temporary browser profile): words on a rectangle and a trend line, five timeframes, dark theme, reload | PASS |
+| Live ticks of the real broker, physical phones, real old drawings of the owner, the look of a signed-in member on 3010 | NOT TESTED |
 
 The first two full runs of `test:market-ui` had 29/31. An older test clicked on a corner that lay below the screen on M1, because the invented price had moved since the last run, and a minute could end between reading the picture and asking the chart;
 the page it left open made the next one fail. The test now handles a point outside the screen and reads the picture again. Full run after it: 31/31, and this test three more times: PASS.

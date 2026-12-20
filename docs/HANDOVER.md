@@ -5,7 +5,9 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 
 ## 2026-12-20 21:52: settings for drawings, candles and the look of the chart (owner's request)
 
-**Committed on `main` (local, owner approved), not pushed, not on 3010.** Seen by the dev server on 3000, because it reads this folder.
+Committed as `d66c9ab` on `main` (local, owner approved), not pushed.
+**On 3010 since 2026-12-20 22:00** (owner approved): pilot backup of 22:00 checked, build PASS, only 3010 restarted, tailnet only, PILOT, real closed, all counts the same. Seen there as a guest in a temporary browser profile with real Lirunex history: a rectangle and a trend line with words kept the same record on M15, M30, H1, H4, D1 and after a reload, the dark theme stayed, no page errors.
+**MT5:** the timeout of 20:46 did not stay: the member signed in at 21:01:12 and the scheduled sync of 21:16 passed. The restart of 22:00 ended that session; a sign-in after it was NOT seen.
 
 - **A drawing** is opened with two clicks or taps, or with Settings in the new small bar of the selected drawing (colour, line style, line width, settings, lock, hide, delete). Sections: Style, Text, Coordinates, Visibility; each tool has only what fits it (`CAN` in `lib/drawingStyle.ts`). Every change is on the chart at once. Done, the cross and a click beside the dialog keep it as one step of undo; Cancel leaves the drawing as it was.
 - **Words on a drawing:** trend line, ray, arrow, horizontal and vertical line, rectangle, text. Painted on the canvas as plain text, never read as HTML. The place is calculated from the anchors for each picture, so the anchors never change.
