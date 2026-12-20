@@ -71,7 +71,98 @@ async function drag(p, from, to) {
   for (let i = 1; i <= 5; i++) await mouse("mouseMoved", at([from[0] + ((to[0] - from[0]) * i) / 5, from[1] + ((to[1] - from[1]) * i) / 5]));
   await mouse("mouseReleased", at(to));
 }
-const drawings = (p) => p.ev(`JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:Native:FIXTURE:"))?.[1] || "[]")`);
+/** The drawings of a symbol as this browser keeps them, for whoever is (or was last) at the chart. */
+const KEPT = (symbol = "XAUUSD.x", who = "") => `(JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:drawings:v2:${who}") && k.endsWith(":${symbol}"))?.[1] || "{}").drawings || [])`;
+const drawings = (p, symbol, who) => p.ev(KEPT(symbol, who));
+/** Goes to a timeframe and waits until its candles are on screen. */
+async function on(p, tf) {
+  await p.click('.times [title="Timeframes"]');
+  await p.click("dialog .pickframe", tf);
+  await p.until(`document.querySelector(".times .chosen")?.textContent === "${tf}" && !!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading, dialog[open]")`);
+  await p.ev("window.seen = {}");
+}
+/** Writes down what the drawing layer really paints, by colour: the ends of a line, the corners of a box, the place of a text. */
+const WATCH = `(() => { const c = CanvasRenderingContext2D.prototype; let path = []; window.seen = {};
+  for (const n of ["beginPath", "moveTo", "lineTo", "stroke", "strokeRect", "fillText"]) { const f = c[n]; c[n] = function (...a) {
+    if (n === "beginPath") path = [];
+    else if (n === "moveTo" || n === "lineTo") path.push(a);
+    else if (n === "fillText") seen[this.fillStyle] ??= [[a[1], a[2]]];
+    else if (Math.abs(this.lineWidth - 1.7) < 0.01 && (n === "strokeRect" || path.length)) seen[this.strokeStyle] = n === "stroke" ? path.slice() : [[a[0], a[1]], [a[0] + a[2], a[1] + a[3]]];
+    return f.apply(this, a); }; } })()`;
+/** Where a colour is painted now. */
+async function painted(p, color) {
+  await p.ev("window.seen = {}");
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0] + 30 + Math.random() * 9, y: r[1] + 60 });
+  return p.until(`window.seen["${color}"]`, 8000);
+}
+/** Presses at points of the price pane, in pixels, and lets go at the last one. */
+async function press(p, ...points) {
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  const mouse = (type, [x, y]) => p.s("Input.dispatchMouseEvent", { type, x: r[0] + x, y: r[1] + y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  await mouse("mouseMoved", points[0]);
+  await mouse("mousePressed", points[0]);
+  for (let i = 1; i < points.length; i++) for (let k = 1; k <= 5; k++) await mouse("mouseMoved", [0, 1].map((n) => points[i - 1][n] + ((points[i][n] - points[i - 1][n]) * k) / 5));
+  await mouse("mouseReleased", points.at(-1));
+}
+/** What time and price the chart itself has at a point: asked with a new vertical and horizontal line, taken back with Undo. */
+async function ask(p, [x, y]) {
+  const before = JSON.stringify(await drawings(p));
+  await p.click(".draw button", "Vertical Line");
+  await press(p, [x, y]);
+  await p.click(".draw button", "Horizontal Line");
+  await press(p, [x, y]);
+  const [v, h] = (await drawings(p)).slice(-2);
+  for (let i = 0; i < 2; i++) await p.click('.edits [title="Undo"]');
+  assert.equal(JSON.stringify(await drawings(p)), before, "undo takes back only the two lines");
+  return { t: v.points[0].t, p: h.points[0].p };
+}
+const SECONDS = { M1: 60, M2: 120, M3: 180, M4: 240, M5: 300, M6: 360, M10: 600, M12: 720, M15: 900, M20: 1200, M30: 1800, H1: 3600, H2: 7200, H3: 10800, H4: 14400, H6: 21600, H8: 28800, H12: 43200, D1: 86400, W1: 604800, MN1: 2592000 };
+/** The painted point is at the saved time (the candle beside it) and the saved price (within two pixels). */
+async function matches(p, tf, at, point, what) {
+  const [a, b] = [await ask(p, at), await ask(p, [at[0], at[1] + 20])];
+  assert.ok(Math.abs(a.t - point.t) <= SECONDS[tf] * 0.7, `${what} on ${tf}: painted at ${a.t}, saved ${point.t}`);
+  assert.ok(Math.abs(a.p - point.p) <= Math.abs(b.p - a.p) / 10, `${what} on ${tf}: painted at ${a.p}, saved ${point.p}`);
+}
+const color = async (p, c) => {
+  await p.click(".tool.color button");
+  await p.click(`dialog button[aria-label="${c}"]`);
+  await p.until(`!document.querySelector("dialog[open]")`);
+};
+const [GREEN, RED, PURPLE] = ["#099575", "#ec4759", "#865ce0"];
+/** A rectangle over the last 12 hours and a trend line over the last 30, both up to the running H1 candle; the line with the magnet. */
+async function twoDrawings(p) {
+  await on(p, "H1");
+  const [width, height] = await p.ev(`(() => { const c = document.querySelector(".plot tr td:nth-child(2) canvas"); return [c.clientWidth, c.clientHeight] })()`);
+  const [a, b] = [width * 0.1, width * 0.8];
+  const candle = ((b - a) * 3600) / ((await ask(p, [b, 200])).t - (await ask(p, [a, 200])).t);
+  /** Where a candle of H1 is: asked again until the answer is that candle. */
+  const x = async (t, at = b) => {
+    const off = (t - (await ask(p, [at, 200])).t) / 3600;
+    return off ? x(t, at + off * candle) : at;
+  };
+  const newest = Math.floor((Date.now() / 1e3 + 7200) / 3600) * 3600; // the fixture's clock is two hours ahead
+  const [start, first, end] = [await x(newest - 30 * 3600), await x(newest - 12 * 3600), await x(newest)];
+  await color(p, RED);
+  await p.click(".draw button", "Rectangle");
+  await press(p, [first, height * 0.25], [end, height * 0.55]);
+  await color(p, GREEN); // the rectangle is selected: this gives it the colour too
+  await p.click('.edits [title="Undo"]');
+  await p.click(".draw button", "Magnet");
+  await p.click(".draw button", "Trend Line");
+  await press(p, [start, height * 0.5], [end, height * 0.5]);
+  await p.click(".draw button", "Magnet");
+  const [rect, trend] = await drawings(p);
+  assert.deepEqual([rect.type, rect.color, trend.type, trend.color], ["rect", RED, "trend", GREEN]);
+  assert.deepEqual([...rect.points, ...trend.points].map((q) => q.t), [newest - 12 * 3600, newest, newest - 30 * 3600, newest]);
+  return { rect, trend };
+}
+const watched = async (p) => {
+  await p.s("Page.addScriptToEvaluateOnNewDocument", { source: WATCH });
+  await p.open("/?watched#chart");
+  await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+  return p;
+};
 
 before(async () => {
   if (skip) return;
@@ -322,7 +413,7 @@ test("drawing tools: draw, select, move, delete, undo, and found again after a r
   await drag(p, [0.3, 0.12], [0.3, 0.12]);
   await p.type('dialog input[name="txt"]', "Note");
   await p.click("dialog .primary");
-  await p.until(`JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:Native:FIXTURE:"))[1]).length === 7`);
+  await p.until(`${KEPT()}.length === 7`);
   assert.deepEqual((await drawings(p)).map((d) => d.type), [...made.map((m) => m[1]), "text"]);
   await shot(p, "4-drawings");
 
@@ -332,7 +423,7 @@ test("drawing tools: draw, select, move, delete, undo, and found again after a r
   assert.ok(after[0].t > before[0].t && after[0].p < before[0].p, "moved to the right and down");
   await drag(p, [0.6, 0.65], [0.6, 0.65]); // select the vertical line
   await p.key("Delete");
-  await p.until(`!JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:Native:FIXTURE:"))[1]).some((d) => d.type === "vline")`).catch(() => {});
+  await p.until(`!${KEPT()}.some((d) => d.type === "vline")`).catch(() => {});
   if ((await drawings(p)).length === 7) await p.click(".draw button", "Remove drawings");
   assert.deepEqual((await drawings(p)).map((d) => d.type).includes("vline"), false);
   await p.click(".edits button");
@@ -340,17 +431,233 @@ test("drawing tools: draw, select, move, delete, undo, and found again after a r
   await p.open("/?reload#chart");
   await p.until(`!!document.querySelector(".native .ohlc")`);
   assert.equal((await drawings(p)).length, 7);
-  // A new timeframe has drawings of its own.
-  await p.click('.times [title="Timeframes"]');
-  await p.click("dialog .pickframe", "H3");
-  await p.until(`document.querySelector(".times .chosen").textContent === "H3" && !!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+  // Another timeframe has the same drawings, and one made there belongs to all of them.
+  await on(p, "H3");
   await p.click(".draw button", "Trend Line");
   await drag(p, [0.2, 0.3], [0.4, 0.5]);
-  await p.until(`Object.entries(localStorage).some(([k, v]) => k.startsWith("atc:Native:FIXTURE:") && k.endsWith(":H3") && JSON.parse(v).length === 1)`);
+  await p.until(`${KEPT()}.length === 8`);
   await p.open("/?h3#chart");
   await p.until(`document.querySelector(".times .chosen")?.textContent === "H3" && !!document.querySelector(".native .ohlc")`);
-  await p.click(".times button", "H1");
-  await p.until(`document.querySelector(".times .chosen").textContent === "H1"`);
+  await on(p, "H1");
+  assert.equal((await drawings(p)).length, 8);
+  assert.equal(await p.ev(`Object.keys(localStorage).filter((k) => k.startsWith("atc:drawings:v2:")).length`), 1, "one record for the symbol, none for a timeframe");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("a trend line and a rectangle made on H1 are on all 21 timeframes, at the same time and price", { skip }, async () => {
+  const p = await watched(await native());
+  const { rect, trend } = await twoDrawings(p);
+  const both = JSON.stringify([rect, trend]);
+  await shot(p, "sync-1-H1");
+  for (const tf of ["M5", "M1", "M30", "H4", "D1", "H1"]) {
+    await on(p, tf);
+    const [line, box] = [await painted(p, GREEN), await painted(p, RED)];
+    await matches(p, tf, line.at(-1), trend.points[1], "end of the trend line");
+    await matches(p, tf, box[1], rect.points[1], "corner of the rectangle");
+    if (["M30", "H4", "D1", "H1"].includes(tf)) {
+      await matches(p, tf, line[0], trend.points[0], "start of the trend line");
+      await matches(p, tf, box[0], rect.points[0], "first corner of the rectangle");
+    } else assert.ok(line[0][0] < 1 || line[0][1] < 1, tf + ": the line comes from outside the screen");
+    if (["M5", "M1", "H4"].includes(tf)) await shot(p, "sync-2-" + tf);
+  }
+  for (const tf of ALL) {
+    await on(p, tf);
+    await painted(p, GREEN);
+    await painted(p, RED);
+    assert.equal(JSON.stringify(await drawings(p)), both, tf + " changed nothing");
+  }
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("every drawing tool is painted on every timeframe, with its own colour", { skip }, async () => {
+  const p = await watched(await native());
+  await on(p, "H1");
+  await p.click(".draw button", "Horizontal Line");
+  await drag(p, [0.5, 0.5], [0.5, 0.5]);
+  const now = Math.floor(Date.now() / 1e3 + 7200);
+  const [from, to] = [now - 2400, now - 600]; // on M1 both ends are on screen
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 400, y: 20 }); // off the chart, or the price is that of the candle under the pointer
+  await sleep(1200); // the next price has come
+  const price = await p.ev(`+document.querySelector(".native .ohlc").innerText.match(/C\\s*([\\d,.]+)/)[1].replace(",", "")`);
+  const points = [{ t: from, p: price + 1 }, { t: to, p: price - 1 }];
+  const tools = ["trend", "level", "vline", "fib", "rect", "measure", "text", "brush"].map((type, i) => ({ id: "t" + i, type, color: "#0a0b" + (16 + i).toString(16), points: ["level", "vline", "text"].includes(type) ? points.slice(0, 1) : type === "brush" ? [points[0], { t: from + 777, p: price }, points[1]] : points, ...(type === "text" && { text: "Note" }) }));
+  await p.ev(`(() => { const k = Object.keys(localStorage).find((k) => k.startsWith("atc:drawings:v2:")), f = JSON.parse(localStorage[k]); f.drawings = ${JSON.stringify(tools)}; localStorage[k] = JSON.stringify(f) })()`);
+  await p.open("/?tools#chart");
+  await p.until(`!!document.querySelector(".native .ohlc")`);
+  for (const tf of ALL) {
+    await on(p, tf);
+    for (const d of tools) assert.ok((await painted(p, d.color)).length, d.type + " on " + tf);
+  }
+  assert.deepEqual(await drawings(p), tools);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("edited on M5, the same drawing everywhere: move, resize, colour, lock, hide, delete, undo, redo, reload", { skip }, async () => {
+  const p = await watched(await native());
+  const { rect, trend } = await twoDrawings(p);
+  const line = async () => (await drawings(p)).find((d) => d.type === "trend");
+  await on(p, "M5");
+  let [a, b] = await painted(p, GREEN);
+  const mid = [(Math.max(0, a[0]) + b[0]) / 2, 0];
+  mid[1] = a[1] + ((b[1] - a[1]) * (mid[0] - a[0])) / (b[0] - a[0]);
+  await press(p, mid, [mid[0], mid[1] - 45]);
+  const moved = await line();
+  assert.equal(moved.id, trend.id);
+  assert.deepEqual(moved.points.map((q) => q.t), trend.points.map((q) => q.t), "moved straight up: the moments are untouched");
+  assert.ok(moved.points[0].p > trend.points[0].p && Math.abs(moved.points[0].p - trend.points[0].p - (moved.points[1].p - trend.points[1].p)) < 1e-6);
+  await color(p, PURPLE); // still selected
+  [a, b] = await painted(p, PURPLE);
+  await press(p, b, [b[0] - 60, b[1] + 30]);
+  const edited = await line();
+  assert.deepEqual([edited.points[0], edited.color, edited.id], [moved.points[0], PURPLE, trend.id]);
+  assert.ok(edited.points[1].t < trend.points[1].t && edited.points[1].t % 300 === 0, "the end was set on a candle of M5");
+  await shot(p, "sync-3-edited-M5");
+
+  for (const tf of ["H1", "H4"]) {
+    await on(p, tf);
+    const at = await painted(p, PURPLE);
+    await matches(p, tf, at.at(-1), edited.points[1], "edited end");
+    await matches(p, tf, at[0], edited.points[0], "other end");
+    if (tf === "H1") await shot(p, "sync-4-edited-H1");
+  }
+  assert.deepEqual(await drawings(p), [rect, edited]);
+
+  await p.click(".draw button", "Lock drawings");
+  await on(p, "M30");
+  assert.ok(await p.ev(`document.querySelector('.draw [aria-label="Lock drawings"]').classList.contains("chosen")`), "still locked");
+  let at = await painted(p, PURPLE);
+  await press(p, at.at(-1), [at.at(-1)[0] - 50, at.at(-1)[1] + 50]);
+  assert.deepEqual(await drawings(p), [rect, edited], "a locked drawing does not move");
+  await p.click(".draw button", "Lock drawings");
+  await on(p, "M5");
+  assert.equal(await p.ev(`document.querySelector('.draw [aria-label="Lock drawings"]').classList.contains("chosen")`), false);
+  await p.click(".draw button", "Hide drawings");
+  await on(p, "H1");
+  await p.ev("window.seen = {}");
+  await sleep(1500); // several prices arrive
+  assert.deepEqual(await p.ev(`[seen["${PURPLE}"], seen["${RED}"]].filter(Boolean)`), [], "still hidden");
+  await p.click(".draw button", "Hide drawings");
+  await painted(p, PURPLE);
+
+  await on(p, "M5");
+  at = await painted(p, PURPLE);
+  await press(p, at.at(-1));
+  await p.click('.draw [title="Delete selected"]');
+  assert.deepEqual(await drawings(p), [rect]);
+  await on(p, "H1");
+  await painted(p, RED);
+  assert.equal(await p.ev(`seen["${PURPLE}"] === undefined`), true, "deleted from all timeframes");
+  await p.click('.edits [title="Undo"]');
+  assert.deepEqual(await drawings(p), [rect, edited]);
+  await on(p, "H4");
+  await painted(p, PURPLE);
+  await p.click('.edits [title="Redo"]');
+  assert.deepEqual(await drawings(p), [rect]);
+  await p.click('.edits [title="Undo"]');
+  for (let i = 0; i < 3; i++) await p.click('.edits [title="Undo"]');
+  assert.deepEqual(await drawings(p), [rect, trend], "back to what was made on H1, step by step");
+  for (let i = 0; i < 3; i++) await p.click('.edits [title="Redo"]');
+  await p.open("/?again#chart");
+  await p.until(`!!document.querySelector(".native .ohlc")`);
+  await painted(p, PURPLE);
+  assert.deepEqual(await drawings(p), [rect, edited], "found again after a reload");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("a symbol has its own drawings; a second tab on another timeframe shares them at once", { skip }, async () => {
+  const p = await watched(await native());
+  const { rect, trend } = await twoDrawings(p);
+  const symbol = async (name) => {
+    await p.click(".pair");
+    await p.click("dialog .option", name);
+    await p.until(`document.querySelector(".pair strong").textContent.includes("${name}") && !!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+    await p.ev("window.seen = {}");
+  };
+  await symbol("EURUSD.x");
+  await sleep(1200);
+  assert.deepEqual(await p.ev(`[seen["${GREEN}"], seen["${RED}"]].filter(Boolean)`), []);
+  await p.click(".draw button", "Horizontal Line");
+  await drag(p, [0.5, 0.5], [0.5, 0.5]);
+  assert.deepEqual([(await drawings(p, "EURUSD.x")).length, (await drawings(p)).length], [1, 2]);
+  await symbol("XAUUSD.x");
+  await painted(p, GREEN);
+  assert.deepEqual(await drawings(p), [rect, trend]);
+
+  const q = await watched(await native({ beside: p }));
+  await on(q, "H4");
+  await painted(q, GREEN);
+  await q.click(".draw button", "Horizontal Line");
+  await drag(q, [0.5, 0.3], [0.5, 0.3]);
+  await p.s("Page.bringToFront"); // a browser does not paint a tab that lies behind another one
+  await color(p, PURPLE);
+  await p.click(".draw button", "Vertical Line");
+  await drag(p, [0.3, 0.5], [0.3, 0.5]);
+  for (const x of [p, q]) assert.deepEqual((await drawings(x)).map((d) => d.type), ["rect", "trend", "level", "vline"]);
+  await on(p, "M15");
+  const line = await painted(p, GREEN);
+  await press(p, line.at(-1));
+  await p.click('.draw [title="Delete selected"]');
+  await q.s("Page.bringToFront");
+  await q.until(`(window.seen = {}, new Promise((ok) => setTimeout(() => ok(!seen["${GREEN}"] && !!seen["${RED}"]), 900)))`);
+  assert.deepEqual([...p.errors, ...q.errors], []);
+  await p.close();
+});
+
+test("drawings that begin before the loaded candles: the missing ones are loaded, the view stays, far ones are kept", { skip }, async () => {
+  const p = await watched(await native());
+  await on(p, "H1");
+  await p.click(".draw button", "Horizontal Line");
+  await drag(p, [0.5, 0.5], [0.5, 0.5]);
+  const now = Math.floor(Date.now() / 1e3 + 7200);
+  const price = (await drawings(p))[0].points[0].p;
+  const make = (id, color, from, to, type = "trend") => ({ id, type, color, points: [{ t: from, p: price }, { t: to, p: price + 0.5 }] });
+  const list = [make("days", "#0a0b10", now - 2 * 86400, now - 600), make("mark", "#0a0b11", now - 1200, now - 1200), make("years", "#0a0b12", now - 9 * 365 * 86400, now - 900, "rect"), make("past", "#0a0b13", now - 40 * 365 * 86400, now - 39 * 365 * 86400)];
+  await p.ev(`(() => { const k = Object.keys(localStorage).find((k) => k.startsWith("atc:drawings:v2:")), f = JSON.parse(localStorage[k]); f.drawings = ${JSON.stringify(list)}; localStorage[k] = JSON.stringify(f); localStorage.setItem("atc:nativeTf", '"M1"') })()`);
+  await p.s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const w = WebSocket.prototype.send; window.asked = []; WebSocket.prototype.send = function (m) { if (m.includes('"older"')) asked.push(JSON.parse(m).before); return w.call(this, m) } })()` });
+  await p.open("/?far#chart");
+  await p.until(`document.querySelector(".times .chosen")?.textContent === "M1" && !!document.querySelector(".native .ohlc")`);
+  const first = (await painted(p, "#0a0b11"))[0][0];
+  await p.until("asked.length >= 2");
+  await sleep(2500);
+  const asked = await p.ev("asked");
+  assert.ok(asked.length <= 4 && asked.every((t, i) => !i || t < asked[i - 1]), "a few pages, each older than the one before: " + asked);
+  await sleep(1000);
+  assert.equal(await p.ev("asked.length"), asked.length, "it stops when the server has no more");
+  const moved = first - (await painted(p, "#0a0b11"))[0][0];
+  assert.ok(moved >= -0.5 && moved < 30, "the view did not jump (a new candle moves it by one): " + moved);
+  const [a, b] = await painted(p, "#0a0b10");
+  assert.ok(a[0] <= -19 && b[0] > 100, "the visible part of the line");
+  const [c] = await painted(p, "#0a0b12");
+  assert.equal(c[0], -20, "the visible part of the rectangle");
+  assert.equal(await p.ev(`seen["#0a0b13"] === undefined`), true);
+  for (const tf of ["M5", "D1", "MN1", "H1"]) await on(p, tf);
+  assert.deepEqual(await drawings(p), list, "nothing was cut, rounded or deleted");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("drawings of earlier versions: all timeframes together once, none lost, the old records untouched", { skip }, async () => {
+  const p = await watched(await native());
+  const now = Math.floor(Date.now() / 1e3 + 7200);
+  const old = (color, p1, type = "trend") => ({ type, color, points: [{ t: now - 2400, p: p1 }, { t: now - 600, p: p1 + 0.123456 }] });
+  const price = await p.ev(`+document.querySelector(".native .ohlc").innerText.match(/C\\s*([\\d,.]+)/)[1].replace(",", "")`);
+  const records = { H1: JSON.stringify([old("#0a0b10", price), old("#0a0b10", price)]), M5: JSON.stringify([old("#0a0b11", price + 1, "rect"), { type: "trend", color: "#fff", points: [] }]), D1: "[damaged" };
+  const key = (tf) => "atc:Native:FIXTURE:Fixture-Demo:XAUUSD.x:" + tf;
+  await p.ev(`(() => { for (const [tf, v] of Object.entries(${JSON.stringify(records)})) localStorage.setItem("atc:Native:FIXTURE:Fixture-Demo:XAUUSD.x:" + tf, v) })()`);
+  for (let i = 0; i < 3; i++) {
+    await p.open(`/?old${i}#chart`);
+    await p.until(`!!document.querySelector(".native .ohlc")`);
+    await on(p, ["H4", "M1", "H1"][i]);
+    for (const c of ["#0a0b10", "#0a0b11"]) await painted(p, c);
+    const list = await drawings(p);
+    assert.deepEqual(list.map(({ id, tf, ...d }) => d), [JSON.parse(records.M5)[0], ...JSON.parse(records.H1)]);
+    assert.equal(new Set(list.map((d) => d.id)).size, 3);
+  }
+  for (const [tf, v] of Object.entries(records)) assert.equal(await p.ev(`localStorage.getItem(${JSON.stringify(key(tf))})`), v);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
@@ -502,6 +809,53 @@ test("a guest is asked to sign in for personal pages only, and comes back to the
   await p.ev(`location.hash = "chart"`);
   await p.until(`!!document.querySelector(".native .ohlc")`);
   await state(p, "live");
+  await p.close();
+});
+
+test("drawings belong to a guest or to one member; in one browser nobody sees another's", { skip }, async () => {
+  const p = await watched(await guestPage());
+  const reload = async () => {
+    await p.open("/?who" + Math.random() + "#chart");
+    await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+    await sleep(300);
+  };
+  const add = async (label, c) => {
+    await color(p, c);
+    await p.click(".draw button", label);
+    await drag(p, [0.5, 0.4], [0.7, 0.6]);
+  };
+  await p.ev(`localStorage.setItem("atc:Native:FIXTURE:Fixture-Demo:XAUUSD.x:H1", '[{"type":"level","color":"#0a0b10","points":[{"t":1765800000,"p":1001}]}]')`);
+  await reload();
+  await add("Trend Line", GREEN);
+  assert.deepEqual((await drawings(p, undefined, "guest")).map((d) => d.type), ["level", "trend"], "the first to open the old drawings has them");
+  const join = (name) => p.ev(`fetch("/account/register", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "name=${name}&email=${name.toLowerCase()}-draws%40example.test&password=a-long-test-phrase-5" }).then((r) => r.ok)`);
+  const leave = () => p.ev(`fetch("/account/logout", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" } }).then((r) => r.ok)`);
+  const who = () => p.ev(`fetch("/api/broker/connection").then((r) => r.json()).then((j) => [j.signedIn, j.workspace])`);
+  const names = [];
+  for (const [name, label, c] of [["Ana", "Rectangle", RED], ["Dara", "Fibonacci Retracement", PURPLE]]) {
+    assert.ok(await join(name));
+    await reload();
+    const [signedIn, workspace] = await who();
+    assert.equal(signedIn, true);
+    assert.match(workspace, /^[0-9a-f]{20}$/);
+    names.push(workspace);
+    await p.ev("window.seen = {}");
+    await sleep(1200);
+    assert.deepEqual(await p.ev(`["${GREEN}", "${RED}", "${PURPLE}", "#0a0b10"].filter((c) => seen[c])`), [], name + " starts with an empty chart");
+    await add(label, c);
+    assert.equal((await drawings(p, undefined, workspace)).length, 1);
+    await leave();
+  }
+  assert.notEqual(names[0], names[1]);
+  await reload();
+  assert.deepEqual(await who(), [false, "guest"]);
+  await painted(p, GREEN);
+  await painted(p, "#0a0b10");
+  assert.deepEqual(await p.ev(`["${RED}", "${PURPLE}"].filter((c) => seen[c])`), []);
+  assert.equal((await drawings(p, undefined, "guest")).length, 2);
+  const all = await p.ev(`Object.entries(localStorage).filter(([k]) => k.startsWith("atc:drawings")).flat().join("\\n")`);
+  assert.doesNotMatch(all, /example\.test|Ana|Dara|password|user-/i, "nothing that names a person");
+  assert.deepEqual(p.errors, []);
   await p.close();
 });
 

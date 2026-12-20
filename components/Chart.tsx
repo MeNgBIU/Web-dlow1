@@ -32,10 +32,11 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
+import { Drawings, keyOf, mark, type Old, type Scope } from "@/lib/drawings";
 import { createEngine, DEFAULT_TOOLS, type ChartOptions, type Engine, type ToolState } from "@/lib/chartEngine";
 import { demoBars, fmt, INTERVALS, inkOn, load, mergeBars, mt5Get, save, signed, SYMBOLS, type Bar, type Quote, type Session } from "@/lib/data";
 import { lengthOf, STUDIES, type StudyId } from "@/lib/indicators";
-import { isTf, MAIN_TIMEFRAMES, ordered, STEP, type Tf } from "@/lib/market/candles";
+import { isTf, MAIN_TIMEFRAMES, ordered, STEP, TIMEFRAMES, type Tf } from "@/lib/market/candles";
 import type { Tick } from "@/lib/market/protocol";
 import { warningOf } from "@/lib/feedWarning";
 import { closesIn, MarketFeed, stateOf, type Candles, type Feed } from "@/lib/marketFeed";
@@ -85,6 +86,8 @@ type Props = {
   sym: string;
   tf: string;
   session: Session | null;
+  /** Whose drawings are shown: an opaque name of the signed-in person, or "guest". null until the server has said it. */
+  workspace: string | null;
   choose: (dialog: string) => void;
   setTF: (tf: string) => void;
   full: boolean;
@@ -147,7 +150,7 @@ function NativeNotice({ t, feed, state, sym, tf, bars, loading, priced, select, 
   return (loading || state === "connecting") ? box(t("កំពុងទាញទិន្នន័យ…", "Loading…")) : null;
 }
 
-export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, session, choose, setTF, full, expand, watch, native = false, select }: Props) {
+export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, session, workspace, choose, setTF, full, expand, watch, native = false, select }: Props) {
   const names = [
     t("ទ្រនិច", "Crosshair"),
     "Trend Line",
@@ -180,6 +183,38 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const engine = useRef<Engine | null>(null);
   const textDone = useRef<(s: string) => void>(() => {});
   const pendingFit = useRef<number | undefined>(undefined);
+  // The drawings of each symbol seen here. They live on while the chart is made anew for another timeframe or setting.
+  const boards = useRef(new Map<string, Drawings>());
+  const place = useRef<{ source: string; symbol: string; old: Old } | null>(null); // whose candles are on screen
+  const person = useRef(workspace);
+  function board(): Drawings | undefined {
+    if (!place.current) return;
+    const { old, ...where } = place.current;
+    const scope: Scope = { workspace: person.current ?? "?", ...where };
+    const key = keyOf(scope);
+    let found = boards.current.get(key);
+    if (!found && !person.current) boards.current.set(key, (found = new Drawings())); // in memory until the owner is known
+    if (!found) {
+      let store: Storage | null = null;
+      try {
+        store = localStorage;
+      } catch {}
+      boards.current.set(key, (found = new Drawings(scope, store, old)));
+      if (found.refused) console.warn(`${found.refused} older drawings of ${where.symbol} could not be converted. Their records were left as they are.`);
+    }
+    return found;
+  }
+  useEffect(() => {
+    const other = (e: StorageEvent) => e.key && boards.current.get(e.key)?.reload();
+    window.addEventListener("storage", other);
+    return () => window.removeEventListener("storage", other);
+  }, []);
+  useEffect(() => {
+    if (person.current === workspace) return;
+    person.current = workspace;
+    const mine = board();
+    if (mine) engine.current?.attach(mine);
+  }, [workspace]);
 
   // ---------- native chart ----------
   const [ntf, setNtf] = useState<Tf>("H1");
@@ -248,18 +283,22 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     const step = native ? STEP[ntf] : INTERVALS[tf];
     const choiceKey = session ? "mt5sym:" + session.kind + ":" + session.account + ":" + sym : "";
     const chosen = choiceKey ? load<string>(choiceKey, "") : "";
-    const viewKey = (resolved: string) =>
-      (native
-        ? "Native:" + (feedRef.current.status?.source?.fixture ? "FIXTURE:" : "") + feedRef.current.status?.source?.server + ":" + resolved + ":" + ntf
-        : (session ? "MT5:" + session.kind + ":" + session.account : "Demo") + ":" + resolved + ":" + tf);
+    const sourceKey = () =>
+      native ? "Native:" + (feedRef.current.status?.source?.fixture ? "FIXTURE:" : "") + feedRef.current.status?.source?.server : session ? "MT5:" + session.kind + ":" + session.account : "Demo";
+    const viewKey = (resolved: string) => sourceKey() + ":" + resolved + ":" + (native ? ntf : tf);
     function show(next: Bar[], d: number, resolved: string, reset = false) {
       if (dead) return;
       if (!next.length) throw Error();
       if (engine.current) engine.current.update(next, reset);
       else {
+        // Drawings are scoped by person, source and exact symbol, never by timeframe. An account number is not written beside them.
+        place.current = {
+          source: session && !native ? "MT5:" + session.kind + ":" + mark(session.account) : sourceKey(),
+          symbol: resolved,
+          old: { source: sourceKey(), frames: native ? [...TIMEFRAMES] : Object.keys(INTERVALS) },
+        };
         engine.current = createEngine(
           plot.current!,
-          // Drawings are scoped by source, account, resolved instrument and interval.
           viewKey(resolved),
           d,
           step,
@@ -274,6 +313,9 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             credit: native, // the Credits page and Chart settings name TradingView and link to it
             onEdge: native ? () => market.current?.older() : undefined,
             onValues: setValues,
+            drawings: board(),
+            tf: native ? ntf : tf,
+            shutAtWeekends: !["BTCUSD", "ETHUSD"].includes(sym),
             view: view.current?.key === viewKey(resolved) ? view.current.view : null, // another setting, the same candles
           },
         );
@@ -856,7 +898,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
         </Modal>
       )}
       {dialog === "clear" && (
-        <Modal title={t("លុបគំនូរទាំងអស់លើក្រាហ្វនេះ?", "Clear all drawings on this chart?")} close={closeDialog}>
+        <Modal title={t("លុបគំនូរទាំងអស់របស់គូនេះ លើគ្រប់ Timeframe?", "Clear all drawings of this symbol, on every timeframe?")} close={closeDialog}>
           <button
             className="primary"
             onClick={() => {

@@ -1,3 +1,26 @@
+# Test report: drawings on every timeframe, 2026-12-20 20:37
+
+On a copy with temporary databases. "FIXTURE" uses invented prices.
+
+| Check | Result |
+|---|---|
+| Type check, production build | PASS |
+| `npm test`, `test:api` | PASS, 125/125 (14 new) and 30/30 |
+| `test:mt5`, `test:ui` | PASS, 29/29 + 27/27 and 20/20, SIMULATED |
+| `test:market`, `test:market-ui` | PASS, 24/24 + 21/21 and 25/25 (7 new), FIXTURE |
+| Trend line and rectangle from H1 on M5, M1, M30, H4, D1: painted at the saved time (nearest candle) and price (2 pixels) | PASS, FIXTURE |
+| The same two and all eight tools painted on each of the 21 timeframes, saved record unchanged | PASS, FIXTURE |
+| Edited on M5, seen on H1 and H4; colour, lock, hide, delete, undo, redo, reload | PASS, FIXTURE |
+| Other symbol and back; two tabs at once; guest, member A, member B in one browser | PASS, FIXTURE |
+| Anchors before the loaded candles: 3 older pages, then it stops; the view does not jump | PASS, FIXTURE |
+| Old drawings: twins kept, not twice after reloads, old records unchanged, unreadable ones left alone | PASS |
+| **Real Lirunex history** (`XAUUSD.std`, on port 3000, temporary browser profile): M5, M15, M30, H4, D1, with nights between sessions | PASS, nearest candle, price off by 0.00. On M1 both drawings end before the part on screen |
+| Work in a frame, M1, six indicators, old and new code in turn, 5 runs each | median 6.2 to 7.3 ms old, 6.2 to 9.1 ms new |
+| 100 drawings on M1, without indicators | median 4.1 ms, 2.3 ms with none |
+| Live ticks of the real broker with drawings (market closed), a real weekend between two anchors, physical phones and touch, real old drawings of the owner | NOT TESTED |
+
+In one run of `test:market-ui` two tests failed: a new test read the price of the candle under the pointer, and the page it left open made another test fail. The test was corrected; the full run after it passed 25/25.
+
 # Test report: coloured P&L cards, 2026-12-20 19:42
 
 On a copy with temporary databases. Accounts are SIMULATED, journal entries invented, the chart uses the FIXTURE.

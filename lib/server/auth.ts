@@ -25,6 +25,8 @@ export function pilotAuthEnabled() {
 export function accountsEnabled() {
   return process.env.ATC_ACCOUNTS === "1";
 }
+/** The name under which a browser keeps one person's own things apart from another's. It does not show who the person is. */
+export const workspaceOf = (user: User | null) => (user ? createHash("sha256").update("workspace:" + user.id).digest("hex").slice(0, 20) : "guest");
 export const SESSION_DAYS = 7;
 export const codeHash = (code: string) => createHash("sha256").update(code.trim()).digest("hex");
 

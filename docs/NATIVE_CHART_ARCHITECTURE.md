@@ -29,7 +29,7 @@ Lirunex MT5 server
 | Market data server | `scripts/market-server.mjs`, `lib/server/market/{hub,ws,tickets}.ts` |
 | Shared rules | `lib/market/candles.ts` (candles), `lib/market/protocol.ts` (messages) |
 | Website | `app/api/market/{ticket,timeframes}/route.ts`, `lib/server/settings.ts`, `next.config.ts` |
-| Browser | `lib/marketFeed.ts`, `lib/chartEngine.ts`, `lib/indicators.ts`, `components/{App,Chart,Timeframes}.tsx`, `app/native.css` |
+| Browser | `lib/marketFeed.ts`, `lib/chartEngine.ts`, `lib/drawings.ts` (keeping), `lib/chartTime.ts` (place on the time axis), `lib/indicators.ts`, `components/{App,Chart,Timeframes}.tsx`, `app/native.css` |
 | Tools | `scripts/market-compare.mjs`, `tests/market*`, `market-data/tests/` |
 
 ## Rules for the data
@@ -71,14 +71,31 @@ Lirunex MT5 server
 
 - All 21 MT5 timeframes, grouped, with stars for the toolbar (saved for each person in `user_settings`). Timeframes that the bridge does not read are grey.
 - Volume, crosshair, zoom, fullscreen, older candles when scrolling back.
-- Drawings: trend, horizontal and vertical line, rectangle, Fibonacci, text, measure, brush. Saved in the browser for each server, symbol and
-  timeframe, not in the member's account.
+- Drawings: trend, horizontal and vertical line, rectangle, Fibonacci, text, measure, brush. See the next section.
 - Indicators: SMA, EMA, Bollinger Bands, RSI, MACD, ATR, with a length setting. RSI and ATR use Wilder's smoothing and the MACD signal is an
   EMA. MT5's built-in ATR and MACD use simple averages there, so those two can differ slightly from MT5.
 - Liquidity Matrix Pro is a later task. Its place is the `STUDIES` list in `lib/indicators.ts`.
 - **Attribution:** Lightweight Charts (Apache 2.0) asks for its notice and a link to TradingView on a page the users can open. They are on the
   page `#credits` (`components/Credits.tsx`; Settings > About & Licenses) and in Help, so the native chart hides the small logo. Do not remove them. The other
   charts keep the logo, and the TradingView widget keeps its own branding.
+
+## Drawings
+
+- **They belong to a person, a price source and the exact symbol, never to a timeframe.** Browser key: `atc:drawings:v2:<workspace>:<source>:<symbol>`.
+  `<workspace>` is `guest` or an opaque name from the server (`workspaceOf`, a hash of the member's id). An MT5 number is only written as a fingerprint.
+- One drawing: `{ id, type, points: [{ t, p }], color, text?, tf? }`. `t` is the trade server's clock in seconds, `p` the exact price, `tf` only a note of where
+  it was made. Line width and fill are the same for all drawings, so they are not stored.
+- **Place on the screen** (`timeAxis`): calculated again for the candles that are loaded. A moment between two candles (10:15 on H4, a missing candle, a weekend) has a place between
+  them. Before the oldest loaded candle the place is an estimate from the loaded candles; a measure then shows "≈". Saved moments and prices are never changed by this.
+- `timeScale().logicalToCoordinate()` of Lightweight Charts 5.4.0 answers **0** for a place that is not a whole number. `across()` in the engine works around it. Do not call it directly for drawings.
+- **Older candles:** when a drawing begins before the loaded candles and reaches into them, the chart asks for older pages by itself, 400 ms apart, up to the 6,000 that the server keeps.
+  The view does not move. On M1 that is about four trading days; a line that begins earlier is drawn with the estimate.
+- **Editing:** every step is a small change for one id (`Drawings.change`), applied to the newest saved record. So two tabs on different timeframes do not overwrite each other, and undo
+  takes back only the own step. Undo, lock, hide, magnet and colour live on when the timeframe changes, not after a reload.
+- **Drawings of earlier versions** (one record for each timeframe, `atc:<source>:<symbol>:<tf>`) are copied once when the symbol is opened. Each gets a fixed id, so nothing comes twice and
+  nothing deleted comes back. Twins are not joined. The old records are not changed. They do not say who made them: the first person who opens a source keeps its old drawings, nobody else sees them.
+  A record that cannot be read is left alone and counted in the browser console.
+- Saved in this browser only, not in the member's account.
 
 ## Measured on this PC, FIXTURE, 2026-12-20
 

@@ -72,6 +72,7 @@ export default function App() {
   // Whether this is a guest, and whether a new account can be made here. null: the server has not answered yet.
   const [guest, setGuest] = useState<{ register: boolean } | null>(null);
   const [person, setPerson] = useState<Person | null>(null);
+  const [workspace, setWorkspace] = useState<string | null>(null); // whose drawings the chart shows
   const [back, setBack] = useState("/"); // where a guest wanted to go
   const [themeKey, setThemeKey] = useState<ThemeId>("light");
   const theme = THEMES[themeKey];
@@ -132,6 +133,7 @@ export default function App() {
       .then((j) => {
         if (j && !j.signedIn) setGuest({ register: !!j.register });
         setPerson(j?.person ?? null);
+        if (typeof j?.workspace === "string") setWorkspace(j.workspace);
         const c = j?.connection;
         if (c?.state === "verified") setSession((s) => s ?? sessionOf(c));
       })
@@ -154,6 +156,17 @@ export default function App() {
       window.removeEventListener("keydown", keys);
     };
   }, []);
+  // The server did not answer: ask again, or drawings would have no owner and would not be kept.
+  useEffect(() => {
+    if (!checked || workspace) return;
+    const id = setInterval(() => {
+      fetch("/api/broker/connection", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => typeof j?.workspace === "string" && setWorkspace(j.workspace))
+        .catch(() => {});
+    }, 5e3);
+    return () => clearInterval(id);
+  }, [checked, workspace]);
   useEffect(() => {
     if (!route) return; // until then the saved language is not known
     document.documentElement.lang = khmer ? "km" : "en";
@@ -366,6 +379,7 @@ export default function App() {
                 tf={tf}
                 t={t}
                 session={mt5Live ? session : null}
+                workspace={workspace}
                 choose={open}
                 setTF={(v) => {
                   setTf(v);

@@ -24,7 +24,7 @@ The audit used Node 24.16.0 and Python 3.13.17.
 - `app/page.tsx` renders `components/App.tsx`. It is one client app with hash routes (`ROUTES` in `lib/data.ts`):
   `#dashboard`, `#chart`, `#news`, `#economy`, `#calendar`, `#history`, `#analytics`, `#accounts`, `#lessons`, `#brokers`, `#settings`.
 - Text is written inline as `t(km, en)`. The three themes are Light Blue, Midnight Blue and Emerald.
-- Browser preferences are in localStorage under `atc:*`.
+- Browser preferences are in localStorage under `atc:*`. Drawings: `atc:drawings:v2:<workspace>:<source>:<symbol>` (`NATIVE_CHART_ARCHITECTURE.md`).
 - Style sheets: map in `FRONTEND_REDESIGN_V2.md`, part 4. Colours and sizes are variables in `app/globals.css`.
 - Sign-in, account and admin pages are made by the server (`lib/server/html.ts`, own styles, no script). They read the language and the
   theme from the cookies `atc_lang` and `atc_theme`.

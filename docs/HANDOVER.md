@@ -3,6 +3,31 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 20:37: drawings stay on every timeframe (owner's request, bug fix)
+
+**Root cause, two faults:**
+
+1. `components/Chart.tsx` gave the engine a storage key that ended with the timeframe (`Native:<server>:<symbol>:H1`), and `lib/chartEngine.ts` loaded and saved the drawings under it. Every timeframe had its own list.
+2. Hidden behind it: `logicalToCoordinate()` of Lightweight Charts 5.4.0 answers 0 for a place between two candles. Saved anchors were always time and price, but an H1 anchor on H4 is mostly between two
+   candles, so it would have been painted at the left edge. Changing the key alone was not enough.
+
+- **Now:** one list for each person (or guest), price source and exact symbol, on all 21 timeframes. Move, resize, colour, delete, undo and redo work on the one object. Lock, hide and magnet stay when the timeframe changes. Two tabs do not overwrite each other.
+- A member's drawings are no longer shown to another member or a guest of the same browser. `/api/broker/connection` sends an opaque `workspace` name for it. No database change: drawings are still in the browser.
+- Drawings of earlier versions are copied once, the old records stay. How it works: `NATIVE_CHART_ARCHITECTURE.md`, section Drawings.
+- **To know:** old records do not say who made them. The first person (guest or member) who opens the chart after the update keeps them. **Sign in first on 3010**, or the guest gets them.
+- **To know:** Remove drawings without a selection now clears the symbol on all timeframes; the question says so (the only text that changed). Undo brings them back.
+- On M1 the server keeps about four trading days. A line that begins earlier is drawn with an estimated start; its saved time does not change.
+- Not added: line width, fill and a choice of timeframes for one drawing. There is no settings dialog for drawings, and line width and fill were never settings. Undo, lock and hide are not kept after a reload, as before.
+- **Found, not changed:** after about ten quick reloads the chart can say "Too many charts are open right now" for some seconds: the market data server counts reloaded pages for a while. Seen once in the tests.
+- Files: `lib/{drawings,chartTime}.ts` (new), `lib/chartEngine.ts`, `components/{Chart,App}.tsx`, `lib/server/auth.ts`, `app/api/broker/[action]/route.ts`, `package.json` (test list), `tests/drawings.unit.test.ts` (new), `tests/{market-ui.test,browser}.mjs`.
+- Pictures and film (FIXTURE): `docs/screenshots/drawing-sync/`. Tests: `TEST_REPORT.md`. **Committed on `main` (local, not pushed). Not on 3010.** Port 3000 already shows it.
+
+### Codex review prompt
+
+> Review the commit "Drawings stay on every timeframe" against `AGENTS.md` and `docs/NATIVE_CHART_ARCHITECTURE.md` (Drawings). Files: `lib/drawings.ts`, `lib/chartTime.ts`, `lib/chartEngine.ts`, `components/Chart.tsx`, `components/App.tsx`, `lib/server/auth.ts`.
+> Look for: a drawing lost, doubled, rounded or moved by changing the timeframe, by loading older candles, by a second tab or by undo; an old record that is changed, imported twice or given to two people; a drawing of one
+> person, source or symbol shown to another; a personal detail or MT5 number in the browser's storage; a request for older candles that never stops; work for every price that grows with the number of drawings. Report file, line and a way to reproduce. Do not edit code.
+
 ## 2026-12-20 19:42: coloured cards for the four P&L figures (owner's request and reference picture)
 
 - The four figures of the P&L page (Calendar, Trade history and Analytics share them) are now cards with an icon, a soft colour and a large value. Frontend only: the calculations, server, database, sync and connector were not touched.

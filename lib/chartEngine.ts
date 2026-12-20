@@ -1,5 +1,6 @@
 // Lightweight Charts 5.4.0 engine with the V4 drawing layer (ported from the published bundle).
-// Drawings are anchored to {t: time, p: price} so zoom and resize keep them aligned.
+// Drawings are anchored to {t: time, p: price} (lib/drawings.ts). Their place is calculated for the candles on screen, so zoom,
+// resize and another timeframe keep them aligned.
 import {
   AreaSeries,
   CandlestickSeries,
@@ -15,12 +16,12 @@ import {
   type SeriesType,
   type Time,
 } from "lightweight-charts";
-import { fmt, inkOn, load, save, type Bar } from "./data";
+import { clip, timeAxis, type TimeAxis } from "./chartTime";
+import { fmt, inkOn, type Bar } from "./data";
+import { Drawings, newId, type Drawing, type Point } from "./drawings";
 import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
 import type { ChartTheme } from "./themes";
 
-export type Point = { t: number; p: number };
-export type Drawing = { type: string; points: Point[]; color: string; text?: string };
 export type ChartOptions = { style: "candle" | "line" | "area"; grid: boolean; zone: number; volume: boolean; lengths?: Partial<Record<StudyId, number>> } & Partial<Record<StudyId, boolean>>;
 /** What only the native chart needs. */
 export type EngineExtras = {
@@ -28,6 +29,9 @@ export type EngineExtras = {
   onEdge?: () => void; // the person is near the oldest candle
   onValues?: (values: Partial<Record<StudyId, (number | null)[]>>) => void; // indicator values under the pointer, or the newest
   view?: View | null;
+  drawings?: Drawings; // the drawings of this symbol, the same for all its timeframes. Without it they are temporary
+  tf?: string; // written down with a new drawing
+  shutAtWeekends?: boolean; // what to expect of this symbol when no weekend is among the loaded candles
 };
 /** The part of the chart on screen, counted from the newest candle. */
 export type View = { from: number; to: number };
@@ -68,47 +72,37 @@ function geometry(
   chart: IChartApi,
   series: ISeriesApi<SeriesType>,
   bars: () => Bar[],
-  step: number,
+  axis: () => TimeAxis,
   digits: number,
   theme: () => ChartTheme,
   when: (time: number) => string,
 ) {
   const ts = chart.timeScale();
-  function logical(time: number) {
-    const b = bars();
-    const last = b.length - 1;
-    if (time >= b[last].time) return last + (time - b[last].time) / step;
-    if (time < b[0].time) return (time - b[0].time) / step;
-    let lo = 0;
-    let hi = last;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (b[mid].time <= time) lo = mid;
-      else hi = mid;
-    }
-    return lo + (time - b[lo].time) / (b[hi].time - b[lo].time);
+  /** The library answers 0 for a place between two candles, where most drawings of another timeframe are. Its places are evenly spread. */
+  function across(place: number) {
+    const n = Math.floor(place);
+    const x = ts.logicalToCoordinate(n as any);
+    if (x === null) return -1e4;
+    return place === n ? x : x + (place - n) * (Number(ts.logicalToCoordinate((n + 1) as any)) - x);
   }
   function screen(pt: Point): XY {
-    return {
-      x: ts.logicalToCoordinate(logical(pt.t) as any) ?? -1e4,
-      y: series.priceToCoordinate(pt.p) ?? -1e4,
-    };
+    return { x: across(axis().place(pt.t)), y: series.priceToCoordinate(pt.p) ?? -1e4 };
+  }
+  /** The same drawing, moved by whole candles of this timeframe. A moment or price that does not change stays exactly as it is. */
+  function shift(points: Point[], from: XY, to: XY): Point[] {
+    const n = Math.round((to.x - from.x) / (Number(ts.logicalToCoordinate(1 as any)) - Number(ts.logicalToCoordinate(0 as any)) || 1));
+    const up = Number(series.coordinateToPrice(to.y) ?? 0) - Number(series.coordinateToPrice(from.y) ?? 0);
+    return points.map((q) => ({ t: n ? axis().moment(axis().place(q.t) + n) : q.t, p: q.p + up }));
   }
   function price({ x, y }: XY, magnet = false): Point {
-    const b = bars();
-    const last = b.length - 1;
     let l = Number(ts.coordinateToLogical(x) ?? 0);
     let p = Number(series.coordinateToPrice(y) ?? 0);
     if (magnet) {
       l = Math.round(l);
-      const bar = b[l];
+      const bar = bars()[l];
       if (bar) p = [bar.high, bar.low, bar.open, bar.close].sort((u, v) => Math.abs(u - p) - Math.abs(v - p))[0];
     }
-    const f = Math.floor(l);
-    return {
-      t: l < 0 ? b[0].time + l * step : l >= last ? b[last].time + (l - last) * step : b[f].time + (l - f) * (b[f + 1].time - b[f].time),
-      p,
-    };
+    return { t: axis().moment(l), p };
   }
   function hit(pt: XY, list: Drawing[]) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -139,7 +133,6 @@ function geometry(
     const s = d.points.map(screen);
     const a = s[0];
     const z = s.at(-1)!;
-    const w = z.x - a.x;
     const h = z.y - a.y;
     const th = theme();
     const ink = ["#101f37", "#edf5ff", "#f0f9f5", "#ffffff"].includes(d.color.toLowerCase()) ? th.text : d.color;
@@ -150,12 +143,17 @@ function geometry(
     ctx.lineWidth = 1.7;
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
-    const line = (x1: number, y1: number, x2: number, y2: number) => {
+    // Only the part on screen is given to the canvas: an end can be millions of pixels away on a small timeframe.
+    const [right, bottom] = [ts.width() + 20, height + 20];
+    const line = (...ends: [number, number, number, number]) => {
+      const seen = clip(...ends, -20, -20, right, bottom);
+      if (!seen) return;
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(seen[0], seen[1]);
+      ctx.lineTo(seen[2], seen[3]);
       ctx.stroke();
     };
+    const within = (v: number, max: number) => Math.min(max, Math.max(-20, v));
     switch (d.type) {
       case "level":
         line(0, a.y, ts.width(), a.y);
@@ -167,9 +165,15 @@ function geometry(
         break;
       case "rect":
       case "measure":
+        // A measure has its label only while a part of it is on screen.
+        if (Math.max(a.x, z.x) < 0 || Math.min(a.x, z.x) > ts.width() || Math.max(a.y, z.y) < 0 || Math.min(a.y, z.y) > height) break;
         ctx.fillStyle = ink + "1e";
-        ctx.fillRect(a.x, a.y, w, h);
-        ctx.strokeRect(a.x, a.y, w, h);
+        {
+          const [x, y] = [within(a.x, right), within(a.y, bottom)];
+          const box = [x, y, within(z.x, right) - x, within(z.y, bottom) - y] as const;
+          ctx.fillRect(...box);
+          ctx.strokeRect(...box);
+        }
         if (d.type === "measure") {
           const diff = d.points.at(-1)!.p - d.points[0].p;
           const label =
@@ -177,7 +181,8 @@ function geometry(
             " (" +
             fmt((100 * diff) / d.points[0].p) +
             "%)  ·  " +
-            Math.abs(Math.round(logical(d.points.at(-1)!.t) - logical(d.points[0].t))) +
+            (d.points.some((q) => axis().estimated(q.t)) ? "≈ " : "") +
+            Math.abs(Math.round(axis().place(d.points.at(-1)!.t) - axis().place(d.points[0].t))) +
             " bars";
           const lw = ctx.measureText(label).width;
           const x = Math.max(4, Math.min(ts.width() - lw - 12, Math.min(a.x, z.x)));
@@ -210,8 +215,13 @@ function geometry(
         break;
       default:
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        for (const q of s.slice(1)) ctx.lineTo(q.x, q.y);
+        for (let i = 1, end: XY | null = null; i < s.length; i++) {
+          const seen = clip(s[i - 1].x, s[i - 1].y, s[i].x, s[i].y, -20, -20, right, bottom);
+          if (!seen) continue;
+          if (end?.x !== seen[0] || end?.y !== seen[1]) ctx.moveTo(seen[0], seen[1]);
+          ctx.lineTo(seen[2], seen[3]);
+          end = { x: seen[2], y: seen[3] };
+        }
         ctx.stroke();
     }
     if (selected)
@@ -226,7 +236,7 @@ function geometry(
       }
     ctx.restore();
   }
-  return { screen, price, hit, draw };
+  return { price, shift, hit, draw };
 }
 
 export type Engine = {
@@ -235,11 +245,13 @@ export type Engine = {
   fit: (bars?: number) => void;
   recolor: (theme: ChartTheme) => void;
   view: () => View | null;
+  /** The website now knows whose drawings these are. What was drawn until then is added to them. */
+  attach: (drawings: Drawings) => void;
   dispose: () => void;
 };
 
 /**
- * Create the chart. `key` is "<feed>:<symbol>:<tf>"; drawings are stored under it.
+ * Create the chart. `key` is "<feed>:<symbol>:<tf>", the name of a saved picture. Drawings belong to the symbol: `extras.drawings`.
  */
 export function createEngine(
   el: HTMLElement,
@@ -257,12 +269,13 @@ export function createEngine(
 ): Engine {
   let th = initialTheme;
   let bars = initial;
-  let state: ToolState = { ...DEFAULT_TOOLS, color: th.accent };
-  let drawings: Drawing[] = load<Drawing[]>(key, []);
-  let undo: Drawing[][] = [];
-  let redo: Drawing[][] = [];
+  let axis = timeAxis(bars, step, extras.shutAtWeekends);
+  let kept = extras.drawings ?? new Drawings();
+  let state: ToolState = { ...DEFAULT_TOOLS, color: th.accent, ...kept.tools };
+  let picked: string | null = null; // the id of the selected drawing
   let draft: Drawing | null = null;
-  let drag: { i: number; h: number; origin: XY; orig: Drawing } | null = null;
+  let drag: { h: number; origin: XY; orig: Drawing } | null = null;
+  let reach: ReturnType<typeof setTimeout> | undefined;
   let down: XY | null = null;
   let clickMode = false;
   let request = () => {};
@@ -419,6 +432,18 @@ export function createEngine(
       }
     }
     bars = next;
+    axis = timeAxis(bars, step, extras.shutAtWeekends);
+    if (reset) look();
+  }
+  /**
+   * A drawing that begins before the oldest loaded candle and reaches into the loaded ones needs the candles between. They are
+   * asked for page by page, slowly enough for the server's limit when a person clicks through the timeframes; it keeps 6,000.
+   */
+  function look() {
+    clearTimeout(reach);
+    const from = bars[0].time;
+    if (!extras.onEdge || state.hidden || !kept.list.some((d) => d.type !== "level" && d.points.some((q) => q.t < from) && d.points.some((q) => q.t >= from))) return;
+    reach = setTimeout(extras.onEdge, 400);
   }
   update(bars, true);
 
@@ -432,7 +457,7 @@ export function createEngine(
   if (extras.view) ts.setVisibleLogicalRange({ from: bars.length + extras.view.from, to: bars.length + extras.view.to });
   if (extras.onEdge) ts.subscribeVisibleLogicalRangeChange((r) => r && r.from < 60 && extras.onEdge!());
 
-  const geo = geometry(chart, main, () => bars, step, digits, () => th, (t) => dayMonth(local(t)) + (step < 86400 ? " " + hhmm(local(t)) : ""));
+  const geo = geometry(chart, main, () => bars, () => axis, digits, () => th, (t) => dayMonth(local(t)) + (step < 86400 ? " " + hhmm(local(t)) : ""));
   const views = [
     {
       zOrder: () => "top" as const,
@@ -440,7 +465,7 @@ export function createEngine(
         draw: (target: any) =>
           target.useMediaCoordinateSpace(({ context, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { height: number } }) => {
             if (state.hidden) return;
-            drawings.forEach((d, i) => geo.draw(context, drag?.i === i && draft ? draft : d, state.selected === i, mediaSize.height));
+            for (const d of kept.list) geo.draw(context, drag?.orig.id === d.id && draft ? draft : d, picked === d.id, mediaSize.height);
             if (draft && !drag) geo.draw(context, draft, true, mediaSize.height);
           }),
       }),
@@ -459,20 +484,22 @@ export function createEngine(
     studyValues((x) => (hovering ? x.lines.map((l) => (e.seriesData.get(l) as any)?.value ?? null) : x.now));
   });
 
-  function emit(patch: Partial<ToolState> = {}) {
-    state = { ...state, ...patch, canUndo: undo.length > 0, canRedo: redo.length > 0 };
+  function emit(patch: Partial<Omit<ToolState, "selected">> = {}, select = picked) {
+    const selected = kept.list.findIndex((d) => d.id === select);
+    picked = selected < 0 ? null : select;
+    state = { ...state, ...patch, selected, canUndo: kept.canUndo, canRedo: kept.canRedo };
+    const { locked, hidden, magnet, color } = state;
+    kept.tools = { locked, hidden, magnet, ...(color !== th.accent && { color }) }; // for the next timeframe
     onTools(state);
     request();
   }
-  function commit(next: Drawing[], history = true, selected = -1) {
-    if (history) {
-      undo = [...undo.slice(-48), drawings];
-      redo = [];
-    }
-    drawings = next;
-    if (!save(key, next)) onStorageFail();
-    emit({ selected });
+  const commit = (next: Drawing[], select: string | null = null) => saved(kept.change(next), select);
+  function saved(ok: boolean, select: string | null = null) {
+    if (!ok) onStorageFail();
+    emit({}, select);
+    look();
   }
+  const listen = () => (kept.onChange = () => emit()); // also an edit in another tab
   function reset() {
     down = null;
     drag = null;
@@ -484,28 +511,21 @@ export function createEngine(
   function action(name: string, value?: string) {
     reset();
     if (name === "undo") {
-      if (undo.length) {
-        redo.push(drawings);
-        commit(undo.pop()!, false);
-      }
+      if (kept.canUndo) saved(kept.undo());
     } else if (name === "redo") {
-      if (redo.length) {
-        undo.push(drawings);
-        commit(redo.pop()!, false);
-      }
+      if (kept.canRedo) saved(kept.redo());
     } else if (name === "clear" && !state.locked) commit([]);
-    else if (name === "delete" && !state.locked && state.selected >= 0) commit(drawings.filter((_, i) => i !== state.selected));
+    else if (name === "delete" && !state.locked && picked) commit(kept.list.filter((d) => d.id !== picked));
     else if (name === "color") {
-      if (state.selected >= 0 && !state.locked)
+      if (picked && !state.locked)
         commit(
-          drawings.map((d, i) => (i === state.selected ? { ...d, color: value! } : d)),
-          true,
-          state.selected,
+          kept.list.map((d) => (d.id === picked ? { ...d, color: value! } : d)),
+          picked,
         );
       emit({ color: value });
     } else if (name === "magnet") emit({ magnet: !state.magnet });
-    else if (name === "locked" || name === "hidden") emit({ [name]: !state[name], tool: "cross", selected: -1 });
-    else if (name === "tool") emit({ tool: value, selected: -1, hidden: value === "cross" ? state.hidden : false });
+    else if (name === "locked" || name === "hidden") emit({ [name]: !state[name], tool: "cross" }, null), look();
+    else if (name === "tool") emit({ tool: value, hidden: value === "cross" ? state.hidden : false }, null);
     else if (name === "fit") fit();
     else if (name === "snapshot") {
       const canvas = chart.takeScreenshot(true);
@@ -533,10 +553,10 @@ export function createEngine(
     const p = pos(e);
     if (p.x > ts.width() || p.y > chart.panes()[0].getHeight()) return; // drawings belong to the price pane
     if (state.tool === "cross") {
-      const h = !state.locked && !state.hidden ? geo.hit(p, drawings) : null;
-      emit({ selected: h?.i ?? -1 });
+      const h = !state.locked && !state.hidden ? geo.hit(p, kept.list) : null;
+      emit({}, h && kept.list[h.i].id);
       if (!h) return;
-      drag = { ...h, origin: p, orig: drawings[h.i] };
+      drag = { h: h.h, origin: p, orig: kept.list[h.i] };
       draft = { ...drag.orig };
       if (draft.type === "brush") drag.h = -1;
     } else {
@@ -546,14 +566,14 @@ export function createEngine(
         const color = state.color;
         action("tool", "cross");
         askText((text) => {
-          if (text) commit([...drawings, { type: "text", points: [at], text, color }]);
+          if (text) commit([...kept.list, { id: newId(), type: "text", points: [at], text, color, tf: extras.tf }]);
         });
         return;
       }
       if (draft) {
         clickMode = true;
         draft.points[1] = at;
-      } else draft = { type: state.tool, points: [at], color: state.color };
+      } else draft = { id: newId(), type: state.tool, points: [at], color: state.color, tf: extras.tf };
     }
     down = p;
     pointer = e.pointerId;
@@ -565,7 +585,7 @@ export function createEngine(
     const p = pos(e);
     if (!draft) {
       if (e.pointerType === "mouse" && state.tool === "cross")
-        el.classList.toggle("target", !!(!state.hidden && !state.locked && geo.hit(p, drawings)));
+        el.classList.toggle("target", !!(!state.hidden && !state.locked && geo.hit(p, kept.list)));
       return;
     }
     if (pointer !== -1 && e.pointerId !== pointer) return;
@@ -573,12 +593,10 @@ export function createEngine(
     if (down && Math.hypot(p.x - down.x, p.y - down.y) > 4) moved = true;
     if (drag) {
       const g = drag;
-      if (g.h === -1)
-        draft.points = g.orig.points.map((q) => {
-          const s = geo.screen(q);
-          return geo.price({ x: s.x + p.x - g.origin.x, y: s.y + p.y - g.origin.y });
-        });
-      else draft.points = g.orig.points.map((q, i) => (i === g.h ? at : q));
+      if (!moved) return stop(e); // a click selects, also when the hand trembles a little
+      const all = geo.shift(g.orig.points, g.origin, p);
+      // An end that is only moved up or down keeps its exact moment, also between two candles of this timeframe.
+      draft.points = g.h === -1 ? all : g.orig.points.map((q, i) => (i !== g.h ? q : { t: all[i].t === q.t && !state.magnet ? q.t : at.t, p: p.y === g.origin.y ? q.p : at.p }));
     } else if (draft.type === "brush") {
       if (draft.points.length < 2e3) draft.points.push(at);
     } else if (SINGLE.includes(draft.type)) draft.points[0] = at;
@@ -592,16 +610,12 @@ export function createEngine(
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     pointer = -1;
     if (drag) {
-      const i = drag.i;
       const d = draft;
       reset();
-      if (JSON.stringify(d) !== JSON.stringify(drawings[i]))
-        commit(
-          drawings.map((x, n) => (n === i ? d : x)),
-          true,
-          i,
-        );
-      else request();
+      commit(
+        kept.list.map((x) => (x.id === d.id ? d : x)),
+        d.id,
+      );
       return;
     }
     // A plain click starts a two-click drawing; the second click finishes it.
@@ -612,12 +626,12 @@ export function createEngine(
     if (draft.type !== "brush" && !SINGLE.includes(draft.type)) draft.points[1] = geo.price(pos(e), state.magnet);
     const done = draft;
     reset();
-    if (done.type !== "brush" || done.points.length > 1) commit([...drawings, done], true, drawings.length);
+    if (done.type !== "brush" || done.points.length > 1) commit([...kept.list, done], done.id);
     emit({ tool: "cross" });
   }
   const cancel = () => {
     reset();
-    emit({ tool: "cross", selected: -1 });
+    emit({ tool: "cross" }, null);
   };
   const onKey = (e: KeyboardEvent) => {
     if (document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName)) return;
@@ -639,6 +653,7 @@ export function createEngine(
   el.addEventListener("mousedown", guard, true);
   el.addEventListener("touchstart", guard, { capture: true, passive: false });
   window.addEventListener("keydown", onKey);
+  listen();
   emit();
 
   function recolor(next: ChartTheme) {
@@ -662,8 +677,7 @@ export function createEngine(
     }
     studyAll(bars);
     volume.setData(bars.map(vol));
-    if (keepAccent) emit({ color: next.accent });
-    else request();
+    emit(keepAccent ? { color: next.accent } : {});
   }
   return {
     update,
@@ -674,7 +688,18 @@ export function createEngine(
       const r = ts.getVisibleLogicalRange();
       return r && { from: r.from - bars.length, to: r.to - bars.length };
     },
+    attach: (drawings) => {
+      const mine = kept.list;
+      kept.onChange = () => {};
+      kept = drawings;
+      listen();
+      if (mine.length) saved(kept.change([...kept.list, ...mine]), picked);
+      else emit();
+      look();
+    },
     dispose: () => {
+      clearTimeout(reach);
+      kept.onChange = () => {};
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
       el.removeEventListener("pointermove", onMove, true);

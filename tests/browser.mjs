@@ -37,9 +37,9 @@ export async function launch() {
       ws.send(JSON.stringify({ id: count, method, params, sessionId }));
     });
 
-  /** A page in its own private context. `errors` collects uncaught errors and console errors. */
-  async function page(base, { width = 1440, height = 900, cookie = "", hash = "", lang = "en", theme = "light" } = {}) {
-    const { browserContextId } = await send("Target.createBrowserContext");
+  /** A page in its own private context, or a second tab `beside` another page. `errors` collects uncaught errors and console errors. */
+  async function page(base, { width = 1440, height = 900, cookie = "", hash = "", lang = "en", theme = "light", beside = null } = {}) {
+    const { browserContextId } = beside ? { browserContextId: beside.context } : await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const s = (method, params) => send(method, params, sessionId);
@@ -106,7 +106,7 @@ export async function launch() {
       await s("Input.dispatchKeyEvent", { type: "keyUp", ...p });
     };
     if (hash !== null) await open("/" + (hash && "#" + hash));
-    return { ev, until, open, find, still, click, type, key, size, errors, s, close: () => send("Target.disposeBrowserContext", { browserContextId }).catch(() => {}) };
+    return { context: browserContextId, ev, until, open, find, still, click, type, key, size, errors, s, close: () => send("Target.disposeBrowserContext", { browserContextId }).catch(() => {}) };
   }
   const close = async () => {
     await send("Browser.close").catch(() => {});

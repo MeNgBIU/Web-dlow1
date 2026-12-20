@@ -2,6 +2,13 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Drawings on every timeframe (2026-12-20 20:37)
+
+1. Done: fix, migration, tests and commit (local, `main`).
+2. **Owner:** approve the update of 3010 (pilot backup, build, restart; it ends the open MT5 session). Then sign in **before** opening the chart, so the old drawings go to your account and not to the guest.
+3. Codex review: prompt in `HANDOVER.md`.
+4. When the market is open: draw on H1 on a computer and a phone, and switch while prices arrive.
+
 ## Coloured P&L cards (2026-12-20 19:42)
 
 1. Done: in `main` (`d203614`), on 3010 since 2026-12-20 19:46.
