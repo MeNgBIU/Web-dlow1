@@ -11,6 +11,9 @@
   Use a copy without `data/` and `.env.local`.
 - VPS: nobody but the owner runs anything there. Give steps from `mt5-connector/RUNBOOK-KH.md` (parts I and J) and wait for the output. Never say it was updated without it.
 - P&L proof: `node scripts/mt5-pilot.mjs reconcile`. Times: `node scripts/mt5-pilot.mjs timings`. Simulated passes are not broker evidence.
+- Two website roles: ADMIN (`/admin/login`) and USER (stored as `member`). The owner gives the role on the PC: `account admin <id>`. Never do it for them, and
+  never connect a role with MT5 demo or real.
+- Modes: `node scripts/mt5-pilot.mjs mode`. `production` and `real test|everyone` are the owner's decisions. Owner guide: `docs/OWNER_GUIDE-KH.md`.
 - Guests in the chart: `ATC_MARKET_PUBLIC`. Never set `confirmed` without the owner saying that Lirunex gave written permission.
 - Native chart: `docs/NATIVE_CHART_ARCHITECTURE.md` and `docs/MARKET_DATA_SETUP.md`. Its market data server is `npm run market` (3020). Build test
   copies with `ATC_MARKET_PORT=3121`, so tests never reach the real one. Passing with the fixture is not proof of real prices.

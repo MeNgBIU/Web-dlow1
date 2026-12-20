@@ -5,13 +5,14 @@
 // This server relays the sealed text once, in memory, and can never read it. Sessions ("leases") are memory
 // only, so a restart ends them and members sign in to MT5 again. Run ONE server process.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { account, mailEnabled } from "./accounts.ts";
 import { accountsEnabled, localAuthEnabled, memberActive, pilotAuthEnabled, type User } from "./auth.ts";
 import { audit, getDb, tx } from "./db.ts";
 import { toMicro } from "../decimal.ts";
 import { brokerOpen, mt5Broker, type ServerRecord } from "../mt5Brokers.ts";
+import { clientIp } from "./limit.ts";
 import { mask } from "./mask.ts";
 import type { RawDeal } from "./pnl.ts";
 import { forget, type Manifest } from "./store.ts";
@@ -110,8 +111,11 @@ function settings() {
     secret: process.env.ATC_MT5_WORKER_SECRET || "",
     origin: /^https:\/\/[^/]+$/.test(origin) ? origin : "",
     simulated: process.env.ATC_MT5_ALLOW_SIMULATED === "1",
-    realMember: process.env.ATC_MT5_REAL_MEMBER || "", // the one member who sees real-money servers
-    realApproved: process.env.ATC_MT5_REAL_APPROVED === "1", // the owner approved connecting real-money accounts (read-only)
+    // pilot (the default): every MT5 login needs the owner's approval. production: a verified server is enough.
+    production: process.env.ATC_MT5_MODE === "production",
+    realMember: process.env.ATC_MT5_REAL_MEMBER || "", // the one member who sees real-money servers during the controlled test
+    realApproved: process.env.ATC_MT5_REAL_APPROVED === "1" || process.env.ATC_MT5_REAL_APPROVED === "all", // connecting them, read-only
+    realAll: process.env.ATC_MT5_MODE === "production" && process.env.ATC_MT5_REAL_APPROVED === "all", // for everyone, after the test
     idle: Math.min(240, Math.max(5, Number(process.env.ATC_MT5_SESSION_MINUTES) || 30)) * MIN,
     // An idle session goes on syncing in the background until this limit, or until another member needs its slot.
     background: Math.min(480, Math.max(0, Number(process.env.ATC_MT5_BACKGROUND_MINUTES || 480) || 0)) * MIN,
@@ -133,11 +137,17 @@ export function blocker(): string | null {
   return null;
 }
 
-/** Demo servers are for every approved member. Real-money servers exist only for the one member the owner named. */
-const sees = (s: Server, user: string | undefined) => s.type === "demo" || (!!user && user === settings().realMember);
+/** pilot or production, and who may connect a real-money account. A website role (admin or user) has no part in it. */
+export function operation() {
+  const c = settings();
+  return { mode: c.production ? ("production" as const) : ("pilot" as const), real: c.realAll ? ("everyone" as const) : c.realMember && c.realApproved ? ("test" as const) : ("locked" as const), realMember: c.realMember };
+}
+
+/** Demo servers are for everyone. Real-money servers exist only for the one member the owner named, until the owner opens them. */
+const sees = (s: Server, user: string | undefined) => s.type === "demo" || (!!user && (settings().realAll || user === settings().realMember));
 /** Seeing a real-money server is not enough to connect: the owner must also have approved real accounts. */
 const mayUse = (s: Server, user: string | undefined) => sees(s, user) && (s.type === "demo" || settings().realApproved);
-export const realOpen = (user: string | undefined) => !!user && user === settings().realMember && settings().realApproved;
+export const realOpen = (user: string | undefined) => !!user && (settings().realAll || (user === settings().realMember && settings().realApproved));
 
 /** Exact server names on which a member has really signed in. */
 function confirmed() {
@@ -171,14 +181,42 @@ function originAllowed(req: Request) {
 }
 
 /** Owner-approved (member, server, login) triples: data/mt5-pilots.json, never in source or the database. */
-function approved(user: string, server: string, login: string) {
-  const file = process.env.ATC_MT5_PILOTS_FILE || path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "mt5-pilots.json");
+export type Approval = { user: string; server: string; login: string };
+const approvalsFile = () => process.env.ATC_MT5_PILOTS_FILE || path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "mt5-pilots.json");
+/** Null when the file is there but cannot be read: then nothing counts as approved, and nothing may overwrite it. */
+export function approvals(): Approval[] | null {
+  let text;
   try {
-    const list = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8").replace(/^\uFEFF/, ""));
-    return Array.isArray(list) && list.some((p) => p?.user === user && p.server === server && String(p.login) === login);
-  } catch {
-    return false;
+    text = readFileSync(/*turbopackIgnore: true*/ approvalsFile(), "utf8");
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? [] : null;
   }
+  try {
+    const list = JSON.parse(text.replace(/^\uFEFF/, ""));
+    return Array.isArray(list) ? list.filter((p) => p?.user && p.server && p.login).map((p) => ({ user: String(p.user), server: String(p.server), login: String(p.login) })) : null;
+  } catch {
+    return null;
+  }
+}
+const same = (a: Approval, b: Approval) => a.user === b.user && a.server === b.server && a.login === b.login;
+
+/** May this login be connected and go on syncing? Production needs no list, except for real accounts still under test. */
+function approved(user: string, s: Server, login: string) {
+  const c = settings();
+  if (c.production && (s.type === "demo" || c.realAll)) return true;
+  return !!approvals()?.some((p) => same(p, { user, server: s.key, login }));
+}
+
+/** Admin page: add or take back an approval. Only demo servers here; a real account is authorized on the owner's PC. */
+export function setApproval(a: Approval, on: boolean): "ok" | "bad" | "file" {
+  const list = approvals();
+  if (!list) return "file";
+  if (on && (!/^\d{4,12}$/.test(a.login) || !memberActive(a.user) || !S.worker?.servers.some((s) => s.key === a.server && s.type === "demo" && s.verified))) return "bad";
+  const rest = list.filter((p) => !same(p, a));
+  const file = approvalsFile();
+  writeFileSync(/*turbopackIgnore: true*/ file + ".tmp", JSON.stringify(on ? [...rest, a] : rest, null, 2) + "\n");
+  renameSync(/*turbopackIgnore: true*/ file + ".tmp", /*turbopackIgnore: true*/ file); // never a half-written file
+  return "ok";
 }
 
 // ---------- leases ----------
@@ -262,6 +300,8 @@ export function hostConfig(user?: string) {
     reason,
     simulated: !!show && w.mode === "simulated",
     realOpen: realOpen(user),
+    pilot: !settings().production, // the page says beforehand that the owner adds accounts first
+    address: user && w?.mode === "live" ? settings().origin : "", // the only address that can send a password
     servers: show ? w.servers.filter((s) => s.verified && sees(s, user)).map((s) => record(s, user, proven)) : [],
   };
 }
@@ -293,7 +333,10 @@ export function reserve(req: Request, user: User, server: unknown, login: unknow
   if (!mayUse(s, user.id)) throw new HostError(403, "real-locked");
   if (mailEnabled() && user.id.startsWith("user-") && !account(user.id)?.email_verified) throw new HostError(403, "email-unverified");
   if (over(S.attempts, user.id, 8, 15 * MIN, true)) throw new HostError(429, "too-many-attempts");
-  if (!approved(user.id, s.key, login)) throw new HostError(403, "not-approved");
+  // In production anyone who registered can try, so one address gets a limit too, whatever the number of its accounts.
+  const address = "address|" + clientIp(req);
+  if (settings().production && over(S.attempts, address, 30, 15 * MIN, true)) throw new HostError(429, "too-many-attempts");
+  if (!approved(user.id, s, login)) throw new HostError(403, "not-approved");
   if (over(S.failures, pairKey(s.server, login), 3, 60 * MIN, false)) throw new HostError(429, "too-many-attempts");
   const db = getDb();
   if (db.prepare("SELECT 1 FROM broker_connections WHERE user = ? AND state IN ('creating', 'pending', 'verified') AND provider NOT IN (?, ?)").get(user.id, SELF, SELF_SIM)) throw new HostError(409, "already-connected");
@@ -311,6 +354,7 @@ export function reserve(req: Request, user: User, server: unknown, login: unknow
     // A slot that nobody holds is being emptied. The page asks again in a moment; that is not a new attempt.
     if (S.worker!.slots.some((x) => x.servers.includes(s.key) && !held.has(x.id) && x.state !== "error")) {
       S.attempts.get(user.id)?.pop();
+      S.attempts.get(address)?.pop();
       throw new HostError(503, "switching");
     }
     throw new HostError(503, "all-busy");
@@ -470,7 +514,7 @@ export function workerState() {
     slots: (w?.slots || []).map((s) => ({ id: s.id, state: s.state, servers: s.servers })),
     servers: w?.servers || [],
     closed: w?.closed || [],
-    sessions: [...S.leases.values()].map((l) => ({ id: l.id, user: l.user, server: l.server.key, slot: l.slot, state: l.state, used: l.used, ends: l.state === "live" ? endsAt(l) : l.created + RESERVE_MS })),
+    sessions: [...S.leases.values()].map((l) => ({ id: l.id, user: l.user, connection: l.connection, server: l.server.key, slot: l.slot, state: l.state, used: l.used, ends: l.state === "live" ? endsAt(l) : l.created + RESERVE_MS })),
   };
 }
 /** Admin: end one session by its id. The member can sign in again. */
@@ -493,7 +537,7 @@ export async function selfDeals(c: { id: string; user: string; currency: string 
     release(l, "session-expired"); // the website account was disabled or revoked
     throw new HostError(403, "session-expired");
   }
-  if (!approved(l.user, l.server.key, l.login)) {
+  if (!approved(l.user, l.server, l.login)) {
     release(l, "not-approved"); // the owner took the approval back while the session was open
     throw new HostError(403, "not-approved");
   }

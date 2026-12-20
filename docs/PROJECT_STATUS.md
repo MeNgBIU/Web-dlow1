@@ -1,6 +1,6 @@
 # Project status
 
-Last checked: 2026-12-20 15:50, audit before the Lirunex change on the VPS (`HANDOVER.md`, first entry). Before that: 2026-12-20 11:05, after the frontend redesign V2 (`FRONTEND_REDESIGN_V2.md`; on the pilot and the simulated site since 11:11) (one page: `PROJECT_HANDOVER.md`). Version `4.0.0-repro.1` with Phase 02 and the
+Last checked: 2026-12-20 17:51, roles, admin dashboard and modes (`HANDOVER.md`, first entry; on 3010 since 2026-12-20 18:00). Before that: 2026-12-20 11:05, after the frontend redesign V2 (`FRONTEND_REDESIGN_V2.md`; on the pilot and the simulated site since 11:11) (one page: `PROJECT_HANDOVER.md`). Version `4.0.0-repro.1` with Phase 02 and the
 self-hosted MT5 pilot (connector 1.3.1, also on the VPS). Results: `TEST_REPORT.md`.
 The project is a git repository on this PC only (branch `main`, no remote). There is no public deployment. A private
 pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale only).
@@ -24,7 +24,9 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | P&L Calendar layout (account header, four figures, list view, day panel) | VERIFIED on the simulated site | 2026-12-19 23:42. With a real account: NOT TESTED |
 | Economic calendar | PARTIALLY IMPLEMENTED | Fed, FOMC, BEA and BLS data live. BLS schedule needs a setting |
 | Website accounts (`/account`) | COMPLETE AND VERIFIED | Automated tests, off by default (`ATC_ACCOUNTS=1`). No mail provider: the owner confirms addresses with `scripts/account.mjs`. Google login NOT IMPLEMENTED |
-| Admin page (`/admin`) | COMPLETE AND VERIFIED | Tests and browser, with simulated accounts |
+| Admin sign-in and dashboard (`/admin/login`, `/admin`) | COMPLETE AND VERIFIED on a copy | Eight sections. Tests and browser, with simulated accounts. On 3010 too; the sign-in there waits for the owner's admin account |
+| Pilot and production mode | FIXTURE-ONLY | Pilot is in use. Production is OFF and refused until a demo report matched and an admin exists |
+| Controlled test of one real account | FIXTURE-ONLY | `real test` on the PC. No real account has connected |
 | Hybrid sync, several MT5 accounts, analytics | PARTLY VERIFIED | First sync and Refresh worked with one real Exness demo account. Scheduled sync, backfill and several accounts: FIXTURE-ONLY |
 | Self-hosted MT5 | PARTLY VERIFIED | One real Exness demo account signed in and synced on 2026-12-19. P&L against an MT5 report: NOT TESTED. Parts: table below |
 | MetaApi connection | IMPLEMENTED BUT UNVERIFIED | Tested only with a fake service. Paid, off |
@@ -42,11 +44,11 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Browser workflow | FIXTURE-ONLY | Two independent browser sessions at once (393x852 and desktop), simulated accounts |
 | Windows connector | VERIFIED: the VPS connector reached the pilot site again at 21:38. The owner then updated the VPS to 1.3.1 (Setup PASS) and it came back online. FIXTURE-ONLY for sign-in and history | The pilot site reported a live connector with one free Exness slot. The slot lock, crash cleanup and `--clean` also passed with a separate copy of the real terminal, without an account |
 | VPS scripts | Setup PASS on Windows Server 2022, reported by the owner | `Control` Stop and Remove, and the diagnostic, are UNTESTED on the VPS |
-| Real Lirunex demo | NOT TESTED | Since 2026-12-20 15:45 the P&L connector offers `LirunexLimited-Demo` with a free slot. No Lirunex login is approved and nobody has signed in yet |
+| Real Lirunex demo | PARTLY VERIFIED | One account connected on 2026-12-20 17:13: sign-in, balance, equity, deposit. Closed trades, report and scheduled sync PENDING |
 | Real-money account, owner only | FIXTURE-ONLY | Off by default. Refusals, the owner-only gate and the Live labels passed with invented accounts |
 | Other brokers (Exness demo and all others) | CLOSED by the owner on 2026-12-20 | Refused for new accounts and never synced; stored history is kept. Earlier evidence: one real Exness demo sign-in and sync on 2026-12-19 |
 | Broker logos, Real/Demo selection, server search | VERIFIED on the simulated site and by tests, 2026-12-19 | Logo permission from the brokers NOT CONFIRMED |
-| Real-money accounts | LOCKED until the owner approves; no real account has connected | Needs a demo report that matches first |
+| Real-money accounts | LOCKED; no real account has connected | The owner can open exactly one for a test (`real test`). For everyone: production mode and a matched real report |
 | User isolation | FIXTURE-ONLY | Same login and tickets on two brokers, same login on one broker, late answers, disconnects |
 | P&L reconciliation | FIXTURE-ONLY | The compare tool passed on a synthetic report, since 2026-12-20 also weeks, months, gross figures, costs, balance and currency. No real MT5 report has been compared |
 

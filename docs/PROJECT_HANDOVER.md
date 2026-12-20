@@ -2,7 +2,7 @@
 
 Public name since 2026-12-20: **Dlowfinancial** (`lib/brand.ts`), shown as text. There is no logo picture yet. Lirunex referral link: `LIRUNEX_URL` in `lib/brokers.ts`.
 
-State on 2026-12-20 15:50 (Cambodia time). `HANDOVER.md` is the dated log, newest entry first. `NEXT_TASKS.md` is the open work.
+State on 2026-12-20 17:51 (Cambodia time). `HANDOVER.md` is the dated log, newest entry first. `NEXT_TASKS.md` is the open work.
 Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. **NOT TESTED** and **BLOCKED** mean what they say.
 
 ## Requirements
@@ -10,7 +10,10 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Requirement | State | Evidence and limits |
 |---|---|---|
 | Registration and login | Complete | `/account`, `ATC_ACCOUNTS=1`. API tests PASS. No mail provider: the owner confirms addresses with `scripts/account.mjs` |
-| One broker: Lirunex | Complete, on 3000 and 3010 | `OPEN_BROKERS` in `lib/mt5Brokers.ts`, enforced on the server. Other brokers stay known for old accounts. The P&L connector offers `LirunexLimited-Demo` since 2026-12-20 15:45; nobody has signed in there yet |
+| One broker: Lirunex | Complete, on 3000 and 3010 | `OPEN_BROKERS` in `lib/mt5Brokers.ts`, enforced on the server. Other brokers stay known for old accounts. The P&L connector offers `LirunexLimited-Demo`. One real demo account connected on 2026-12-20: balance and deposit PASS, closed trades PENDING |
+| Website roles and admin | Complete, on 3000 and 3010 | ADMIN and USER, `/admin/login`, eight admin sections, `OWNER_GUIDE-KH.md`. No admin account exists until the owner makes it |
+| Pilot and production mode | Code complete, production OFF | `node scripts/mt5-pilot.mjs mode`. SIMULATED |
+| Controlled test of one real account | Code ready, NOT TESTED with a real account | `real test`. The names of the Lirunex real servers are not known yet |
 | Real and Demo kept apart | Complete | Type selector, badges, server-side check of the type MT5 reports. Real accounts are locked (`real-locked`) |
 | Server filter by Real or Demo, logos | Complete, do not redo | `lib/mt5Brokers.ts`, `components/{SelfConnect,BrokerParts}.tsx`, `BROKER_LOGOS.md` |
 | Several MT5 accounts for one member | Complete | 10 linked, 2 open at once. SIMULATED |
@@ -55,18 +58,18 @@ folder without `data/` and `.env.local`, and build and test there.
 | Check | Result |
 |---|---|
 | Type check, build | PASS |
-| `npm test` | PASS 104/104 |
+| `npm test` | PASS 111/111 |
 | `npm run test:market` | PASS 21/21 server, 24/24 bridge, FIXTURE-ONLY |
 | `npm run test:market-ui` | PASS 18/18, FIXTURE-ONLY, headless Chrome |
-| `npm run test:api` | PASS 28/28 |
-| `npm run test:mt5` | PASS 29/29 connector, 26/26 website and VPS scripts, SIMULATED |
+| `npm run test:api` | PASS 30/30 |
+| `npm run test:mt5` | PASS 29/29 connector, 27/27 website and VPS scripts, SIMULATED |
 | `npm audit --omit=dev` | 0 vulnerabilities |
 | `npm run test:ui` | PASS 18/18, SIMULATED; six widths, Khmer and English |
 
 ## Known bugs and limits
 
 1. `mt5-reconcile.mjs` counts deals made after the last Refresh as differences. Compare while no trade is being made.
-2. `data/mt5-pilot/real-member` is missing (since 2026-12-19, remover unknown). Nobody sees real servers until the owner names a member.
+2. No real account is authorized (`data/mt5-pilot/real-member` does not exist). Nobody can connect one until the owner runs `real test`.
 3. Risks found by reading the code: end of `PROJECT_STATUS.md`. Security gaps: end of `SECURITY_REPORT.md`.
 4. Forecast is always "—" (no licensed source). News feeds bring headlines only, without pictures.
 5. The TradingView chart sometimes stays on its loading circle; the same happened with the earlier design.
@@ -80,5 +83,4 @@ Fixed on 2026-12-19: the report comparison stopped when a member had two MT5 acc
 
 ## Git
 
-No remote. Branch `main` holds the baseline (`222ace1`) and all work since then (`df351d3`), merged on 2026-12-20 with the owner's
-approval. `dlowfinancial-v2` points to the same commit. Each further commit and a push need the owner's approval.
+No remote. Branch `main` holds the baseline (`222ace1`) and all work up to `7605493`. The work on roles and the admin dashboard is on branch `dlowfinancial-accounts`. Each further commit and a push need the owner's approval.

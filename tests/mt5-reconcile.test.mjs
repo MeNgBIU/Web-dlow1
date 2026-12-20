@@ -2,7 +2,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -80,6 +80,21 @@ test("a matching report: per-day totals agree, deposits left out, other months n
   assert.match(r.out, /NOT CHECKED.*2026-11/);
   assert.match(r.out, /SIMULATED/);
   assert.doesNotMatch(r.out, /5550001/);
+});
+
+test("only a match of a live account is noted as proof, under the type of that account", () => {
+  const proof = ["demo", "real"].map((t) => path.join(dir, t + "-report-matched"));
+  const noted = () => proof.map((f) => existsSync(f));
+  process.env.ATC_MATCHED_DIR = dir;
+  const set = (provider, type) => getDb().prepare("UPDATE broker_connections SET provider = ?, account_type = ? WHERE id = 'c1'").run(provider, type);
+  const match = () => run(reportHtml(), "--zone", "UTC+3").code;
+  assert.deepEqual([match(), noted()], [0, [false, false]], "simulated data proves nothing");
+  set("self-hosted", "demo");
+  assert.equal(run(reportHtml({ 1003: (r) => r.with(11, "-2.10") }), "--zone", "UTC+3").code, 1);
+  assert.deepEqual(noted(), [false, false], "a difference is no match");
+  assert.deepEqual([match(), noted()], [0, [true, false]]);
+  set("self-hosted-sim", "demo");
+  delete process.env.ATC_MATCHED_DIR;
 });
 
 test("a wrong amount, a missing deal, an extra deal and a wrong zone are all reported", () => {

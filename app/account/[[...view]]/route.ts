@@ -41,11 +41,7 @@ ${email}
 <button class="full">${say("ចូល", "Sign in")}</button></form>
 <nav><a href="/account/forgot">${say("ភ្លេចលេខសម្ងាត់?", "Forgot password?")}</a></nav></section>
 <section class="card"><h2>${say("មិនទាន់មានគណនី?", "New here?")}</h2><nav><a href="${link("register", back)}">${say("បង្កើតគណនី", "Create an account")}</a>${goBack(back)}</nav></section>
-${
-  pilotAuthEnabled() &&
-  html`<section class="card"><h2>${say("មាន Access code?", "Have an access code?")}</h2><form method="post" action="/signin-with-chatgpt">${hidden(back)}
-<label>Access code<input name="code" type="password" autocomplete="off" required placeholder="ATM-…"></label><button class="o full" name="as" value="pilot">${say("ចូលដោយកូដ", "Use code")}</button></form></section>`
-}`,
+${pilotAuthEnabled() && html`<nav><a href="/signin-with-chatgpt?code=1&amp;return_to=${encodeURIComponent(back)}">${say("ចូលដោយ Access code ចាស់", "Use an earlier access code")}</a></nav>`}`,
     { status },
   );
 
@@ -96,7 +92,7 @@ function profilePage(req: Request, error: string | null = null, note: Raw | null
   });
   return page(
     "Account",
-    html`<section class="card who"><i aria-hidden="true">${[...user.name.trim()][0]?.toUpperCase() || "?"}</i><div><h1>${user.name}</h1>
+    html`<section class="card who"><i aria-hidden="true">${[...user.name.trim()][0]?.toUpperCase() || "?"}</i><div><h1>${user.name}</h1><p>${say("តួនាទី", "Role")}: <span class="badge ${isAdmin(user) ? "ok" : ""}">${isAdmin(user) ? "ADMIN" : "USER"}</span></p>
 ${
   u
     ? html`<p>${u.email} ${u.email_verified ? html`<span class="badge ok">${say("បានផ្ទៀងផ្ទាត់", "verified")}</span>` : html`<span class="badge">${say("មិនទាន់ផ្ទៀងផ្ទាត់", "not verified")}</span>`}</p>

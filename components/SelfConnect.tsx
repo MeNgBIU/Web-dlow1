@@ -7,7 +7,7 @@ import { pickServers, type AccountType, type ServerRecord } from "@/lib/mt5Broke
 import { TypeBadge } from "./BrokerParts";
 import type { T } from "./ui";
 
-type Config = { enabled: boolean; ready: boolean; reason: string | null; simulated: boolean; realOpen: boolean; servers: ServerRecord[]; signedIn: boolean; connection: { provider: string; live: boolean } | null };
+type Config = { enabled: boolean; ready: boolean; reason: string | null; simulated: boolean; realOpen: boolean; pilot: boolean; address: string; servers: ServerRecord[]; signedIn: boolean; connection: { provider: string; live: boolean } | null };
 
 /** Encrypt the password in this browser for one sign-in. Only the connector on the owner's VPS can open it. */
 async function seal(publicKey: string, lease: string, password: string) {
@@ -29,11 +29,11 @@ export function selfProblem(t: T, code: string | null | undefined) {
     "unsupported-server": t("Server នេះមិនទាន់ត្រូវបានផ្ទៀងផ្ទាត់ ឬមិនត្រូវបានអនុញ្ញាតសម្រាប់គណនីអ្នក។", "This server is not verified yet or is not open to you."),
     "broker-unsupported": t("គេហទំព័រនេះទទួលតែគណនី Lirunex ប៉ុណ្ណោះ។ គណនីរបស់ Broker ផ្សេងឈប់ធ្វើបច្ចុប្បន្នភាព តែប្រវត្តិចាស់នៅដដែល។", "This website takes Lirunex accounts only. Accounts of other brokers are no longer updated; their stored history is kept."),
     "real-locked": t("ការភ្ជាប់គណនីពិត (Real) មិនទាន់បើកទេ។ ត្រូវបញ្ចប់ការសាកល្បងជាមួយគណនី Demo ហើយម្ចាស់ត្រូវអនុម័តជាមុនសិន។", "Connecting real accounts is not open yet. Demo testing has to finish and the owner has to approve it first."),
-    "not-approved": t("គណនីនេះមិនទាន់ត្រូវបានម្ចាស់អនុញ្ញាតសម្រាប់ការសាកល្បងទេ។", "The owner has not approved this account for the pilot."),
+    "not-approved": t("គេហទំព័រកំពុងសាកល្បង។ សូមស្នើ Admin ឱ្យបន្ថែមគណនី MT5 នេះជាមុនសិន រួចព្យាយាមម្ដងទៀត។", "The website is in its test phase. Ask the administrator to add this MT5 account first, then try again."),
     "too-many-attempts": t("ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំបន្តិចសិន។", "Too many attempts. Please wait before trying again."),
-    "all-busy": t("កន្លែង MT5 ទាំងអស់កំពុងប្រើ។ សូមព្យាយាមម្ដងទៀតក្នុងពេលបន្តិច។", "All MT5 slots are in use. Please try again in a little while."),
-    switching: t("កំពុងរៀបចំកន្លែង MT5។ សូមព្យាយាមម្ដងទៀតក្នុងមួយភ្លែត។", "An MT5 slot is being prepared. Please try again in a moment."),
-    reclaimed: t("វគ្គ MT5 ត្រូវបានប្រគល់ឱ្យសមាជិកផ្សេង ព្រោះមិនបានប្រើយូរ។ ប្រវត្តិនៅដដែល។ សូមភ្ជាប់ម្ដងទៀត។", "The MT5 slot was given to another member because it was idle. Your history is kept. Please reconnect."),
+    "all-busy": t("កន្លែង MT5 ទាំងអស់កំពុងប្រើ។ សូមព្យាយាមម្ដងទៀតក្នុងពេលបន្តិច។", "All MT5 connections are in use. Please try again in a little while."),
+    switching: t("កំពុងរៀបចំកន្លែង MT5។ សូមព្យាយាមម្ដងទៀតក្នុងមួយភ្លែត។", "MT5 is being prepared. Please try again in a moment."),
+    reclaimed: t("វគ្គ MT5 ត្រូវបានប្រគល់ឱ្យសមាជិកផ្សេង ព្រោះមិនបានប្រើយូរ។ ប្រវត្តិនៅដដែល។ សូមភ្ជាប់ម្ដងទៀត។", "This MT5 session was idle, so another member got its place. Your history is kept. Please reconnect."),
     replaced: t("វគ្គ MT5 នេះត្រូវបានជំនួសដោយគណនីផ្សេងរបស់អ្នក។ ប្រវត្តិនៅដដែល។", "Another account of yours took over this MT5 session. The history is kept."),
     disconnected: t("អ្នកបានផ្ដាច់គណនីនេះ។ ប្រវត្តិនៅដដែល។", "You disconnected this account. Its history is kept."),
     cancelled: t("បានបោះបង់។", "Cancelled."),
@@ -94,14 +94,14 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
     const login = String(new FormData(e.currentTarget).get("login")).trim();
     if (step || !chosen) return;
     setError("");
-    setStep(t("កំពុងរកកន្លែង MT5…", "Reserving an MT5 slot…"));
+    setStep(t("1/3 កំពុងពិនិត្យគណនី…", "1/3 Checking the account…"));
     try {
       // A slot is reserved first. The password leaves this field only after that, and only encrypted.
       let r = await post("reserve", { server: chosen.key, login });
       let slot = await r.json();
       // The slot of a finished session is emptied first. That takes a few seconds.
       for (const end = Date.now() + 9e4; slot.error === "switching" && Date.now() < end && alive.current; ) {
-        setStep(t("កំពុងរៀបចំកន្លែង MT5…", "Preparing an MT5 slot…"));
+        setStep(t("1/3 កំពុងរៀបចំ MT5…", "1/3 Preparing MT5…"));
         await new Promise((res) => setTimeout(res, 2000));
         r = await post("reserve", { server: chosen.key, login });
         slot = await r.json();
@@ -109,7 +109,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
       if (!r.ok) throw Error(slot.error);
       const sealed = await seal(slot.publicKey, slot.lease, secret.current!.value);
       secret.current!.value = "";
-      setStep(t("កំពុងចូល និងពិនិត្យថាអានតែប៉ុណ្ណោះ… អាចប្រើពេលដល់ ២ នាទី", "Signing in and checking read-only access… this can take up to 2 minutes"));
+      setStep(t("2/3 កំពុងចូល និងពិនិត្យថាអានតែប៉ុណ្ណោះ… អាចប្រើពេលដល់ 2 នាទី", "2/3 Signing in and checking read-only access… this can take up to 2 minutes"));
       const c = await post("connect", { lease: slot.lease, sealed });
       if (!c.ok) throw Error((await c.json()).error);
       for (const end = Date.now() + 24e4; Date.now() < end && alive.current; ) {
@@ -119,6 +119,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
         const j = await a.json();
         if (!a.ok || j.state === "failed") throw Error(j.error);
         if (j.state === "live" && j.connection) {
+          setStep(t("3/3 ភ្ជាប់បានហើយ។ កំពុងបើកប្រតិទិន P&L…", "3/3 Connected. Opening the P&L calendar…"));
           location.hash = "calendar";
           return set(sessionOf(j.connection));
         }
@@ -147,6 +148,17 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
         <a className="primary" href="/signin-with-chatgpt?return_to=%2F%23accounts">
           {t("ចូលគណនី", "Sign in")}
         </a>
+      </>
+    );
+  // A password can be sent only from the site's own HTTPS address. Say so before anything is typed, with the way there.
+  if (cfg.address && cfg.address !== location.origin)
+    return (
+      <>
+        <p>{selfProblem(t, "https-required")}</p>
+        <a className="primary" href={cfg.address + "/#accounts"}>
+          {t("បើកអាសយដ្ឋានផ្លូវការ", "Open the official address")}
+        </a>
+        <small>{t("អ្នកនឹងត្រូវចូលគណនីនៅទីនោះម្ដងទៀត។", "You will have to sign in again there.")}</small>
       </>
     );
   const locked = type === "real" && !cfg.realOpen;
@@ -212,6 +224,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
           {chosen?.type === "real" && (
             <p className="warning flat">{t("REAL — នេះជាគណនីលុយពិត។ ប្រើតែ Investor Password។ Master Password អាចជួញដូរបាន។", "REAL — this is a real-money account. Use only the investor password. A master password can trade.")}</p>
           )}
+          {cfg.pilot && list.length > 0 && <small>{t("គេហទំព័រកំពុងសាកល្បង៖ មានតែគណនី MT5 ដែល Admin បានបន្ថែមទេដែលភ្ជាប់បាន។", "Test phase: only MT5 accounts that the administrator has added can connect.")}</small>}
           <label className="field">
             MT5 Login
             <input name="login" required disabled={!list.length} inputMode="numeric" pattern="\d{4,12}" maxLength={12} autoComplete="off" placeholder={again ? t("លេខគណនី", "Account number") + " " + again.account : t("លេខគណនី MT5", "MT5 account number")} />

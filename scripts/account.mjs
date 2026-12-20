@@ -1,9 +1,10 @@
 // Owner tools for website accounts (ATC_ACCOUNTS=1). It never shows or sets a password.
+// <who> is the email address or the id (user-...) from the list.
 //   node scripts/account.mjs list
-//   node scripts/account.mjs admin <email>            may open /admin        member <email>   takes that away
-//   node scripts/account.mjs disable <email>          signs the member out and ends their MT5 session        enable <email>
-//   node scripts/account.mjs verify <email>           you checked yourself that this address belongs to the member
-//   node scripts/account.mjs reset-link <email>       one-time link, 1 hour. Send it to that member only.
+//   node scripts/account.mjs admin <who>              ADMIN: may open /admin        user <who>   back to a normal USER
+//   node scripts/account.mjs disable <who>            signs the member out and ends their MT5 session        enable <who>
+//   node scripts/account.mjs verify <who>             you checked yourself that this address belongs to the member
+//   node scripts/account.mjs reset-link <who>         one-time link, 1 hour. Send it to that member only.
 // On the pilot website use: node scripts/mt5-pilot.mjs account <command> ...
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -22,19 +23,20 @@ if (db.prepare("PRAGMA user_version").get().user_version < 5) stop("Open the web
 
 if (cmd === "list") {
   const day = (ms) => ms && new Date(ms + 7 * 36e5).toISOString().slice(0, 10);
-  console.table(db.prepare("SELECT id, email, name, role, status, email_verified, created FROM users ORDER BY created").all().map((u) => ({ ...u, email_verified: day(u.email_verified) || "no", created: day(u.created) })));
+  console.table(db.prepare("SELECT id, email, name, role, status, email_verified, created FROM users ORDER BY created").all().map((u) => ({ ...u, role: u.role === "admin" ? "ADMIN" : "USER", email_verified: day(u.email_verified) || "no", created: day(u.created) })));
   process.exit(0);
 }
 const changes = {
   admin: "role = 'admin'",
-  member: "role = 'member'",
+  user: "role = 'member'",
+  member: "role = 'member'", // the earlier name of the same command
   disable: "status = 'disabled'",
   enable: "status = 'active'",
   verify: "email_verified = " + Date.now(),
 };
-if (!address || !(Object.hasOwn(changes, cmd ?? "") || cmd === "reset-link")) stop("Usage: node scripts/account.mjs list | admin | member | disable | enable | verify | reset-link <email>");
-const u = db.prepare("SELECT id, status FROM users WHERE email = ?").get(address.trim().toLowerCase());
-if (!u) stop("No account with that email.");
+if (!address || !(Object.hasOwn(changes, cmd ?? "") || cmd === "reset-link")) stop("Usage: node scripts/account.mjs list | admin | user | disable | enable | verify | reset-link <email or id>");
+const u = db.prepare("SELECT id, status FROM users WHERE email = ? OR id = ?").get(address.trim().toLowerCase(), address.trim());
+if (!u) stop("No account with that email or id. See: list");
 const log = () => db.prepare("INSERT INTO audit_events (at, user, action, target) VALUES (?, NULL, ?, ?)").run(Date.now(), "owner-" + cmd, u.id);
 if (cmd === "reset-link") {
   if (u.status !== "active") stop("This account is disabled.");
@@ -47,5 +49,5 @@ if (cmd === "reset-link") {
   db.prepare(`UPDATE users SET ${changes[cmd]}, updated = ? WHERE id = ?`).run(Date.now(), u.id);
   if (cmd === "disable") db.prepare("DELETE FROM user_sessions WHERE user = ?").run(u.id);
   log();
-  console.log("Done.");
+  console.log(cmd === "admin" ? "Done. This account is ADMIN now. Sign in at /admin/login with its own email and password." : "Done.");
 }

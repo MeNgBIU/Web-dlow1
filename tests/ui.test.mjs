@@ -122,6 +122,14 @@ test("register, see the profile, sign out, sign in again", { skip }, async () =>
   await p.until(`!!document.querySelector(".app .content")`);
   await p.open("/account");
   await p.until(`document.querySelector("h1").textContent === "UI Member"`);
+  assert.equal(await p.ev(`document.querySelector(".who .badge").textContent`), "USER");
+  // Settings show who is signed in, the role and the way out; a user gets no admin entry.
+  await p.open("/#settings");
+  await p.until(`/Role: User/.test(document.querySelector(".settings")?.innerText)`);
+  const account = await p.ev(`document.querySelector(".settings").innerText`);
+  for (const text of ["UI Member", email, "Sign out"]) assert.ok(account.includes(text), text);
+  assert.doesNotMatch(account, /Admin/);
+  await p.open("/account");
   await p.click("main button", "Sign out");
   await p.until(`!!document.querySelector(".app .content")`);
   await p.open("/account/login");
@@ -371,8 +379,9 @@ test("no page is wider than the screen at six widths; phone buttons are large en
       }
     }),
   );
-  for (const url of ["/account/login", "/account/register", "/account/forgot", "/account", "/admin"]) {
-    const p = await browser.page(BASE, { cookie: url === "/account" || url === "/admin" ? owner : "", hash: null });
+  const admin = ["", "/users", "/accounts", "/workers", "/market", "/errors", "/content", "/security"].map((x) => "/admin" + x);
+  for (const url of ["/account/login", "/account/register", "/account/forgot", "/admin/login", "/account", ...admin]) {
+    const p = await browser.page(BASE, { cookie: url === "/account" || admin.includes(url) ? owner : "", hash: null });
     await p.open(url);
     for (const w of WIDTHS) {
       await p.size(w);

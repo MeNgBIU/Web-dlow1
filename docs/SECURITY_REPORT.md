@@ -54,10 +54,26 @@ member's account id gets 404 for reading, refreshing, choosing, disconnecting an
 - **New secret:** stop the connector, put the same new value into `worker.secret` on both sides, start both. Open sessions end.
   Linked accounts stay, because account ids use their own key in `<database>.account-key`.
 
-## Admin page
+## Roles and the admin area (2026-12-20)
 
-Only accounts marked as admin, or the configured owner. It shows shortened member ids, slots, jobs and server load. It shows
-no email address, password, full login, balance or deal. Tested.
+- Two roles, checked on the server for every page and again for every button: ADMIN and USER (`users.role`, stored as `admin` and `member`). A guest has no account.
+- The role is given only on the owner's PC (`scripts/account.mjs admin`). No page or request can give it, also not a form with an extra `role` field. Tested.
+- `/admin/login` uses the same accounts, hashes and limits as `/account/login`. The right password of a normal user opens no session there. Tested.
+- An admin can disable, enable and sign out normal users, approve or remove demo MT5 numbers, end MT5 sessions and fetch the news. Other admins, the mode and real accounts are changed only on the PC.
+- Email addresses are only on the Users page. No section shows a password, a full MT5 login, balance, P&L or deal. Error lists hold codes only. Tested.
+- The role has no influence on real-money accounts. Tested.
+- `approvals` file: written as a whole, then renamed. When it cannot be read nothing counts as approved and nothing overwrites it.
+
+## Pilot and production mode
+
+| Protection | Pilot | Production |
+|---|---|---|
+| MT5 number approved by the owner | always | real accounts under test only |
+| Lirunex only, verified server, type reported by MT5 itself, investor password only | yes | yes |
+| 8 tries per member in 15 minutes, 3 wrong passwords per MT5 login in an hour, 10 accounts, 2 open at once | yes | yes |
+| 30 tries per network address in 15 minutes | no | yes |
+
+In production anybody who registers can use a slot, and without a mail provider the email address is not confirmed. Decide on a mail provider before this mode is used with strangers.
 
 ## Known gaps
 
@@ -67,6 +83,7 @@ no email address, password, full login, balance or deal. Tested.
 3. Behind a proxy, the client address comes from its header. Set this up and check it before a public launch.
 4. Backups and the database are not encrypted on disk.
 5. No two-step sign-in, also not for admins.
-6. Real-money accounts are LOCKED on the pilot (the owner's newest instruction, 2026-12-19). They need a demo account that matched its MT5
-   report and then `node scripts/mt5-pilot.mjs real approve`. No member is named at the moment, so nobody sees real servers.
+6. Real-money accounts are LOCKED on the pilot. Since 2026-12-20 (owner's request) the owner can open exactly one for a controlled test:
+   `node scripts/mt5-pilot.mjs real test <account id> <server key> <login>`. This no longer waits for a matched demo report, because the test is
+   itself the check. Opening real accounts to everyone still needs production mode, a matched real report and `--approved`.
 7. `npm audit --omit=dev` reported 0 known vulnerabilities on 2026-12-20. No dependency was added.

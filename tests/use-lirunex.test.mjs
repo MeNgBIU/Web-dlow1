@@ -106,6 +106,28 @@ test("the change: Lirunex demo only, real money off, the rest kept; the connecto
   assert.deepEqual(read(dir), was);
 });
 
+test("Add-LiveServers.ps1 adds one named Lirunex real server beside the demo one, takes it out again, and refuses a demo name", { skip }, () => {
+  const dir = install();
+  assert.equal(run(dir, `-Source '${source}'`).code, 0);
+  const demoOnly = read(dir);
+  const live = (args) => {
+    const ps = `function Get-ScheduledTask { [pscustomobject]@{ State = 'Running' } }\n& '${path.join(here, "vps", "Add-LiveServers.ps1")}' -InstallDir '${dir}' -Broker Lirunex ${args}\nexit $LASTEXITCODE`;
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], { encoding: "utf8" });
+    return { code: r.status, out: r.stdout + r.stderr };
+  };
+  for (const args of ["", "-Names 'FAKE-Lirunex-Demo'"]) assert.notEqual(live(args).code, 0, args);
+  assert.deepEqual(read(dir), demoOnly);
+  const r = live("-Names 'FAKE-Lirunex-Live'");
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /FAKE-Lirunex-Live +key: fake-lirunex-live/);
+  const now = read(dir);
+  assert.deepEqual(now.servers[0], demoOnly.servers[0], "the demo server is untouched");
+  assert.deepEqual([now.servers[1].key, now.servers[1].type, now.allow_real_accounts, now.slots[0].servers], ["fake-lirunex-live", "real", true, ["lirunex-demo", "fake-lirunex-live"]]);
+  assert.equal(live("-Remove").code, 0);
+  assert.deepEqual([read(dir).servers.length, read(dir).allow_real_accounts], [1, false]);
+  assert.deepEqual(calls(dir).slice(-4), ["Stop", "Start", "Stop", "Start"]);
+});
+
 test("a connector that does not come back is a FAIL, not a PASS", { skip }, () => {
   const dir = install({ answers: false });
   const r = run(dir, `-Source '${source}'`);

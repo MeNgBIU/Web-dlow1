@@ -8,7 +8,7 @@
 // and month, account type, currency and balance. MT5's own "Gross Profit" in the report's results counts costs in; the website's
 // does not. So gross figures are computed here from the report's deals, not read from that line.
 // Exit code: 0 everything matches, 1 differences, 2 could not compare.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -288,6 +288,8 @@ function main(args) {
   if (!r.problems.length && !trades) throw new Stop("No trading deals in the checked months, so profit accuracy is not verified. Do not open a trade to create data.");
   console.log(r.problems.length ? `RESULT: ${r.problems.length} difference(s) in ${r.checked} deals.` : `RESULT: all ${r.checked} deals and ${trades} day(s) match the MT5 report.`);
   console.log("The server clock itself is checked separately: see the 'server clock' line in the connector's log.");
+  // The pilot script asks for this note: which kind of account has matched. Simulated accounts prove nothing.
+  if (!r.problems.length && c.provider === "self-hosted" && process.env.ATC_MATCHED_DIR) writeFileSync(path.join(process.env.ATC_MATCHED_DIR, `${c.account_type}-report-matched`), new Date().toISOString());
   return r.problems.length ? 1 : 0;
 }
 

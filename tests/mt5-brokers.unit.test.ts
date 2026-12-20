@@ -132,3 +132,65 @@ test("an account of a closed broker: no sign-in, no sync, its history and totals
   await broker.deleteAccount(c);
   assert.equal(broker.accountViews("owner").some((a) => a.id === id), false);
 });
+
+test("pilot and production: only production drops the approval by hand, and the website role never opens real accounts", async () => {
+  const set = (mode: string, real: string) => Object.assign(process.env, { ATC_MT5_MODE: mode, ATC_MT5_REAL_APPROVED: real });
+  const real = (id: string) => host.hostConfig(id).servers.some((s) => s.type === "real");
+  for (const id of ["owner", "kim", "local-owner"]) host.endAllSessions(id, "session-expired");
+  await beat();
+  set("", "");
+  assert.deepEqual([host.operation().mode, host.operation().real, host.hostConfig("kim").pilot], ["pilot", "locked", true]);
+  assert.throws(() => host.reserve(page, me("kim"), "one", "7770010"), code("not-approved"));
+  // The admin adds a demo login; a real one cannot be added there.
+  assert.equal(host.setApproval({ user: "kim", server: "real1", login: "7770011" }, true), "bad");
+  assert.equal(host.setApproval({ user: "kim", server: "one", login: "not-a-login" }, true), "bad");
+  assert.equal(host.setApproval({ user: "kim", server: "one", login: "7770010" }, true), "ok");
+  assert.equal((await signIn("kim", "one", "7770010")).state, "live");
+  await settle();
+  host.endAllSessions("kim", "session-expired");
+  assert.equal(host.setApproval({ user: "kim", server: "one", login: "7770010" }, false), "ok");
+  await beat();
+  assert.throws(() => host.reserve(page, me("kim"), "one", "7770010"), code("not-approved"));
+
+  set("production", "1"); // demo for everyone; real still only the authorized test account
+  assert.deepEqual([host.operation().mode, host.operation().real, host.hostConfig("kim").pilot], ["production", "test", false]);
+  assert.deepEqual([real("kim"), real("local-owner"), host.hostConfig("local-owner").realOpen, real("owner")], [false, false, false, true]);
+  assert.throws(() => host.reserve(page, me("kim"), "real1", "7770011"), code("unsupported-server"));
+  assert.throws(() => host.reserve(page, me("owner"), "real1", "7770099"), code("not-approved"));
+  assert.throws(() => host.reserve(page, me("kim"), "other1", "7770003"), code("broker-unsupported"));
+  assert.equal((await signIn("kim", "one", "7770010")).state, "live", "no approval needed");
+  await settle();
+
+  set("production", "all");
+  assert.deepEqual([host.operation().real, real("kim"), host.hostConfig("kim").realOpen], ["everyone", true, true]);
+  assert.deepEqual(await signIn("kim", "real1", "7770011", { type: "demo", demo: true }), { state: "failed", error: "not-real" });
+  await beat();
+  assert.equal((await signIn("kim", "real1", "7770011", { type: "real", demo: false })).state, "live");
+  await settle();
+  host.endAllSessions("kim", "session-expired");
+
+  set("pilot", "all"); // back to pilot: "all" counts only in production
+  assert.deepEqual([host.operation().real, real("kim")], ["test", false]);
+  set("", "");
+});
+
+test("production: one address cannot try logins through many accounts", async () => {
+  process.env.ATC_MT5_MODE = "production";
+  await beat();
+  const from = (ip: string) => new Request(page.url, { headers: { Origin: "http://localhost:3000", "X-Forwarded-For": ip } });
+  const tries = (ip: string, n: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const id = `${ip}-${i}`;
+      try {
+        host.reserve(from(ip), me(id), "two", String(8000000 + i));
+        host.cancelSignIn(id);
+        return "ok";
+      } catch (e) {
+        return (e as { code: string }).code;
+      }
+    });
+  const first = tries("203.0.113.9", 31);
+  assert.deepEqual([first.slice(0, 30).every((r) => r === "ok"), first[30]], [true, "too-many-attempts"]);
+  assert.deepEqual(tries("203.0.113.10", 1), ["ok"], "another address is not affected");
+  process.env.ATC_MT5_MODE = "";
+});

@@ -52,7 +52,7 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `/api/broker/[action]`, `/api/broker/mt5/[route]` | Broker connection and MT5 data |
 | `/api/mt5/[action]`, `/api/mt5-relay` | Self-hosted MT5, connector relay |
 | `/account/...` | Website accounts: register, sign in, profile, password, email links (server-rendered) |
-| `/admin` | Owner's overview: members, sessions, queue, VPS (admin only, server-rendered) |
+| `/admin/login`, `/admin/*` | Admin sign-in, and eight sections: overview, users, MT5 accounts, VPS and workers, market data, errors, academy and news, security (`lib/server/admin.ts`; admin only, server-rendered) |
 | `/signin-with-chatgpt` | Local test sign-in, access code, or redirect to `/account/login` |
 
 Writes need the `X-Angkor` header and the same origin. The session is an HttpOnly,

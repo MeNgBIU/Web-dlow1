@@ -1,6 +1,6 @@
 "use client";
-import { ChartCandlestick, ChevronRight, CircleQuestionMark, CircleUserRound, Info, PlugZap, Star } from "lucide-react";
-import type { Session } from "@/lib/data";
+import { ChartCandlestick, ChevronRight, CircleQuestionMark, CircleUserRound, Info, LogOut, PlugZap, ShieldCheck, Star } from "lucide-react";
+import type { Person, Session } from "@/lib/data";
 import type { ThemeId } from "@/lib/themes";
 import { Themes } from "./Connect";
 import { Segments } from "./Parts";
@@ -15,6 +15,7 @@ export default function Preferences({
   setTheme,
   source,
   session,
+  person,
   open,
   profile,
 }: {
@@ -25,6 +26,7 @@ export default function Preferences({
   setTheme: (id: ThemeId) => void;
   source: string;
   session: Session | null;
+  person: Person | null;
   open: (dialog: string) => void;
   /** A guest is asked to sign in instead of going to the account page. */
   profile: (e: React.MouseEvent) => void;
@@ -67,11 +69,22 @@ export default function Preferences({
           <a className="option" href="/account" onClick={profile}>
             <CircleUserRound />
             <span>
-              {t("គណនីរបស់ខ្ញុំ", "My account")}
-              <small>{t("ឈ្មោះ លេខសម្ងាត់ និងការចាកចេញ", "Name, password and sign-out")}</small>
+              {person ? person.name : t("គណនីរបស់ខ្ញុំ", "My account")}
+              <small>
+                {person
+                  ? [person.email, person.role === "ADMIN" ? t("តួនាទី៖ Admin", "Role: Admin") : t("តួនាទី៖ User", "Role: User"), t("កែព័ត៌មាន", "Edit profile")].filter(Boolean).join(" · ")
+                  : t("ឈ្មោះ លេខសម្ងាត់ និងការចាកចេញ", "Name, password and sign-out")}
+              </small>
             </span>
             <ChevronRight size={18} />
           </a>
+          {person?.role === "ADMIN" && (
+            <a className="option" href="/admin">
+              <ShieldCheck />
+              <span>{t("ផ្ទាំងគ្រប់គ្រង Admin", "Admin dashboard")}</span>
+              <ChevronRight size={18} />
+            </a>
+          )}
           <a className="option" href="#accounts">
             <PlugZap />
             <span>
@@ -91,6 +104,14 @@ export default function Preferences({
             <ChevronRight size={18} />
           </a>
         </section>
+        {person && (
+          <form className="block" method="post" action="/account/logout">
+            <button className="option">
+              <LogOut />
+              <span>{t("ចាកចេញ", "Sign out")}</span>
+            </button>
+          </form>
+        )}
         <small>{t("រូបរាង ភាសា និងបញ្ជីតាមដាន ត្រូវបានរក្សាទុកក្នុង Browser នេះ។", "Appearance, language and watchlist are kept in this browser.")}</small>
       </div>
     </div>

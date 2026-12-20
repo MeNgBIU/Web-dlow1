@@ -232,31 +232,21 @@ powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Control-AngkorMT5.ps1 
 បិទតាមលំនាំដើម។ ត្រូវបើកទាំងពីរខាង ហើយមានតែសមាជិកម្នាក់ប៉ុណ្ណោះដែលប្រើបាន។ អានតែប៉ុណ្ណោះ។
 **ប្រើតែ Investor Password។** បើវាយ Master Password ខុស MT5 លើ VPS នឹងមានសិទ្ធិជួញដូរមួយរយៈខ្លី មុនពេលប្រព័ន្ធបដិសេធ។
 
-1. លើ VPS (as administrator)៖ Stop → រត់ Setup ពី zip ថ្មី (ផ្នែក F) → បន្ថែម Server Live។ ជំនួសឈ្មោះ Server ឱ្យត្រូវគ្រប់តួអក្សរ៖
+1. រកឈ្មោះ Server ពិតក្នុង MT5 របស់អ្នក (របារចំណងជើង ឬ File → Login to Trade Account)។ កុំទាយឈ្មោះ។
+2. លើ VPS (as administrator)។ ពាក្យនេះបិទ និងបើក Connector វិញដោយខ្លួនឯង រួចបង្ហាញ `key` របស់ Server៖
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Add-LiveServer.ps1 -Broker Exness -Server "EXACT-LIVE-SERVER" -Slot slot-2
+   powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Add-LiveServers.ps1 -Broker Lirunex -Names "EXACT-SERVER-NAME"
    ```
 
-   Slot ត្រូវចម្លងពី MT5 របស់ broker ដដែល។ បន្ទាប់មក Start។
-
-   ឬបន្ថែម Server Live របស់ Exness ទាំង ៤៧ ម្ដង (ដកវិញដោយ `-Remove`)។ ក្នុងជំហាន 2 ប្រើ key ដូចជា `exness-mt5real24`៖
+3. លើ PC៖ អនុញ្ញាតគណនីតែមួយ (`USER-ID` មកពី `node scripts/mt5-pilot.mjs account list`) រួចបើកគេហទំព័រសាកល្បងឡើងវិញ៖
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Add-LiveServers.ps1
-   ```
-2. លើ PC៖ កំណត់សមាជិក អនុញ្ញាតគណនី រួចបើកគេហទំព័រសាកល្បងឡើងវិញ៖
-
-   ```powershell
-   node scripts/mt5-pilot.mjs real pilot-XXXXXXXX
+   node scripts/mt5-pilot.mjs real test USER-ID KEY MT5-NUMBER
    ```
 
-   ```powershell
-   node scripts/mt5-pilot.mjs member approve pilot-XXXXXXXX exness-live YOUR-LOGIN
-   ```
-
-3. ក្នុងផ្ទាំងភ្ជាប់ ជ្រើស Server ដែលមានស្លាក **Live**។
-4. បិទវិញ៖ `node scripts/mt5-pilot.mjs real off` រួចបើកគេហទំព័រឡើងវិញ ហើយលើ VPS រត់ពាក្យបញ្ជាក្នុងជំហាន 1 ដោយបន្ថែម `-Remove`។
+4. ក្នុងផ្ទាំងភ្ជាប់ ជ្រើស **គណនីពិត** រួច Server ហើយប្រើ Investor Password។
+5. បិទវិញ៖ `node scripts/mt5-pilot.mjs real off` រួចបើកគេហទំព័រឡើងវិញ ហើយលើ VPS រត់ពាក្យក្នុងជំហាន 2 ដោយបន្ថែម `-Remove`។
 
 ## H. ដោះស្រាយបញ្ហា
 

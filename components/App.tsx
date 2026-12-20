@@ -25,7 +25,7 @@ import {
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
-import { DEFAULT_WATCHLIST, hasCharts, INTERVALS, load, routeOf, save, sessionOf, SYMBOLS, type Route, type Session, type Source } from "@/lib/data";
+import { DEFAULT_WATCHLIST, hasCharts, INTERVALS, load, routeOf, save, sessionOf, SYMBOLS, type Route, type Person, type Session, type Source } from "@/lib/data";
 import { THEMES, themeId, type ThemeId } from "@/lib/themes";
 import { TypeBadge } from "./BrokerParts";
 import Credits from "./Credits";
@@ -71,6 +71,7 @@ export default function App() {
   const [checked, setChecked] = useState(false); // whether the server has said if an account is linked
   // Whether this is a guest, and whether a new account can be made here. null: the server has not answered yet.
   const [guest, setGuest] = useState<{ register: boolean } | null>(null);
+  const [person, setPerson] = useState<Person | null>(null);
   const [back, setBack] = useState("/"); // where a guest wanted to go
   const [themeKey, setThemeKey] = useState<ThemeId>("light");
   const theme = THEMES[themeKey];
@@ -130,6 +131,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (j && !j.signedIn) setGuest({ register: !!j.register });
+        setPerson(j?.person ?? null);
         const c = j?.connection;
         if (c?.state === "verified") setSession((s) => s ?? sessionOf(c));
       })
@@ -319,7 +321,7 @@ export default function App() {
             <span className="short">MT5</span>
           </button>
         )}
-        <a className="ic wide" href="/account" onClick={profile} title={t("គណនីរបស់ខ្ញុំ", "My account")} aria-label={t("គណនីរបស់ខ្ញុំ", "My account")}>
+        <a className="ic wide" href="/account" onClick={profile} title={t("គណនីរបស់ខ្ញុំ", "My account") + (person ? `: ${person.name} (${person.role})` : "")} aria-label={t("គណនីរបស់ខ្ញុំ", "My account")}>
           <CircleUserRound />
         </a>
       </header>
@@ -403,7 +405,7 @@ export default function App() {
         ) : route === "accounts" ? (
           <Accounts t={t} session={session} set={connected} />
         ) : route === "settings" ? (
-          <Preferences t={t} khmer={khmer} setLanguage={setLanguage} theme={themeKey} setTheme={chooseTheme} source={sourceName} session={session} open={setDialog} profile={profile} />
+          <Preferences t={t} khmer={khmer} setLanguage={setLanguage} theme={themeKey} setTheme={chooseTheme} source={sourceName} session={session} person={person} open={setDialog} profile={profile} />
         ) : (
           sections
         )}

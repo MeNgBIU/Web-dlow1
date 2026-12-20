@@ -1,3 +1,29 @@
+# Test report: roles, admin dashboard, modes, 2026-12-20 17:51
+
+On a copy with temporary databases. Nothing here is proof of a broker connection.
+
+| Check | Result |
+|---|---|
+| Type check, build | PASS |
+| `npm test` | PASS, 111/111 |
+| `npm run test:api` | PASS, 30/30 |
+| `npm run test:mt5` | PASS, 29/29 + 27/27, SIMULATED |
+| `npm run test:ui` | PASS, 18/18, SIMULATED; all admin pages at six widths, Khmer and English |
+| `npm run test:market`, `test:market-ui` | PASS, 24/24 + 21/21 and 18/18, FIXTURE |
+| Admin sign-in; a normal user's right password opens nothing there; no form can give the admin role | PASS |
+| Normal user and guest on every admin page and action | PASS, refused |
+| Pilot mode: refused, approved on the admin page, connected (one browser run) | PASS, SIMULATED |
+| Production mode: demo without approval, real still closed; limit for one address | PASS, SIMULATED |
+| Real test: only the named user, server and login | PASS, SIMULATED |
+| `Add-LiveServers.ps1 -Broker Lirunex` adds and removes one real server, demo untouched | PASS, temporary folder with an invented server name |
+| Several MT5 accounts for one user, queue, sealed password, guest chart | PASS in the suites above |
+| P&L compared with an MT5 report | SIMULATED only. Real: PENDING, no closed demo trades |
+| Real Lirunex account | NOT TESTED |
+| On 3010 since 2026-12-20 18:00: pages, admin closed to guests, records unchanged, VPS online | PASS. Admin sign-in there: NOT TESTED, no admin account yet |
+| Manual Refresh with the real Lirunex demo account (before the restart) | PASS, once |
+
+Found and fixed on the way: the role sat inside the name on `/account` and broke a browser test; a note covered the last row of the server table on the admin page.
+
 # Test report: Chart settings, 2026-12-20 17:01
 
 | Check | Result |

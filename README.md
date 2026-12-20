@@ -45,13 +45,14 @@ beside it, with `.before-restore-` in the name. `--to <empty folder>` restores a
 | Variable | Meaning |
 |---|---|
 | `ATC_LOCAL_AUTH=1` | Enables the **LOCAL TEST MODE** sign-in page at `/signin-with-chatgpt` in production builds (always on in `next dev`). Without it a production build refuses sign-in (503) and all writes. |
-| `ATC_OWNER_ID` | User id allowed to manage brokers. In local test mode the owner is `local-owner`. |
+| `ATC_OWNER_ID` | Extra user id that counts as admin. In local test mode the owner is `local-owner`. |
 | `ATC_SESSION_SECRET` | HMAC secret for the `atc_session` cookie. If missing, a random secret is created in `data/session-secret`. |
 | `ATC_DB_FILE` | Path to the SQLite file (default `data/angkor.db`). |
 
 "Sign in with ChatGPT" from the reference is not available outside its host. This build has its own accounts with email and
 password at `/account` (`ATC_ACCOUNTS=1`), invited members with an access code (`ATC_PILOT_AUTH=1`), and a clearly marked
-local test sign-in. Owner tools for accounts: `node scripts/account.mjs`. Overview for admins: `/admin`.
+local test sign-in. Two website roles: **USER** (stored as `member`) and **ADMIN**. Admins sign in at `/admin/login`; the role is given only
+on this PC with `node scripts/account.mjs admin <email or id>`. A role says nothing about MT5 demo or real. Owner guide in Khmer: `docs/OWNER_GUIDE-KH.md`.
 All other settings are explained in `.env.example`.
 
 ## Phase 02 — backend and real data
@@ -94,11 +95,11 @@ Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_ver
    Real accounts are accepted only over `ATC_MT5_PUBLIC_ORIGIN` (HTTPS) with `ATC_PILOT_AUTH=1` (invited members,
    `node scripts/pilot-user.mjs`) and `ATC_LOCAL_AUTH=0`, for pairs listed in `data/mt5-pilots.json`.
    The password is encrypted in the browser for the connector; this server cannot read it and stores none.
-   Real-money accounts are off. `ATC_MT5_REAL_MEMBER=<member id>` (pilot: `node scripts/mt5-pilot.mjs real <member id>`)
-   shows the real servers to that one member, and the VPS needs `vps/Add-LiveServer.ps1` as well. Connecting stays locked
-   until the owner approves it: `ATC_MT5_REAL_APPROVED=1` (pilot: `node scripts/mt5-pilot.mjs real approve`, which needs
-   a demo account that matched its MT5 report). Always read-only.
-   Approve an account with `node scripts/pilot-user.mjs approve <id> <server> <login>`. Package for the VPS:
+   **Modes:** `ATC_MT5_MODE` is `pilot` (the default: every MT5 login needs the owner's approval, on the admin page under MT5
+   accounts) or `production` (a verified demo server is enough). Pilot site: `node scripts/mt5-pilot.mjs mode`.
+   Real-money accounts are off. `node scripts/mt5-pilot.mjs real test <account id> <server key> <login>` allows exactly one, read-only
+   (`ATC_MT5_REAL_MEMBER`, `ATC_MT5_REAL_APPROVED=1`); the VPS needs `vps/Add-LiveServers.ps1` as well. For everyone
+   (`ATC_MT5_REAL_APPROVED=all`) it also takes production mode and a real account that matched its MT5 report. Package for the VPS:
    `npm run mt5:pack`. Check P&L against a report saved from MT5: `node scripts/mt5-reconcile.mjs`.
    **Hybrid sync:** history is stored here and updated after sign-in, every 15 minutes (active) or 60 minutes (idle), and by
    Refresh, for as long as the MT5 session is open (at most 8 hours). See `docs/HYBRID_SYNC_ARCHITECTURE.md`,

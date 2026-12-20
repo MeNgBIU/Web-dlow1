@@ -21,7 +21,7 @@ let db;
 before(async () => {
   server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT), "-H", "127.0.0.1"], {
     cwd: ROOT,
-    env: { ...process.env, ATC_DB_FILE: file, ATC_LOCAL_AUTH: "0", ATC_PILOT_AUTH: "", ATC_ACCOUNTS: "1", ATC_MAIL_OUTBOX: outbox, ATC_SESSION_SECRET: "test-secret-".padEnd(40, "x"), ATC_MT5_SELFHOST: "1", ATC_MT5_WORKER_SECRET: "y".repeat(64), ATC_MT5_PUBLIC_ORIGIN: "", ATC_METAAPI_ENABLED: "", ATC_ECON_OFFLINE: "1" },
+    env: { ...process.env, ATC_DB_FILE: file, ATC_LOCAL_AUTH: "0", ATC_PILOT_AUTH: "", ATC_ACCOUNTS: "1", ATC_MAIL_OUTBOX: outbox, ATC_SESSION_SECRET: "test-secret-".padEnd(40, "x"), ATC_MT5_SELFHOST: "1", ATC_MT5_WORKER_SECRET: "y".repeat(64), ATC_MT5_PUBLIC_ORIGIN: "", ATC_MT5_MODE: "", ATC_MT5_PILOTS_FILE: path.join(dir, "pilots.json"), ATC_MARKET_DIR: path.join(dir, "market"), ATC_METAAPI_ENABLED: "", ATC_ECON_OFFLINE: "1" },
     stdio: "ignore",
   });
   for (let i = 0; i < 60; i++) {
@@ -48,7 +48,7 @@ const who = async (cookie) => (await (await get("/api/mt5/accounts", cookie)).js
 const mails = () => readdirSync(outbox).sort().map((f) => readFileSync(path.join(outbox, f), "utf8"));
 const linkIn = (mail) => /https?:\/\/\S+token=\S+/.exec(mail)[0].replace(/^https?:\/\/[^/]+/, "");
 const register = async (email, name) => {
-  const r = await form("/account/register", { email, name, password: PASS });
+  const r = await form("/account/register", { email, name, password: PASS, role: "admin" });
   assert.equal(r.status, 303);
   return jar(r);
 };
@@ -154,17 +154,65 @@ test("one member can never reach another member's entries or MT5 accounts", asyn
   assert.equal((await get("/api/mt5/pnl?account=conn-ana" + range, ana)).status, 404);
 });
 
-test("admin page: only an admin, and no email address or password on it", async () => {
-  assert.equal((await get("/admin")).status, 303);
-  assert.equal((await get("/admin", ana)).status, 403);
-  assert.equal((await form("/admin", { lease: "x" }, ana)).status, 403);
-  assert.equal(owner("admin", "ana@example.test").status, 0);
-  const r = await get("/admin", ana);
-  assert.equal(r.status, 200);
-  const text = await r.text();
-  assert.match(text, /VPS<\/small><b class="err">Offline/);
-  assert.doesNotMatch(text, /example\.test|scrypt/);
-  assert.equal((await form("/admin", { lease: "x" }, ana, { Origin: "https://evil.example" })).status, 403);
+test("admin sign-in: the right password of a normal user opens nothing, and nobody can make themselves admin", async () => {
+  const id = db.prepare("SELECT id FROM users WHERE email = 'ana@example.test'").get().id;
+  const login = (password) => form("/admin/login", { email: "ana@example.test", password }, ana);
+  for (const url of ["/admin", "/admin/users", "/admin/security"]) {
+    const guest = await get(url);
+    assert.deepEqual([guest.status, guest.headers.get("location")], [303, "/admin/login"]);
+    assert.equal((await get(url, ana)).status, 403, url);
+  }
+  assert.equal((await get("/admin/login")).status, 200);
+  assert.equal((await login("wrong-password-1")).status, 401);
+  const refused = await login(PASS);
+  assert.deepEqual([refused.status, refused.headers.get("set-cookie")], [403, null]);
+  assert.equal((await form("/admin/login", { email: "ana@example.test", password: PASS }, "", { Origin: "https://evil.example" })).status, 403);
+  // A role sent along with a form is ignored (registration above sent one too), and every admin button is closed to a user.
+  await form("/account/profile", { name: "Ana", role: "admin" }, ana);
+  for (const what of ["approve", "disable", "enable", "sign-out", "end-session", "refresh-news"]) assert.equal((await form("/admin/users", { do: what, user: id, role: "admin" }, ana)).status, 403, what);
+  assert.deepEqual(db.prepare("SELECT DISTINCT role FROM users").all().map((r) => r.role), ["member"]);
+  assert.deepEqual((await (await get("/api/broker/connection", ana)).json()).person, { name: "Ana", email: "ana@example.test", role: "USER" });
+
+  assert.equal(owner("admin", id).status, 0); // the id works like the address
+  const r = await login(PASS);
+  assert.deepEqual([r.status, r.headers.get("location")], [303, "/admin"]);
+  assert.equal(await who(ana), null, "the earlier session of this browser is closed");
+  ana = jar(r);
+  assert.equal((await (await get("/api/broker/connection", ana)).json()).person.role, "ADMIN");
+  assert.equal((await (await get("/api/mt5/config", ana)).json()).realOpen, false, "an admin gets no real-money account from the role");
+});
+
+test("admin sections: real figures, the mode, no password; email addresses only on Users", async () => {
+  for (const s of ["", "/users", "/accounts", "/workers", "/market", "/errors", "/content", "/security"]) {
+    const r = await get("/admin" + s, ana);
+    assert.equal(r.status, 200, s);
+    const text = await r.text();
+    assert.match(text, /PILOT MODE/);
+    assert.doesNotMatch(text, /scrypt|SIMULATED/);
+    assert.equal(/example\.test/.test(text), s === "/users", s);
+    if (!s) assert.match(text, /VPS<\/small><b class="err">Offline/);
+  }
+  assert.equal((await get("/admin/nothing", ana)).headers.get("location"), "/admin");
+  assert.equal((await form("/admin", { do: "end-session", lease: "x" }, ana, { Origin: "https://evil.example" })).status, 403);
+});
+
+test("admin manages users, but no admin account and no real-money approval", async () => {
+  const id = (email) => db.prepare("SELECT id FROM users WHERE email = ?").get(email).id;
+  const press = async (view, fields) => (await form("/admin/" + view, fields, ana)).headers.get("location");
+  const benId = id("ben@example.test");
+  assert.equal(await who(ben), "Ben");
+  assert.equal(await press("users", { do: "disable", user: benId }), "/admin/users?done=saved");
+  assert.equal(await who(ben), null);
+  assert.equal((await form("/account/login", { email: "ben@example.test", password: "another-long-phrase-9" })).status, 401);
+  await press("users", { do: "enable", user: benId });
+  ben = jar(await form("/account/login", { email: "ben@example.test", password: "another-long-phrase-9" }));
+  assert.equal(await who(ben), "Ben");
+  assert.equal(await press("users", { do: "disable", user: id("ana@example.test") }), "/admin/users?done=refused");
+  assert.equal(await press("accounts", { do: "approve", user: benId, server: "fake-live", login: "7770001" }), "/admin/accounts?done=bad-approval");
+  assert.equal(await who(ana), "Ana");
+  assert.ok(db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'admin-user-disable' AND target = ?").get(benId).n === 1);
+  // The same role manages the broker page and the lessons.
+  for (const url of ["/api/brokers", "/api/lessons"]) assert.deepEqual([(await (await get(url, ana)).json()).canManage, (await (await get(url, ben)).json()).canManage], [true, false], url);
 });
 
 test("the owner can disable a member, and the reset link from the owner's tool works", async () => {

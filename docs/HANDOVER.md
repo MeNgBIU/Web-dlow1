@@ -3,6 +3,35 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 17:51: clear roles, admin dashboard, pilot and production mode (owner's request)
+
+**What was unclear (audit):** four different things looked like one. A website role (admin or member), an earlier "pilot member" with an access code, the approval of one MT5 number, and the lock on
+real accounts were all called "pilot" or "owner". There was no admin account and no admin sign-in page, and each approval needed a command.
+
+| Now | Meaning |
+|---|---|
+| Guest | Not signed in. Not a role in the database |
+| USER (`member`) and ADMIN (`admin`) | Website roles in `users.role`. Nothing to do with MT5 demo or real |
+| Pilot mode (default, in use) | Each MT5 number is approved by an admin, for demo on the admin page |
+| Production mode | A verified Lirunex demo server is enough. The command refuses until a demo report matched and an admin exists |
+| Real accounts | Closed. `real test <account id> <server key> <login>` opens exactly one. `real everyone` needs production and a matched real report |
+
+- **Admin:** `/admin/login` and eight sections (`app/admin/[[...view]]/route.ts`, `lib/server/admin.ts`). Only stored facts are shown; what is unknown is "—". The mode is on every page.
+  An admin can disable, enable and sign out users, approve and remove demo numbers, end sessions and fetch the news. The admin role, the mode and real accounts are changed only on the PC.
+- **Users:** name, email, role, profile and Sign out are in Settings and on `/account`. The connect form is the approved one, with three named steps and clearer messages.
+- **Rule changed, for the owner to know:** a matched demo report was needed before any real account. It is now needed for production mode. One real test account can be opened before that, by the owner only, because that test is itself the check.
+- **Kept:** access codes of earlier pilot members still work (link at the end of the sign-in page). No data was changed, no migration. The VPS needs no update for this.
+- **PENDING, owner:** make the admin account (`account admin <id>`); exact names of the Lirunex real servers; the real test. **Real account: NOT TESTED.** Production mode: OFF.
+- **On 3010 since 2026-12-20 18:00** (owner approved): backup 17:59 checked, build PASS, only 3010 restarted, records unchanged, VPS connector back online, address tailnet only. Seen there as a guest: admin pages lead to `/admin/login`, an action without sign-in and a form from another site are refused, mode PILOT, real closed. The restart ended the open MT5 session. Committed on branch `dlowfinancial-accounts`.
+- **Real demo account, before the restart:** one manual Refresh and several syncs on viewing the page PASS (about 1.3 s each). A scheduled sync has not run yet. Tests: `TEST_REPORT.md`. Pictures: `docs/screenshots/accounts/` (SIMULATED).
+- Owner guide in Khmer: `OWNER_GUIDE-KH.md`.
+
+### Codex review prompt
+
+> Review `app/admin/[[...view]]/route.ts`, `lib/server/admin.ts`, `lib/server/auth.ts`, `lib/server/mt5host.ts` (`operation`, `approved`, `realOpen`, `setApproval`) and `scripts/mt5-pilot.mjs` (`mode`, `real`).
+> Look for a way for a normal user to become admin or to reach an admin action, for a request from another site that an admin's browser would carry out, for a real account that connects without the owner's
+> command in either mode, for a demo approval that lets a real login through, and for private data in the admin pages. Do not edit code.
+
 ## 2026-12-20 17:16: first real Lirunex demo account connected
 
 - The owner approved one login (ending 442) for their website account and connected it at the private HTTPS address at 17:13, with the investor password typed by themselves.

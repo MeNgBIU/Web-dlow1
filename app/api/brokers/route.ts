@@ -2,7 +2,7 @@
 // Only open brokers (lib/mt5Brokers.ts) are listed or saved. Stored cards of other brokers are kept in the database, unseen.
 import { ACCENTS, httpsHost, PLATFORMS, type Broker } from "@/lib/brokers";
 import { brokerOpen } from "@/lib/mt5Brokers";
-import { isOwner, sameOrigin, userFrom } from "@/lib/server/auth";
+import { isAdmin, sameOrigin, userFrom } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ const toBroker = (r: Row): Broker => ({ ...r, published: !!r.published });
 
 export async function GET(req: Request) {
   const user = userFrom(req);
-  const owner = isOwner(user);
+  const owner = isAdmin(user);
   const db = getDb();
   const rows = (db.prepare("SELECT * FROM brokers ORDER BY created DESC").all() as unknown as Row[]).filter((r) => brokerOpen(r.name)).map(toBroker);
   const personal = user ? db.prepare("SELECT 1 FROM entries WHERE user = ? AND kind = 'broker' LIMIT 1").get(user.id) : null;
@@ -29,7 +29,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 export async function POST(req: Request) {
   const user = userFrom(req);
   if (!user) return json({ error: "sign-in required" }, 401);
-  if (!isOwner(user)) return json({ error: "owner only" }, 403);
+  if (!isAdmin(user)) return json({ error: "owner only" }, 403);
   if (!sameOrigin(req, "broker-editor")) return json({ error: "forbidden" }, 403);
   let b: any;
   try {

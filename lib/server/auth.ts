@@ -110,13 +110,15 @@ export function sessionCookie(req: Request, value: string) {
   return `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? SESSION_DAYS * 86400 : 0}${https ? "; Secure" : ""}`;
 }
 
-export function isOwner(user: User | null) {
+function isOwner(user: User | null) {
   if (!user) return false;
   const owner = process.env.ATC_OWNER_ID || (localAuthEnabled() ? LOCAL_OWNER : "");
   return !!owner && user.id === owner;
 }
 
-/** The admin page: the site owner, and accounts the owner made admin with scripts/account.mjs. */
+/** The two website roles are ADMIN and USER (stored as 'admin' and 'member'); a guest has no account and no role.
+ *  Admin: the configured site owner, and accounts the owner made admin on this PC with scripts/account.mjs. No page of the
+ *  website can give the role. It says nothing about MT5: an admin gets no real-money account from it. */
 export function isAdmin(user: User | null) {
   if (!user) return false;
   return isOwner(user) || (user.id.startsWith("user-") && accountsEnabled() && !!getDb().prepare("SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND status = 'active'").get(user.id));

@@ -18,6 +18,8 @@ export type Quote = {
  *  - "bridge": the same-PC Windows bridge; the ATC- code lives in this tab's memory only.
  *  - "cloud": a verified provider connection held on the server for the signed-in user (no token in the browser).
  */
+/** The signed-in person. The website role has nothing to do with MT5 demo or real accounts. */
+export type Person = { name: string; email: string | null; role: "ADMIN" | "USER" };
 export type Session = { kind: "bridge" | "cloud"; token: string; id?: string; account: string; currency: string; broker?: string; server?: string; provider?: string; simulated?: boolean; real?: boolean };
 /** A linked account from the server, as the open session of this page. */
 export const sessionOf = (a: { id: string; account: string | null; currency: string | null; broker: string; server: string; provider: string; simulated: boolean; real?: boolean; accountType?: string | null }): Session => ({

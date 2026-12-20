@@ -41,3 +41,5 @@ handover log and file dates.
 | 2026-12-20 17:01 | Chart settings reduced to four controls; native chart first for everyone; About & Licenses; on 3010 |
 | 2026-12-20 17:02 | Guest access on 3010 switched on again |
 | 2026-12-20 17:16 | First real Lirunex demo account connected on the pilot site (read-only) |
+| 2026-12-20 17:51 | Roles ADMIN and USER made clear, `/admin/login` and admin dashboard, pilot and production mode, controlled test of one real account, owner guide |
+| 2026-12-20 18:00 | Pilot site restarted with it |

@@ -5,54 +5,98 @@
 //   node scripts/mt5-pilot.mjs account list                  website accounts: the same commands as scripts/account.mjs
 //   node scripts/mt5-pilot.mjs reconcile "Report.html" --zone UTC+3
 //   node scripts/mt5-pilot.mjs timings [--hours 24]          how long sign-ins, waiting and syncs took
-//   node scripts/mt5-pilot.mjs real <member-id> | off        the one member who sees real-money servers (nobody at first)
-//   node scripts/mt5-pilot.mjs real approve | lock           the owner's approval to connect them, read-only (locked at first).
-//                                                            It needs a demo account that matched its MT5 report first.
+//   node scripts/mt5-pilot.mjs mode                          pilot or production, and what is still missing
+//   node scripts/mt5-pilot.mjs mode pilot | production       pilot: every MT5 login needs your approval (Admin, MT5 accounts).
+//                                                            production: members connect Lirunex demo accounts without it.
+//   node scripts/mt5-pilot.mjs real test <account-id> <server-key> <login>
+//                                                            allow exactly one real-money account of one person, read-only
+//   node scripts/mt5-pilot.mjs real everyone | off           for all members (production only, after the test matched), or nobody
 //   node scripts/mt5-pilot.mjs market <member-id> | off      the one member who sees the native chart (the broker's prices)
 // Copy C:\AngkorMT5\worker.secret from the VPS into data/mt5-pilot/ yourself, then start the pilot again.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 const PORT = "3010";
 const root = path.resolve(import.meta.dirname, "..");
-const dir = path.join(root, "data", "mt5-pilot");
+const dir = process.env.ATC_PILOT_DIR || path.join(root, "data", "mt5-pilot"); // the tests use a folder of their own
 const files = { ATC_DB_FILE: path.join(dir, "site.db"), ATC_MT5_PILOTS_FILE: path.join(dir, "pilots.json") };
 const [cmd, ...args] = process.argv.slice(2);
 
 const tools = { member: "pilot-user.mjs", account: "account.mjs", reconcile: "mt5-reconcile.mjs", timings: "mt5-timings.mjs" };
 const realFile = path.join(dir, "real-member");
-const approvedFile = path.join(dir, "real-approved");
-const demoFile = path.join(dir, "demo-report-matched"); // written when a report matched every deal of a demo account
+const approvedFile = path.join(dir, "real-approved"); // "all": for everyone, in production mode only
+const productionFile = path.join(dir, "production-mode");
+const matched = (type) => existsSync(path.join(dir, type + "-report-matched")); // written when a report matched every deal of such an account
+const RESTART = "Restart the pilot website to apply.";
+const read = (sql, ...a) => (existsSync(files.ATC_DB_FILE) ? new DatabaseSync(files.ATC_DB_FILE, { readOnly: true }).prepare(sql).all(...a) : []);
 if (Object.hasOwn(tools, cmd ?? "")) {
-  const status = spawnSync(process.execPath, [path.join(import.meta.dirname, tools[cmd]), ...args], { env: { ...process.env, ...files }, stdio: "inherit" }).status ?? 1;
-  if (cmd === "reconcile" && status === 0) writeFileSync(demoFile, new Date().toISOString());
+  const status = spawnSync(process.execPath, [path.join(import.meta.dirname, tools[cmd]), ...args], { env: { ...process.env, ...files, ATC_MATCHED_DIR: dir }, stdio: "inherit" }).status ?? 1;
   process.exit(status);
 }
+if (cmd === "mode") {
+  const [to, yes] = args;
+  if (to === "pilot") {
+    rmSync(productionFile, { force: true });
+    console.log("Mode: PILOT. Every MT5 login needs your approval. " + RESTART);
+    process.exit(0);
+  }
+  if (to && to !== "production") stop("Usage: node scripts/mt5-pilot.mjs mode [pilot | production]");
+  const needed = [
+    [matched("demo"), "a demo account matched its MT5 report (reconcile command)"],
+    [read("SELECT 1 FROM users WHERE role = 'admin' AND status = 'active'").length > 0, "there is an admin account (account admin command)"],
+  ];
+  console.log("Mode now: " + (existsSync(productionFile) ? "PRODUCTION" : "PILOT"));
+  console.log("Needed for production:");
+  for (const [ok, what] of needed) console.log(`  ${ok ? "yes    " : "MISSING"}  ${what}`);
+  console.log("Look at these yourself, the command cannot check them:");
+  console.log("  - capacity: Measure-AngkorMT5.ps1 on the VPS and the timings command here. One slot serves one open account at a time.");
+  console.log("  - security: the open points at the end of docs/SECURITY_REPORT.md (no mail provider, no two-step sign-in).");
+  if (!to) process.exit(0);
+  if (needed.some(([ok]) => !ok)) stop("Nothing was changed: something needed is missing.");
+  if (yes !== "--approved") stop("Nothing was changed. When you approve these results: node scripts/mt5-pilot.mjs mode production --approved");
+  writeFileSync(productionFile, new Date().toISOString());
+  console.log("Mode: PRODUCTION. Members connect Lirunex demo accounts without your approval. Real accounts stay as they were. " + RESTART);
+  process.exit(0);
+}
 if (cmd === "real") {
-  const id = args[0] || "";
-  if (id === "approve") {
-    if (!existsSync(realFile)) stop("Name the member first: node scripts/mt5-pilot.mjs real <member-id>");
-    if (!existsSync(demoFile)) stop("Real accounts stay locked: no demo account has matched its MT5 report yet. Run the reconcile command first.");
-    writeFileSync(approvedFile, new Date().toISOString());
-    console.log("Real-money accounts: APPROVED, read-only. Restart the pilot website to apply.");
+  const [what, id, server, login] = args;
+  if (!["test", "everyone", "off"].includes(what)) stop("Usage: node scripts/mt5-pilot.mjs real test <account-id> <server-key> <login> | everyone | off");
+  if (what === "everyone") {
+    if (!existsSync(productionFile) || !matched("real")) stop("Real accounts stay closed for members: this needs production mode, and a real account that matched its MT5 report.");
+    if (id !== "--approved") stop("Nothing was changed. When you approve real accounts for all members: node scripts/mt5-pilot.mjs real everyone --approved");
+    writeFileSync(approvedFile, "all");
+    console.log("Real-money accounts: OPEN to all members, read-only. " + RESTART);
     process.exit(0);
   }
-  rmSync(approvedFile, { force: true }); // lock, off or another member: the approval must be given again
-  if (id === "lock") {
-    console.log("Real-money accounts: LOCKED. Restart the pilot website to apply.");
-    process.exit(0);
+  const servers = read("SELECT key, server, type, verified FROM broker_servers WHERE mode = 'live'");
+  if (what === "test") {
+    if (!read("SELECT 1 FROM pilot_users WHERE id = ? AND revoked IS NULL UNION SELECT 1 FROM users WHERE id = ? AND status = 'active'", id || "", id || "").length) stop("No active account with that id. Use: node scripts/mt5-pilot.mjs account list");
+    const s = servers.find((x) => x.key === server);
+    const real = servers.filter((x) => x.type === "real").map((x) => `${x.key} (${x.server})`);
+    if (s?.type !== "real" || !s.verified) stop(`Not a verified real server of the connector: ${server || "(none given)"}. It has: ${real.join(", ") || "no real server yet. Add it on the VPS first (RUNBOOK-KH.md, part G)"}.`);
+    if (!/^\d{4,12}$/.test(login || "")) stop("The login is the MT5 account number, 4 to 12 digits. Never type a password here.");
   }
-  if (id === "off") rmSync(realFile, { force: true });
-  else {
-    if (!/^pilot-[a-f0-9]{8}$/.test(id)) stop("Usage: node scripts/mt5-pilot.mjs real <member-id> | approve | lock | off");
-    const active = existsSync(files.ATC_DB_FILE) && new DatabaseSync(files.ATC_DB_FILE, { readOnly: true }).prepare("SELECT 1 FROM pilot_users WHERE id = ? AND revoked IS NULL").get(id);
-    if (!active) stop("No active member with that id. Use: node scripts/mt5-pilot.mjs member list");
+  // Only one real account at a time: earlier approvals of real servers are taken back first.
+  rmSync(approvedFile, { force: true });
+  rmSync(realFile, { force: true });
+  let list = [];
+  try {
+    if (existsSync(files.ATC_MT5_PILOTS_FILE)) list = JSON.parse(readFileSync(files.ATC_MT5_PILOTS_FILE, "utf8").replace(/^\uFEFF/, ""));
+  } catch {
+    stop("pilots.json is not valid. Fix it first. Real accounts are OFF.");
+  }
+  list = list.filter((p) => servers.find((s) => s.key === p.server)?.type !== "real");
+  if (what === "test") list.push({ user: id, server, login });
+  writeFileSync(files.ATC_MT5_PILOTS_FILE + ".tmp", JSON.stringify(list, null, 2) + "\n");
+  renameSync(files.ATC_MT5_PILOTS_FILE + ".tmp", files.ATC_MT5_PILOTS_FILE);
+  if (what === "test") {
     writeFileSync(realFile, id);
+    writeFileSync(approvedFile, "1");
   }
-  console.log(`Real-money accounts: ${id === "off" ? "OFF" : "shown only to " + id + ", locked until you approve"}. Restart the pilot website to apply.`);
+  console.log(what === "off" ? "Real-money accounts: OFF. " + RESTART : `Real-money accounts: ONE account may connect, read-only: ${server}, login •••${login.slice(-3)}. Use the INVESTOR password. ${RESTART}`);
   process.exit(0);
 }
 const marketFile = path.join(dir, "market-viewer");
@@ -78,7 +122,7 @@ if (cmd === "market") {
   console.log(`Native chart: ${id === "off" ? "OFF for members" : "shown only to " + id}. Restart the pilot website to apply.`);
   process.exit(0);
 }
-if (cmd) stop("Usage: node scripts/mt5-pilot.mjs [member ... | account ... | reconcile ... | timings ... | real ... | market ...]");
+if (cmd) stop("Usage: node scripts/mt5-pilot.mjs [member ... | account ... | reconcile ... | timings ... | mode ... | real ... | market ...]");
 
 function stop(message) {
   console.error(message);
@@ -117,11 +161,13 @@ const env = {
   ATC_MT5_WORKER_SECRET: secret,
   ATC_MT5_PUBLIC_ORIGIN: origin(),
   ATC_PILOT_AUTH: "1", // invited members use an access code
-  ATC_ACCOUNTS: "1", // or an email account; its MT5 accounts still need the owner's approval
+  ATC_ACCOUNTS: "1", // website accounts with email and password
   ATC_LOCAL_AUTH: "0", // the password-free test sign-in stays off
   ATC_MT5_ALLOW_SIMULATED: "",
   ATC_MT5_REAL_MEMBER: existsSync(realFile) ? readFileSync(realFile, "utf8").trim() : "",
-  ATC_MT5_REAL_APPROVED: existsSync(approvedFile) ? "1" : "",
+  ATC_MT5_REAL_APPROVED: existsSync(approvedFile) ? (readFileSync(approvedFile, "utf8").trim() === "all" ? "all" : "1") : "",
+  ATC_MT5_MODE: existsSync(productionFile) ? "production" : "pilot",
+  ATC_MT5_PROVEN: ["demo", "real"].filter(matched).join(","), // shown on the admin page
   ATC_MARKET_VIEWERS: existsSync(marketFile) ? readFileSync(marketFile, "utf8").trim() : "", // admins may always watch
   ATC_MARKET_PUBLIC: existsSync(publicFile) ? "test" : "", // refused by the website on any address that is not private
   ATC_METAAPI_ENABLED: "",
@@ -137,5 +183,5 @@ for (let i = 0; i < 60; i++) {
   if (await fetch(`http://127.0.0.1:${PORT}/api/brokers`).then((r) => r.ok, () => false)) break;
   await new Promise((r) => setTimeout(r, 500));
 }
-console.log(`Real-money accounts: ${env.ATC_MT5_REAL_MEMBER ? env.ATC_MT5_REAL_MEMBER + (env.ATC_MT5_REAL_APPROVED ? " (approved)" : " (LOCKED)") : "OFF"}`);
+console.log(`Mode: ${env.ATC_MT5_MODE.toUpperCase()}. Real-money accounts: ${env.ATC_MT5_MODE === "production" && env.ATC_MT5_REAL_APPROVED === "all" ? "all members" : env.ATC_MT5_REAL_MEMBER && env.ATC_MT5_REAL_APPROVED ? "one test account" : "OFF"}`);
 console.log(secret ? "Connector secret: found." : "Connector secret: MISSING. Copy worker.secret from the VPS into data/mt5-pilot/, then start again.");

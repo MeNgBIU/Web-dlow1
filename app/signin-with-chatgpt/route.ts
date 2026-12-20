@@ -19,9 +19,10 @@ ${failed && html`<p class="msg err" role="alert">${say("លេខកូដមិ
 <form method="post" action="/signin-with-chatgpt"><input type="hidden" name="return_to" value="${ret}"><button class="o full" name="as" value="signout">${say("ចាកចេញ", "Sign out")}</button></form>`;
 
 export async function GET(req: Request) {
-  const back = safeReturn(new URL(req.url).searchParams.get("return_to"));
-  // Registered members use /account. That page also takes an access code.
-  if (!localAuthEnabled() && accountsEnabled())
+  const q = new URL(req.url).searchParams;
+  const back = safeReturn(q.get("return_to"));
+  // Everyone signs in at /account. Members from before the email accounts find the form for their access code at ?code=1.
+  if (!localAuthEnabled() && accountsEnabled() && !(pilotAuthEnabled() && q.has("code")))
     return new Response(null, { status: 303, headers: { Location: "/account/login?return_to=" + encodeURIComponent(back), "Cache-Control": "no-store" } });
   if (!localAuthEnabled() && pilotAuthEnabled()) return page(pilotForm(back));
   if (!localAuthEnabled())

@@ -1,5 +1,5 @@
 // Shared lesson records. Only the owner (or an authorized editor) changes them; visitors read published ones.
-import { isOwner, type User } from "./auth";
+import { isAdmin, type User } from "./auth";
 import { getDb } from "./db";
 
 export type LessonRow = {
@@ -20,10 +20,10 @@ export type LessonRow = {
   published_at: number | null;
 };
 
-/** Owner, or a user listed in ATC_LESSON_EDITORS (comma separated ids). */
+/** Admins, or a user listed in ATC_LESSON_EDITORS (comma separated ids). */
 export function canEditLessons(user: User | null) {
   if (!user) return false;
-  if (isOwner(user)) return true;
+  if (isAdmin(user)) return true;
   return (process.env.ATC_LESSON_EDITORS || "")
     .split(",")
     .map((s) => s.trim())

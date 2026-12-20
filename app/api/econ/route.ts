@@ -1,6 +1,6 @@
 // Economic calendar API. GET: events in a UTC range plus source status and latest BLS values.
 // POST (owner only): import the BLS schedule (.ics) downloaded from bls.gov in the owner's browser.
-import { isOwner, sameOrigin, userFrom } from "@/lib/server/auth";
+import { isAdmin, sameOrigin, userFrom } from "@/lib/server/auth";
 import { importBlsIcs, latestResults, readEvents, sourceStatus, syncDue } from "@/lib/server/econ";
 
 export const dynamic = "force-dynamic";
@@ -22,14 +22,14 @@ export async function GET(req: Request) {
     events: readEvents(from, to, now),
     latest: latestResults(),
     sources: sourceStatus(now),
-    canImport: isOwner(userFrom(req)),
+    canImport: isAdmin(userFrom(req)),
   });
 }
 
 export async function POST(req: Request) {
   const user = userFrom(req);
   if (!user) return json({ error: "sign-in required" }, 401);
-  if (!isOwner(user)) return json({ error: "owner only" }, 403);
+  if (!isAdmin(user)) return json({ error: "owner only" }, 403);
   if (!sameOrigin(req, "econ-import")) return json({ error: "forbidden" }, 403);
   const text = await req.text();
   if (text.length > 4e6) return json({ error: "file too large" }, 413);

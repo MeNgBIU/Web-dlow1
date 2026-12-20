@@ -2,16 +2,25 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
-## Now: Lirunex only
+## Now: roles, admin and the real test (guide: `OWNER_GUIDE-KH.md`)
+
+1. Done: backup, build and restart of 3010 (2026-12-20 18:00). **Owner:** sign in to the demo account again with the investor password.
+2. **Owner, on the PC:** `node scripts/mt5-pilot.mjs account list`, then `account admin <your id>`. Sign in at `/admin/login`.
+3. **Owner:** exact name of the real server in your own MT5. On the VPS: `Add-LiveServers.ps1 -Broker Lirunex -Names "<name>"`.
+4. **Owner, on the PC:** `real test <account id> <server key> <login>`, restart of 3010, connect with the **investor** password.
+5. Check balance, history, Refresh, a scheduled sync, then `reconcile` with the HTML report.
+6. Production mode: after a matched demo report, measured capacity (RUNBOOK part J) and a mail provider. The owner decides.
+
+## Lirunex only
 
 1. Done: backup, build and restart of 3010 with this change (2026-12-20 15:32).
 2. Done: the VPS connector offers `LirunexLimited-Demo` with a free slot (seen on 3010 since 2026-12-20 15:45).
    Owner, to confirm: copy the newest `Use-Lirunex.ps1` and `Measure-AngkorMT5.ps1` to `C:\AngkorMT5\vps`, run the first with `-CheckOnly`, send the output.
-3. **Owner, on the PC:** approve the login: `node scripts/mt5-pilot.mjs member approve pilot-XXXXXXXX lirunex-demo YOUR-LOGIN`.
+3. Done: one demo login approved and connected (2026-12-20 17:13).
 
 ## Now: prove the P&L with a real Lirunex demo account
 
-1. **Owner:** on the pilot site, sign in to the Lirunex demo account with the **investor** password.
+1. Done (2026-12-20 17:13). **Owner:** close a few demo trades when the market is open.
 2. **Owner:** while no trade is being made, press Refresh. Then in MT5 (English): History → All History → Report → HTML.
 3. **Owner or Claude:** compare. The clock of the Lirunex server is not measured yet (market closed); a wrong zone is reported. Put the right zone in place of UTC.
 
@@ -44,7 +53,8 @@ Later: Liquidity Matrix Pro in the chart (`STUDIES` in `lib/indicators.ts`), dra
 
 - [x] Approved native chart design received and followed (2026-12-20 14:23).
 
-- [ ] Approve a commit of everything since `df351d3` (proposal: first entry of `HANDOVER.md`).
+- [x] Commits up to `7605493` (2026-12-20).
+- [x] Commit of the roles, admin dashboard and modes (2026-12-20, branch `dlowfinancial-accounts`)
 - [ ] Decide: a button to show the password in the Connect form? (Not there today.)
 - [ ] Ask Lirunex for the exact names of its real MT5 servers, and for written permission to show its prices to other people.
 - [ ] Decide on photographs for the news: they need a source that allows their use.
@@ -59,7 +69,7 @@ Later: Liquidity Matrix Pro in the chart (`STUDIES` in `lib/indicators.ts`), dra
 - [x] Lirunex demo account for market data (2026-12-20). For the P&L connector: not used yet.
 - [ ] Codex review (prompts in `HANDOVER.md`).
 - [ ] Keep a backup on another disk: `npm run backup -- "<folder>"`. `backups/` is on the same disk.
-- [ ] Real accounts: only after step 3 matched. Name the member, then `real approve`.
+- [ ] Real accounts for everyone: only after production mode and a matched real report (`real everyone --approved`).
 
 ## Before a public launch (each needs the owner's approval)
 

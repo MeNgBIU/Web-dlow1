@@ -4,7 +4,8 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "no
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { BRAND } from "../brand.ts";
-import { accountsEnabled, SESSION_DAYS, type User } from "./auth.ts";
+import { accountsEnabled, isAdmin, SESSION_DAYS, type User } from "./auth.ts";
+import type { Person } from "../data.ts";
 import { audit, getDb, tx } from "./db.ts";
 import { clearLimit, limited } from "./limit.ts";
 
@@ -55,6 +56,9 @@ function checkNew(password: unknown, email: string) {
 type Row = { id: string; email: string; name: string; password_hash: string; role: "member" | "admin"; status: string; email_verified: number | null; created: number };
 const byEmail = (email: string) => getDb().prepare("SELECT * FROM users WHERE email = ?").get(email) as Row | undefined;
 export const account = (id: string) => getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
+
+/** What a signed-in person sees about their own account. Never sent to anyone else. */
+export const person = (user: User): Person => ({ name: user.name, email: account(user.id)?.email ?? null, role: isAdmin(user) ? "ADMIN" : "USER" });
 
 // ---------- sessions ----------
 
