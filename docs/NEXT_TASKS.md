@@ -5,7 +5,7 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 ## Motion and small interactions (2026-12-21)
 
 1. Done: audit, code, tests, films, pictures, commit on `main`, local (`MOTION_AUDIT.md`, `MOTION_SYSTEM.md`).
-2. **Owner:** approve the build and restart of 3010.
+2. Done: backup, build and restart of 3010 (2026-12-21 00:57). **Owner:** connect the MT5 demo account again if its session has ended.
 3. **Owner, on the iPhone (Safari) and the iPad:** open and close a few dialogs, pull a sheet down, switch tabs, fold the menu, draw a line right after a list closed.
 4. Codex review: prompt in `HANDOVER.md`.
 

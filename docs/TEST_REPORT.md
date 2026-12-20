@@ -1,6 +1,6 @@
 # Test report: motion and small interactions, 2026-12-21 00:46
 
-On a copy with temporary databases. "FIXTURE" uses invented prices, "SIMULATED" an invented MT5 account. Not on 3010.
+On a copy with temporary databases. "FIXTURE" uses invented prices, "SIMULATED" an invented MT5 account.
 
 | Check | Result |
 |---|---|
@@ -18,6 +18,7 @@ On a copy with temporary databases. "FIXTURE" uses invented prices, "SIMULATED" 
 | Extended: connecting shows only the steps that the server reported, and no field turns red | PASS, SIMULATED |
 | Pictures at 1440 x 900, 430 x 932, 360 x 800, 932 x 430, 820 x 1180 and 1180 x 820, three themes, Khmer and English, sign-in and registration | looked at, no sideways scrolling, no page error |
 | Speed before and after | `MOTION_AUDIT.md`, Measurements |
+| **3010** (00:57, guest, temporary browser profile, 1440 x 900 and 430 x 932): real Lirunex history, chart settings open and close, menu folds, eight pages, sign-in pages | PASS, no page errors |
 | Physical phones and tablets, Safari, Firefox, screen reader, live ticks, real broker sign-in with this version | NOT TESTED |
 
 # Test report: drawings in steps of 45 degrees, 2026-12-20 22:30

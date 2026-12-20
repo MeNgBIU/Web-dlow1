@@ -5,7 +5,8 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 
 ## 2026-12-21 00:46: motion and small interactions on all pages (owner's request)
 
-**In the project folder since 2026-12-21 00:46 (owner approved), committed on `main` (local, owner approved), not pushed, not on 3010.** Made and tested on a copy; the files here are the tested ones. Type check and unit tests ran here again, and 3000 (development) shows it without page errors. No layout, colour, figure, server rule or translation was redesigned. No new library.
+**In the project folder since 2026-12-21 00:46 (owner approved), committed as `f754101` on `main` (local, owner approved), not pushed.**
+**On 3010 since 2026-12-21 00:57** (owner approved): pilot backup of 00:55 checked, build PASS, only 3010 restarted, tailnet only, PILOT, real closed, all counts the same, VPS connector back with a free slot. Seen there as a guest in a temporary browser profile, computer and phone size: real Lirunex history, dialogs, menu, all pages, sign-in pages; no page errors. An MT5 sign-in after the restart was NOT seen. Made and tested on a copy; the files here are the tested ones. Type check and unit tests ran here again, and 3000 (development) shows it without page errors. No layout, colour, figure, server rule or translation was redesigned. No new library.
 
 - **Audit** with 20 points, what the request names but the website does not have, before and after numbers, and limits: `MOTION_AUDIT.md`. **Rules and parts** for later work: `MOTION_SYSTEM.md`.
 - **New:** `components/motion.ts`, `app/motion.css`. Five durations and three curves in `app/globals.css`, used by every style sheet.

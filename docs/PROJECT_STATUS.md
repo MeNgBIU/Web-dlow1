@@ -19,7 +19,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Drawings on every timeframe | VERIFIED on a copy, FIXTURE; real history seen | 2026-12-20 20:37. On 3010 since 20:43. Live ticks and phones NOT TESTED |
 | Settings of drawings, candles and chart look | VERIFIED on a copy, FIXTURE | 2026-12-20 21:52. On 3010 since 22:00, real history seen there. Physical phones and live ticks NOT TESTED |
 | Drawings in steps of 45 degrees; ellipse, circle, channel | VERIFIED on a copy, FIXTURE | 2026-12-20 22:30. On 3010 since 22:34, real history seen there. Safari on iPhone and iPad NOT TESTED |
-| Motion and small interactions on all pages | VERIFIED on a copy, SIMULATED and FIXTURE | 2026-12-21. NOT on 3010 yet. Physical phones, Safari and Firefox NOT TESTED. `MOTION_AUDIT.md` |
+| Motion and small interactions on all pages | VERIFIED on a copy, SIMULATED and FIXTURE | 2026-12-21. On 3010 since 00:57, seen there as a guest with real history. Physical phones, Safari and Firefox NOT TESTED. `MOTION_AUDIT.md` |
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |
 | Manual P&L calendar | COMPLETE AND VERIFIED | Record added in the browser, totals correct |
 | Broker page and owner editing | COMPLETE AND VERIFIED | Lirunex only since 2026-12-20; another broker is refused by the API |
