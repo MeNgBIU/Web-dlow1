@@ -13,7 +13,10 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 - The layout follows the room beside the menu: four, two (tablet and phone) or one (320 pixels) beside each other, always one height.
 - **To know:** contrast of the amber icon on its square is 2.86:1 with the given colours, a little under the 3:1 advised for icons. The label beside it says the same, so it was kept.
 - Files: `components/{MetricCard,Calendar}.tsx`, `app/sections.css`, `tests/ui.test.mjs` (two new tests). Pictures: `docs/screenshots/pnl-cards/` (invented journal entries and SIMULATED accounts; with the reference: `reference-and-result.jpg`).
-- Tests: `TEST_REPORT.md`. Not seen with the real Lirunex account or on a physical phone. Committed on branch `dlowfinancial-pnl-cards`, not pushed. **3010 is not rebuilt and still shows the old figures**; the dev site on 3000 has the cards.
+- Tests: `TEST_REPORT.md`. Not seen with the real Lirunex account or on a physical phone. Committed as `d203614`, in `main`, not pushed.
+- **On 3010 since 2026-12-20 19:46** (owner approved): pilot backup of 19:45 checked, build PASS, only 3010 restarted, records identical, VPS connector back with a free slot, tailnet only, PILOT, real closed. Cards seen there as a guest, not with the real account. The restart ended the MT5 session that was opened at 19:44.
+- **`npm run backup` alone copies the main site's data, not the pilot's.** For 3010 set `ATC_DB_FILE`, `ATC_MT5_PILOTS_FILE` and `ATC_MEDIA_DIR` to `data/mt5-pilot/` (`site.db`, `pilots.json`, `media`) first.
+- The server clock on the VPS is still wrong: at 19:46 the newest stored trade was shown at 21:27. Until it is set, a trade after 22:00 Cambodia time is put on the next day.
 - **Codex review prompt:** review the commit "Coloured cards for the P&L figures" on branch `dlowfinancial-pnl-cards` against `AGENTS.md`. Look for: a figure that differs from before for the same data; a missing or failed result shown as zero, as a loss or as loading for ever;
   a wrong colour, icon or currency after changing the account, month, year, range or currency; a value or unit cut off; a style another page used. Report file, line and a way to reproduce. Do not edit code.
 

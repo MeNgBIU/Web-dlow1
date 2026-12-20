@@ -45,3 +45,4 @@ handover log and file dates.
 | 2026-12-20 18:00 | Pilot site restarted with it |
 | 2026-12-20 18:50 | The same Dashboard for guests and members; banner greets by name; trading figures only on the P&L pages. On 3010 since 2026-12-20 19:13 |
 | 2026-12-20 19:42 | Coloured cards for the four P&L figures (`MetricCard`), with loading and not-available states; calculations unchanged |
+| 2026-12-20 19:46 | Pilot site rebuilt and restarted with the coloured P&L cards |

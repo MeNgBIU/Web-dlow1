@@ -21,7 +21,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Broker page and owner editing | COMPLETE AND VERIFIED | Lirunex only since 2026-12-20; another broker is refused by the API |
 | Lessons: upload, drafts, playback, progress | COMPLETE AND VERIFIED | API tests. Upload through the browser: NOT TESTED in the audit. No lessons exist yet |
 | Market news | COMPLETE AND VERIFIED | 12 live items. New layout checked in a browser, 2026-12-19 23:42 |
-| Coloured cards for the P&L figures | VERIFIED on a copy, SIMULATED | 2026-12-20 19:42. Committed on `dlowfinancial-pnl-cards`, not on 3010 yet. With the real account: NOT TESTED |
+| Coloured cards for the P&L figures | VERIFIED on a copy, SIMULATED | 2026-12-20 19:42. In `main`, on 3010 since 2026-12-20 19:46. With the real account: NOT TESTED |
 | P&L Calendar layout (account header, four figures, list view, day panel) | VERIFIED on the simulated site | 2026-12-19 23:42. With a real account: NOT TESTED |
 | Economic calendar | PARTIALLY IMPLEMENTED | Fed, FOMC, BEA and BLS data live. BLS schedule needs a setting |
 | Website accounts (`/account`) | COMPLETE AND VERIFIED | Automated tests, off by default (`ATC_ACCOUNTS=1`). No mail provider: the owner confirms addresses with `scripts/account.mjs`. Google login NOT IMPLEMENTED |
