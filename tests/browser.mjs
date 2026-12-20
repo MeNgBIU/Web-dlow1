@@ -91,8 +91,8 @@ export async function launch() {
       await until(`!!${e} && !${e}.disabled`);
       await ev(`${e}.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })`);
       await still(selector, text);
-      const { x, y, hit } = await ev(`(() => { const e = ${e}, r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, on = document.elementFromPoint(x, y); return { x, y, hit: !!on && (e.contains(on) || on.contains(e)) } })()`);
-      if (!hit) throw Error(`covered: ${selector} ${text || ""}`);
+      const { x, y, hit, by } = await ev(`(() => { const e = ${e}, r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, on = document.elementFromPoint(x, y); return { x, y, hit: !!on && (e.contains(on) || on.contains(e)), by: on ? on.tagName + "." + on.getAttribute("class") : "nothing, outside the screen at " + [x, y] } })()`);
+      if (!hit) throw Error(`covered: ${selector} ${text || ""} by ${by}`);
       for (const type of ["mousePressed", "mouseReleased"]) await s("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
     };
     const type = async (selector, text) => {

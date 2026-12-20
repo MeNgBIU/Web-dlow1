@@ -24,13 +24,14 @@ The audit used Node 24.16.0 and Python 3.13.17.
 - `app/page.tsx` renders `components/App.tsx`. It is one client app with hash routes (`ROUTES` in `lib/data.ts`):
   `#dashboard`, `#chart`, `#news`, `#economy`, `#calendar`, `#history`, `#analytics`, `#accounts`, `#lessons`, `#brokers`, `#settings`.
 - Text is written inline as `t(km, en)`. The three themes are Light Blue, Midnight Blue and Emerald.
-- Browser preferences are in localStorage under `atc:*`. Drawings: `atc:drawings:v2:<workspace>:<source>:<symbol>` (`NATIVE_CHART_ARCHITECTURE.md`).
+- Browser preferences are in localStorage under `atc:*`. Look of the chart: `atc:look:<workspace>`, for a member also in `user_settings`. Drawings: `atc:drawings:v2:<workspace>:<source>:<symbol>` (`NATIVE_CHART_ARCHITECTURE.md`).
 - Style sheets: map in `FRONTEND_REDESIGN_V2.md`, part 4. Colours and sizes are variables in `app/globals.css`.
 - Sign-in, account and admin pages are made by the server (`lib/server/html.ts`, own styles, no script). They read the language and the
   theme from the cookies `atc_lang` and `atc_theme`.
 
 | Component | Role |
 |---|---|
+| `ChartStyle.tsx`, `useLook.ts` | Colour picker, bar and settings of a drawing, candle and appearance settings; keeping the look |
 | `Chart.tsx`, `Watch.tsx` | Chart engine view, watchlist, symbol picker, TradingView widget |
 | `Dashboard.tsx`, `PnlChart.tsx`, `Upcoming.tsx` | Start page, P&L chart, next events |
 | `History.tsx`, `Analytics.tsx` | The other two tabs of the P&L Calendar |
@@ -48,6 +49,7 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `/api/entries` | Manual P&L records |
 | `/api/brokers` | Broker list, owner writes |
 | `/api/market-news`, `/api/econ` | News and economic calendar |
+| `/api/market/ticket`, `/api/market/timeframes`, `/api/market/look` | Native chart: ticket for the price stream, starred timeframes and look of the chart of one member |
 | `/api/lessons`, `/api/lessons/progress`, `/api/uploads`, `/api/uploads/[id]`, `/api/media/[key]` | Lessons, resumable upload, playback |
 | `/api/broker/[action]`, `/api/broker/mt5/[route]` | Broker connection and MT5 data |
 | `/api/mt5/[action]`, `/api/mt5-relay` | Self-hosted MT5, connector relay |

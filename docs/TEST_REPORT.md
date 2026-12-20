@@ -1,3 +1,30 @@
+# Test report: chart customization, 2026-12-20 21:52
+
+On a copy with temporary databases. "FIXTURE" uses invented prices.
+
+| Check | Result |
+|---|---|
+| Type check, production build | PASS |
+| `npm test`, `test:api` | PASS, 137/137 (12 new) and 30/30 |
+| `test:mt5`, `test:ui` | PASS, 29/29 + 27/27 and 20/20, SIMULATED |
+| `test:market`, `test:market-ui` | PASS, 24/24 + 21/21 and 31/31 (6 new), FIXTURE |
+| Trend line: colour, width, dashes, opacity, words with colour, size, bold, italic; above, on and below the line; moved and turned with it | PASS, FIXTURE |
+| The same on M15, M30, H1, H4 and D1 and after a reload: one record, not changed by the timeframe | PASS, FIXTURE |
+| Rectangle: border, fill and its opacity, extended to the right, words in it and beside it; `<img onerror>` stays plain text; Cancel; a price and a time typed by hand | PASS, FIXTURE |
+| Bar of the selected drawing; a locked one is not moved or deleted; hidden and found again; off on H4 only; sections of all ten tools | PASS, FIXTURE |
+| Six candle colours, each found in the painted picture; body, borders and wicks on and off | PASS, FIXTURE |
+| Dark, light, own background, both grids, scale texts, crosshair, reset. Same canvas, same view, no new WebSocket | PASS, FIXTURE |
+| The look after a reload, another timeframe, symbol and page, and in a second browser of the same member | PASS, FIXTURE |
+| Guest and member in one browser: each their own look. Wrong header 403, another person's page 409, damaged value 400, signed out 401 | PASS |
+| Phone, 390 and 360 pixels, English and Khmer, touch events: select, two taps, drag; nothing wider than the screen | PASS, in a desktop browser |
+| Text on 586 backgrounds with each theme: contrast of 4.5 or more | PASS, calculated |
+| Drawing work in a frame, M1, six indicators | three runs: median 6.6 to 7.7 ms, 95 % 7.0 to 9.8 ms; processor slowed four times 34.1 to 41.3 and 48.4 to 85.1 ms |
+| Live ticks of the real broker, real Lirunex history with the new settings (3000 asks to sign in and would have written into `data/`), physical phones, real old drawings of the owner, 3010 | NOT TESTED |
+
+The first two full runs of `test:market-ui` had 29/31. An older test clicked on a corner that lay below the screen on M1, because the invented price had moved since the last run, and a minute could end between reading the picture and asking the chart;
+the page it left open made the next one fail. The test now handles a point outside the screen and reads the picture again. Full run after it: 31/31, and this test three more times: PASS.
+Three faults of the new code were found by the tests and corrected before that: overlapping colour buttons, a clash of class names with the dashboard, and colours missing from "Recently used".
+
 # Test report: drawings on every timeframe, 2026-12-20 20:37
 
 On a copy with temporary databases. "FIXTURE" uses invented prices.

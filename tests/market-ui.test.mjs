@@ -120,9 +120,26 @@ async function ask(p, [x, y]) {
 const SECONDS = { M1: 60, M2: 120, M3: 180, M4: 240, M5: 300, M6: 360, M10: 600, M12: 720, M15: 900, M20: 1200, M30: 1800, H1: 3600, H2: 7200, H3: 10800, H4: 14400, H6: 21600, H8: 28800, H12: 43200, D1: 86400, W1: 604800, MN1: 2592000 };
 /** The painted point is at the saved time (the candle beside it) and the saved price (within two pixels). */
 async function matches(p, tf, at, point, what) {
+  const height = await p.ev(`document.querySelector(".plot tr td:nth-child(2) canvas").clientHeight`);
+  if (at[1] < 0 || at[1] > height) {
+    // The invented price has moved on, so on this timeframe the point lies above or below the screen: it must be on that side.
+    const edge = await ask(p, [at[0], at[1] < 0 ? 2 : height - 2]);
+    assert.ok(Math.abs(edge.t - point.t) <= SECONDS[tf] * 0.7 && (at[1] < 0 ? point.p > edge.p : point.p < edge.p), `${what} on ${tf}: outside the screen on the wrong side: ${JSON.stringify({ at, height, edge, point })}`);
+    return;
+  }
   const [a, b] = [await ask(p, at), await ask(p, [at[0], at[1] + 20])];
   assert.ok(Math.abs(a.t - point.t) <= SECONDS[tf] * 0.7, `${what} on ${tf}: painted at ${a.t}, saved ${point.t}`);
   assert.ok(Math.abs(a.p - point.p) <= Math.abs(b.p - a.p) / 10, `${what} on ${tf}: painted at ${a.p}, saved ${point.p}`);
+}
+/** The same for a drawing on screen. Between reading the picture and asking the chart a minute can end or a price can move the scale: then both are done again. */
+async function stands(p, tf, color, n, point, what) {
+  for (let i = 0; ; i++) {
+    try {
+      return await matches(p, tf, (await painted(p, color)).at(n), point, what);
+    } catch (e) {
+      if (i === 2) throw e;
+    }
+  }
 }
 const color = async (p, c) => {
   await p.click(".tool.color button");
@@ -236,7 +253,7 @@ test("Chart settings: volume, timezone, PNG, reset view and close; each one work
     await p.until(`!!document.querySelector(".legends [title]")`); // live: the server clock is known, so both timezones can be chosen
     await p.click(".config");
     assert.deepEqual(await p.ev(`[...document.querySelectorAll("dialog .chartset span")].map((e) => e.textContent)`), labels[lang]);
-    assert.deepEqual(await p.ev(`[document.querySelectorAll("dialog button").length, document.querySelectorAll("dialog input").length, document.querySelectorAll("dialog select").length, document.querySelectorAll("dialog a, dialog p, dialog small").length, document.querySelectorAll("dialog .chartset svg").length]`), [3, 1, 1, 0, 4]);
+    assert.deepEqual(await p.ev(`[document.querySelectorAll("dialog button").length, document.querySelectorAll("dialog input").length, document.querySelectorAll("dialog select").length, document.querySelectorAll("dialog a, dialog p, dialog small").length, document.querySelectorAll("dialog .chartset svg").length]`), [6, 1, 1, 0, 4], "three sections, and what was there before");
     assert.doesNotMatch(await p.ev(`document.querySelector("dialog").innerText`), /Bid|Ask|Spread|Widget|TradingView|Native|Apache/);
     assert.deepEqual(await p.ev(`(() => { const d = document.querySelector("dialog"), rows = [...d.querySelectorAll(".chartset > *")]; return [d.scrollWidth <= d.clientWidth, rows.every((e) => e.scrollWidth <= e.clientWidth && e.offsetHeight >= 44), d.querySelector(".chartset select").offsetWidth > 120, d.scrollHeight <= d.clientHeight] })()`), [true, true, true, true], `${lang} ${width}`);
     await shot(p, `2-settings-${lang}-${width}`);
@@ -452,12 +469,12 @@ test("a trend line and a rectangle made on H1 are on all 21 timeframes, at the s
   await shot(p, "sync-1-H1");
   for (const tf of ["M5", "M1", "M30", "H4", "D1", "H1"]) {
     await on(p, tf);
-    const [line, box] = [await painted(p, GREEN), await painted(p, RED)];
-    await matches(p, tf, line.at(-1), trend.points[1], "end of the trend line");
-    await matches(p, tf, box[1], rect.points[1], "corner of the rectangle");
+    const line = await painted(p, GREEN);
+    await stands(p, tf, GREEN, -1, trend.points[1], "end of the trend line");
+    await stands(p, tf, RED, 1, rect.points[1], "corner of the rectangle");
     if (["M30", "H4", "D1", "H1"].includes(tf)) {
-      await matches(p, tf, line[0], trend.points[0], "start of the trend line");
-      await matches(p, tf, box[0], rect.points[0], "first corner of the rectangle");
+      await stands(p, tf, GREEN, 0, trend.points[0], "start of the trend line");
+      await stands(p, tf, RED, 0, rect.points[0], "first corner of the rectangle");
     } else assert.ok(line[0][0] < 1 || line[0][1] < 1, tf + ": the line comes from outside the screen");
     if (["M5", "M1", "H4"].includes(tf)) await shot(p, "sync-2-" + tf);
   }
@@ -482,7 +499,7 @@ test("every drawing tool is painted on every timeframe, with its own colour", { 
   await sleep(1200); // the next price has come
   const price = await p.ev(`+document.querySelector(".native .ohlc").innerText.match(/C\\s*([\\d,.]+)/)[1].replace(",", "")`);
   const points = [{ t: from, p: price + 1 }, { t: to, p: price - 1 }];
-  const tools = ["trend", "level", "vline", "fib", "rect", "measure", "text", "brush"].map((type, i) => ({ id: "t" + i, type, color: "#0a0b" + (16 + i).toString(16), points: ["level", "vline", "text"].includes(type) ? points.slice(0, 1) : type === "brush" ? [points[0], { t: from + 777, p: price }, points[1]] : points, ...(type === "text" && { text: "Note" }) }));
+  const tools = ["trend", "ray", "arrow", "level", "vline", "fib", "rect", "measure", "text", "brush"].map((type, i) => ({ id: "t" + i, type, color: "#0a0b" + (16 + i).toString(16), points: ["level", "vline", "text"].includes(type) ? points.slice(0, 1) : type === "brush" ? [points[0], { t: from + 777, p: price }, points[1]] : points, ...(type === "text" && { text: "Note" }) }));
   await p.ev(`(() => { const k = Object.keys(localStorage).find((k) => k.startsWith("atc:drawings:v2:")), f = JSON.parse(localStorage[k]); f.drawings = ${JSON.stringify(tools)}; localStorage[k] = JSON.stringify(f) })()`);
   await p.open("/?tools#chart");
   await p.until(`!!document.querySelector(".native .ohlc")`);
@@ -660,6 +677,499 @@ test("drawings of earlier versions: all timeframes together once, none lost, the
   for (const [tf, v] of Object.entries(records)) assert.equal(await p.ev(`localStorage.getItem(${JSON.stringify(key(tf))})`), v);
   assert.deepEqual(p.errors, []);
   await p.close();
+});
+
+// ---------- customization: drawing styles and texts, candles, appearance ----------
+const KEPT_LOOK = (who = "") => `(JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:look:${who}"))?.[1] || "{}").look)`;
+/** Writes down what is painted: words with their font, colour, place and angle; and by colour the width, dashes and ends of lines, and filled boxes. */
+const PAINT = `(() => { const c = CanvasRenderingContext2D.prototype; window.words = {}; window.lines = {}; window.ends = {}; window.fills = {};
+  const { beginPath, moveTo, lineTo, fillText, stroke, strokeRect, fillRect } = c; let path = [];
+  c.beginPath = function () { path = []; return beginPath.call(this) };
+  c.moveTo = function (x, y) { path.push([x, y]); return moveTo.call(this, x, y) };
+  c.lineTo = function (x, y) { path.push([x, y]); return lineTo.call(this, x, y) };
+  c.fillText = function (s, x, y) { const m = this.getTransform(); words[s] = { font: this.font, color: this.fillStyle, x: m.e + x * m.a + y * m.c, y: m.f + x * m.b + y * m.d, angle: Math.atan2(m.b, m.a), opacity: this.globalAlpha, align: this.textAlign }; return fillText.apply(this, arguments) };
+  const note = (t) => (lines[t.strokeStyle] = { width: t.lineWidth, dash: t.getLineDash(), opacity: t.globalAlpha });
+  c.stroke = function () { if (path.length > 1) { note(this); ends[this.strokeStyle] = path.slice() } return stroke.apply(this, arguments) };
+  c.strokeRect = function () { note(this); return strokeRect.apply(this, arguments) };
+  c.fillRect = function (...a) { fills[this.fillStyle] = a; return fillRect.apply(this, a) }; })()`;
+const custom = async (p) => {
+  await p.s("Page.addScriptToEvaluateOnNewDocument", { source: PAINT });
+  return watched(p);
+};
+/** Forgets what was painted and asks for a new picture. Behind an open dialog the next price brings it. */
+const repaint = async (p) => {
+  await p.ev("words = {}, lines = {}, ends = {}, fills = {}, seen = {}");
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0] + 30 + Math.random() * 9, y: r[1] + 60 });
+  await sleep(120);
+};
+const said = async (p, text) => {
+  await repaint(p);
+  return p.until(`words[${JSON.stringify(text)}]`, 8000);
+};
+/** The ends of the line with this colour, on screen. */
+const lineAt = async (p, c) => {
+  await repaint(p);
+  return p.until(`ends["${c}"]`, 8000);
+};
+const halfway = ([a, b]) => [(Math.max(0, a[0]) + b[0]) / 2, (a[1] + b[1]) / 2];
+const section = (p, name) => p.click("dialog .settabs button", name);
+const swatch = async (p, label, c) => {
+  await p.click(`dialog .swatch[aria-label="${label}"]`);
+  await p.type('dialog [aria-label="HEX"]', c);
+  await p.click(`dialog .swatch[aria-label="${label}"]`);
+};
+const fill = (p, find, value, type = "HTMLInputElement") =>
+  p.ev(`(() => { const e = ${find}; Object.getOwnPropertyDescriptor(${type}.prototype, "value").set.call(e, ${JSON.stringify(String(value))}); e.dispatchEvent(new Event("input", { bubbles: true })) })()`);
+const range = (p, label, v) => fill(p, `[...document.querySelectorAll("dialog .setrange")].find((x) => x.textContent.includes("${label}")).querySelector("input")`, v);
+const select = (p, label, v) =>
+  p.ev(`(() => { const e = document.querySelector('dialog select[aria-label="${label}"]'); e.value = "${v}"; e.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+const closed = (p) => p.until(`!document.querySelector("dialog[open]")`);
+const done = async (p) => {
+  await p.click("dialog .primary");
+  await closed(p);
+};
+const twice = async (p, at) => {
+  await press(p, at);
+  await press(p, at);
+  await p.until(`!!document.querySelector("dialog.side .setlist")`);
+};
+const tabsOf = (p) => p.ev(`[...document.querySelectorAll("dialog .settabs button")].map((b) => b.textContent).join()`);
+const away = (p) => p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 400, y: 20 });
+
+test("a trend line: opened with two clicks; colour, width, dashes, opacity and its own words, the same on every timeframe", { skip }, async () => {
+  const p = await custom(await native());
+  const { rect, trend } = await twoDrawings(p);
+  await p.ev(`(() => { const W = WebSocket; window.sockets = 0; window.WebSocket = class extends W { constructor(...a) { super(...a); sockets++ } } })()`);
+  await twice(p, halfway(await lineAt(p, GREEN)));
+  assert.equal(await p.ev(`document.querySelector("dialog h2").textContent`), "Trend Line");
+  assert.equal(await tabsOf(p), "Style,Text,Coordinates,Visibility");
+  assert.equal(await p.ev(`document.querySelector("dialog").innerText.includes("Fill")`), false, "a line has no fill");
+  await swatch(p, "Line color", "#0A0B21");
+  await p.click('dialog .segments[aria-label="Width"] button', "4");
+  await p.click('dialog .segments[aria-label="Line style"] button:nth-child(2)');
+  await range(p, "Drawing opacity", 80);
+  await repaint(p);
+  const BLUE = "#0a0b21";
+  const dashed = { width: 4, dash: [12, 11], opacity: 0.8 };
+  assert.deepEqual(await p.until(`lines["${BLUE}"]`), dashed, "on the chart while the dialog is open");
+  assert.deepEqual(await drawings(p), [rect, trend], "not saved yet");
+  await shot(p, "c1-style");
+  await section(p, "Text");
+  await p.type("dialog textarea", "Support");
+  await swatch(p, "Text color", "#c2185b");
+  await select(p, "Font size", "18");
+  await p.click('dialog .ic[aria-label="Bold"]');
+  await p.click('dialog .ic[aria-label="Italic"]');
+  let w = await said(p, "Support");
+  assert.deepEqual([w.color, /italic (700|bold) 18px/.test(w.font), w.align], ["#c2185b", true, "center"], w.font);
+  await shot(p, "c2-text");
+  await done(p);
+  const look = { style: { width: 4, dash: "dashed", opacity: 0.8 }, label: { color: "#c2185b", size: 18, bold: true, italic: true }, text: "Support" };
+  assert.deepEqual(await drawings(p), [rect, { ...trend, color: BLUE, ...look }], "the anchors are untouched");
+  await away(p);
+  await shot(p, "c3-trend-text");
+
+  // Above, on and below the line.
+  const places = {};
+  for (const v of ["Above", "On line", "Below"]) {
+    await p.click('.drawbar [aria-label="Settings"]');
+    await section(p, "Text");
+    await p.click('dialog .segments[aria-label="Vertical"] button', v);
+    places[v] = (await said(p, "Support")).y;
+    await done(p);
+  }
+  assert.ok(places.Above < places["On line"] && places["On line"] < places.Below, JSON.stringify(places));
+  for (let i = 0; i < 2; i++) await p.click('.edits [title="Undo"]');
+  assert.deepEqual((await drawings(p))[1].label, { ...look.label, v: "top" }, "each visit of the dialog is one step");
+
+  // It is moved and one end is dragged: the words go along.
+  const line = (await drawings(p))[1];
+  w = await said(p, "Support");
+  const at = await lineAt(p, BLUE);
+  await press(p, halfway(at), [halfway(at)[0], halfway(at)[1] - 50]);
+  const up = await said(p, "Support");
+  assert.ok(Math.abs(w.y - up.y - 50) <= 2 && Math.abs(up.x - w.x) <= 2, "moved with the line: " + JSON.stringify([w, up]));
+  const [, end] = await lineAt(p, BLUE);
+  await press(p, end, [end[0], end[1] + 90]);
+  const turned = await said(p, "Support");
+  assert.ok(turned.angle > up.angle + 0.05, "turned with the line");
+  const edited = (await drawings(p))[1];
+  assert.deepEqual([edited.id, edited.style, edited.text, edited.points.map((q) => q.t)], [line.id, line.style, "Support", line.points.map((q) => q.t)]);
+
+  const saved = JSON.stringify(await drawings(p));
+  for (const tf of ["M15", "M30", "H1", "H4", "D1"]) {
+    await on(p, tf);
+    const s = await said(p, "Support");
+    assert.deepEqual([s.color, /italic (700|bold) 18px/.test(s.font), s.opacity], ["#c2185b", true, 0.8], tf);
+    assert.deepEqual(await p.ev(`lines["${BLUE}"]`), dashed, tf);
+    if (tf === "M30") await shot(p, "c3-trend-text-M30");
+  }
+  assert.equal(JSON.stringify(await drawings(p)), saved, "a change of timeframe changes nothing");
+  assert.equal(await p.ev("sockets"), 0, "the price stream was never opened again");
+  await on(p, "H1");
+  await p.open("/?again#chart");
+  await p.until(`!!document.querySelector(".native .ohlc")`);
+  await said(p, "Support");
+  assert.equal(JSON.stringify(await drawings(p)), saved, "found again after a reload");
+  assert.equal(await p.ev(`Object.keys(localStorage).filter((k) => k.startsWith("atc:drawings:v2:")).length`), 1);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("a rectangle: border, fill, extended sides, words in it and beside it; words are never read as HTML", { skip }, async () => {
+  const p = await custom(await native());
+  const { rect } = await twoDrawings(p);
+  const [a, b] = await painted(p, RED);
+  await twice(p, [a[0] + 25, (a[1] + b[1]) / 2 - 30]);
+  assert.match(await p.ev(`document.querySelector("dialog").innerText`), /Border[\s\S]*Border width[\s\S]*Background[\s\S]*Fill opacity/);
+  await swatch(p, "Fill color", "#2a7de1");
+  await range(p, "Fill opacity", 25);
+  await p.click('dialog .segments[aria-label="Width"] button', "3");
+  await p.click('dialog .segments[aria-label="Line style"] button:nth-child(3)');
+  await p.click("dialog label.setrow", "Extend right");
+  await repaint(p);
+  const box = await p.until(`Object.entries(fills).find(([c]) => /^rgba\\(42, 125, 225, 0\\.25/.test(c))?.[1]`);
+  assert.ok(box[0] + box[2] > (await p.ev(`document.querySelector(".plot").offsetWidth`)) - 100, "up to the price scale: " + box);
+  assert.deepEqual(await p.ev(`[lines["${RED}"].width, lines["${RED}"].dash.length]`), [3, 2]);
+  await p.click("dialog label.setrow", "Extend right");
+  await section(p, "Text");
+  const words = "Order Block <img src=x onerror=window.hacked=1>";
+  await p.type("dialog textarea", words);
+  const at = {};
+  for (const v of ["Top", "Middle", "Bottom"]) {
+    await p.click('dialog .segments[aria-label="Vertical"] button', v);
+    at[v] = (await said(p, words)).y;
+  }
+  assert.ok(a[1] < at.Top && at.Top < at.Middle && at.Middle < at.Bottom && at.Bottom < b[1], JSON.stringify([a, at, b]));
+  await p.click('dialog .segments[aria-label="Text position"] button', "Outside");
+  assert.ok((await said(p, words)).y > b[1], "under the box");
+  await p.click('dialog .segments[aria-label="Vertical"] button', "Top");
+  assert.ok((await said(p, words)).y < a[1], "above the box");
+  await p.click('dialog .segments[aria-label="Text position"] button', "Inside");
+  await p.click('dialog .segments[aria-label="Horizontal"] button:nth-child(1)');
+  assert.equal((await said(p, words)).align, "left");
+  assert.equal(await p.ev("window.hacked"), undefined);
+  await p.type("dialog textarea", "Order Block");
+  await p.click('dialog .segments[aria-label="Vertical"] button', "Middle");
+  await p.click('dialog .segments[aria-label="Horizontal"] button:nth-child(2)');
+  await done(p);
+  await away(p);
+  await shot(p, "c4-rectangle-text");
+  const [kept] = await drawings(p);
+  assert.deepEqual([kept.points, kept.style, kept.text, kept.label], [rect.points, { fill: "#2a7de1", fillOpacity: 0.25, width: 3, dash: "dotted", right: false }, "Order Block", { v: "middle", out: false, h: "center" }]);
+
+  // Cancel leaves everything as it was.
+  await p.click('.drawbar [aria-label="Settings"]');
+  await swatch(p, "Border color", "#0a0b23");
+  await section(p, "Coordinates");
+  assert.equal(await p.ev(`document.querySelectorAll('dialog input[type="number"], dialog input[type="datetime-local"]').length`), 4);
+  await p.type("dialog fieldset input", "1");
+  await p.click("dialog .outline", "Cancel");
+  await closed(p);
+  assert.deepEqual((await drawings(p))[0], kept);
+  // A price and a time typed by hand.
+  await p.click('.drawbar [aria-label="Settings"]');
+  await section(p, "Coordinates");
+  const price = Math.round(rect.points[0].p + 2);
+  await p.type("dialog fieldset input", String(price));
+  await fill(p, `document.querySelector('dialog input[type="datetime-local"]')`, new Date((rect.points[0].t - 3600) * 1e3).toISOString().slice(0, 16));
+  await done(p);
+  assert.deepEqual((await drawings(p))[0].points, [{ t: rect.points[0].t - 3600, p: price }, rect.points[1]]);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the bar of the selected drawing: colour, style, width, lock, hide, delete; visibility by timeframe", { skip }, async () => {
+  const p = await custom(await native());
+  const { rect, trend } = await twoDrawings(p);
+  const line = async () => (await drawings(p)).find((d) => d.id === trend.id);
+  const tool = (name) => p.click(`.drawbar .ic[aria-label="${name}"]`);
+  const INK = "#0a0b24";
+  const visible = async () => (await repaint(p), p.ev(`!!lines["${INK}"]`));
+  assert.deepEqual(await p.ev(`[...document.querySelectorAll(".drawbar .ic")].map((b) => b.getAttribute("aria-label"))`), ["Color", "Line style", "Line width", "Settings", "Lock", "Hide", "Delete"]);
+  await tool("Color");
+  await p.click(`.drawbar .colordot[aria-label="${PURPLE}"]`);
+  await p.type('.drawbar [aria-label="HEX"]', INK);
+  await p.until(`document.querySelector('.drawbar .recent .colordot')?.getAttribute("aria-label") === "${INK}"`);
+  await shot(p, "c10-bar-color");
+  await tool("Line style");
+  await tool("Dotted");
+  await tool("Line width");
+  await tool("6px");
+  assert.deepEqual([(await line()).color, (await line()).style], [INK, { dash: "dotted", width: 6 }]);
+  await tool("Lock");
+  const before = await line();
+  assert.equal(before.locked, true);
+  assert.equal(await p.ev(`document.querySelector('.drawbar [aria-label="Delete"]').disabled`), true);
+  await p.key("Delete");
+  let at = halfway(await lineAt(p, INK));
+  await press(p, at, [at[0], at[1] + 60]);
+  assert.deepEqual(await line(), before, "a locked drawing stays");
+  await on(p, "H4");
+  assert.equal((await line()).locked, true, "locked on every timeframe");
+  await on(p, "H1");
+  await p.key("Escape");
+  await p.until(`!document.querySelector(".drawbar")`);
+  await press(p, halfway(await lineAt(p, INK)));
+  await tool("Unlock");
+  await tool("Hide");
+  assert.equal((await line()).hidden, true);
+  await p.key("Escape");
+  await p.until(`document.querySelector(".unseen")?.textContent.includes("1")`);
+  assert.equal(await visible(), false);
+  await on(p, "M30");
+  assert.equal(await visible(), false, "hidden on every timeframe");
+  await p.click(".unseen");
+  assert.equal(await visible(), true);
+  assert.equal((await line()).hidden, undefined);
+
+  await on(p, "H1");
+  await press(p, halfway(await lineAt(p, INK)));
+  await tool("Settings");
+  await section(p, "Visibility");
+  await shot(p, "c8-visibility");
+  await p.click("dialog .framechips button", "H4");
+  await done(p);
+  assert.deepEqual((await line()).off, ["H4"]);
+  for (const [tf, there] of [["H4", false], ["M30", true], ["H1", true]]) {
+    await on(p, tf);
+    assert.equal(await visible(), there, tf);
+  }
+  await press(p, halfway(await lineAt(p, INK)));
+  await tool("Delete");
+  assert.deepEqual(await drawings(p), [rect]);
+  await p.click('.edits [title="Undo"]');
+  assert.equal((await drawings(p)).length, 2);
+
+  // Every tool has settings of its own kind only.
+  const all = "Style,Text,Coordinates,Visibility";
+  const tabs = { Ray: all, Arrow: all, "Horizontal Line": all, "Vertical Line": all, "Fibonacci Retracement": "Style,Coordinates,Visibility", Brush: "Style,Visibility", Measure: "Style,Coordinates,Visibility" };
+  for (const [name, list] of Object.entries(tabs)) {
+    await p.click(".draw button", name);
+    await drag(p, [0.3, 0.75], [0.45, 0.9]);
+    await tool("Settings");
+    assert.equal(await tabsOf(p), list, name);
+    if (list.includes("Text")) {
+      await section(p, "Text");
+      await p.type("dialog textarea", name + " text");
+      await said(p, name + " text");
+    }
+    await done(p);
+    await p.click('.draw [title="Delete selected"]');
+  }
+  assert.equal((await drawings(p)).length, 2);
+  await p.click(".draw button", "Text");
+  await drag(p, [0.3, 0.15], [0.3, 0.15]);
+  await p.type('dialog input[name="txt"]', "Liquidity");
+  await done(p);
+  const t = await said(p, "Liquidity");
+  await twice(p, [t.x + 10, t.y - 5]);
+  assert.equal(await tabsOf(p), "Text,Coordinates,Visibility");
+  await select(p, "Font size", "28");
+  await fill(p, `document.querySelector("dialog textarea")`, "", "HTMLTextAreaElement");
+  await done(p);
+  assert.deepEqual([(await drawings(p)).at(-1).text, (await drawings(p)).at(-1).label], ["Liquidity", { size: 28 }], "a text is never left without words");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("candles and appearance: six colours, backgrounds, light, dark, custom, default; the chart, its view and the stream stay", { skip }, async () => {
+  const p = await custom(await native());
+  await on(p, "H1");
+  const CANVAS = `document.querySelector(".plot tr td:nth-child(2) canvas")`;
+  await p.ev(`(() => { const W = WebSocket; window.sockets = 0; window.WebSocket = class extends W { constructor(...a) { super(...a); sockets++ } }; window.canvas0 = ${CANVAS}; })()`);
+  /** How many pixels of exactly this colour the candle canvas has. */
+  const pixels = (c) =>
+    p.ev(`new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => { const k = ${CANVAS}, d = k.getContext("2d").getImageData(0, 0, k.width, k.height).data, w = [1, 3, 5].map((i) => parseInt("${c}".slice(i, i + 2), 16)); let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === w[0] && d[i + 1] === w[1] && d[i + 2] === w[2]) n++; ok(n) })))`);
+  const places = async () => {
+    const r = [];
+    for (const x of [200, 700]) r.push((await ask(p, [x, 200])).t);
+    return r;
+  };
+  const back = (rgb) => p.until(`getComputedStyle(document.querySelector(".plotarea")).backgroundColor === "rgb(${rgb})"`);
+  const before = await places();
+  await p.click(".config");
+  await section(p, "Symbol");
+  const six = { "Body · Bullish": "#12a150", "Body · Bearish": "#d0021b", "Borders · Bullish": "#0b3d91", "Borders · Bearish": "#7a1fa2", "Wicks · Bullish": "#ff8c00", "Wicks · Bearish": "#5d4037" };
+  assert.equal(await p.ev(`document.querySelector('dialog .swatch[aria-label="Borders · Bullish"]').disabled`), true, "borders are off at first, as before");
+  await p.click("dialog .setcheck", "Borders");
+  for (const [name, c] of Object.entries(six)) await swatch(p, name, c);
+  for (const [name, c] of Object.entries(six)) assert.ok((await pixels(c)) > 20, name + " is on the chart");
+  const recent = () => p.ev(`JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:colors:"))[1]).join()`);
+  assert.equal(await recent(), Object.values(six).reverse().join(), "the colours used last come first");
+  await p.click('dialog .swatch[aria-label="Body · Bullish"]');
+  await shot(p, "c5-symbol");
+  await p.click('dialog .swatch[aria-label="Body · Bullish"]');
+  await p.click("dialog .setcheck", "Wicks");
+  assert.equal(await pixels(six["Wicks · Bullish"]), 0);
+  await p.click("dialog .setcheck", "Body");
+  assert.equal(await pixels(six["Body · Bullish"]), 0);
+  assert.ok((await pixels(six["Borders · Bullish"])) > 20);
+  assert.equal(await p.ev(`[...document.querySelectorAll("dialog .setcheck input")].map((e) => e.disabled).join()`), "false,true,false", "the last part cannot be switched off");
+  await p.click("dialog .setcheck", "Wicks");
+  await p.click("dialog .setcheck", "Body");
+  await p.key("Escape");
+  await closed(p);
+  await away(p);
+  await shot(p, "c7-candles");
+  assert.deepEqual(await places(), before, "the view did not move");
+
+  await p.click(".config");
+  await section(p, "Appearance");
+  const theme = (n) => p.click('dialog .segments[aria-label="Chart theme"] button', n);
+  await theme("Dark");
+  await back("17, 28, 48");
+  assert.ok((await pixels("#111c30")) > 1e5);
+  const edge = () => p.ev(`(() => { const c = [...document.querySelectorAll(".plot table tr:last-child canvas")][0], d = c.getContext("2d").getImageData(20, 0, 1, 1).data; return [d[0], d[1], d[2]].join() })()`);
+  assert.equal(await edge(), "32,47,70", "the edge of the time scale too");
+  assert.ok((await pixels(six["Body · Bullish"])) > 20, "one's own candle colours stay");
+  await shot(p, "c6-dark");
+  await theme("Light");
+  assert.ok((await pixels("#ffffff")) > 1e5 && (await pixels("#111c30")) === 0);
+  await swatch(p, "Background", "#fff8e1");
+  assert.equal(await p.ev(`document.querySelector('dialog .segments[aria-label="Chart theme"] [aria-pressed="true"]').textContent`), "Custom");
+  assert.ok((await pixels("#fff8e1")) > 1e5);
+  await swatch(p, "Vertical grid", "#0a0b31");
+  await swatch(p, "Horizontal grid", "#0a0b32");
+  assert.ok((await pixels("#0a0b31")) > 300 && (await pixels("#0a0b32")) > 300);
+  await p.click('dialog input[aria-label^="Vertical grid"]');
+  assert.deepEqual([await pixels("#0a0b31"), (await pixels("#0a0b32")) > 300], [0, true], "each grid by itself");
+  await swatch(p, "Price scale text", "#0a0b33");
+  await swatch(p, "Time scale text", "#0a0b34");
+  await swatch(p, "Crosshair", "#0a0b35");
+  await select(p, "Crosshair style", "solid");
+  await p.key("Escape");
+  await closed(p);
+  await repaint(p);
+  await p.until(`["#0a0b33", "#0a0b34"].every((c) => Object.values(words).some((w) => w.color === c))`);
+  assert.deepEqual((await p.until(`lines["#0a0b35"]`)).dash, []);
+  assert.deepEqual([await p.ev("sockets"), await p.ev(`canvas0 === ${CANVAS}`)], [0, true], "the same chart and the same stream");
+  assert.deepEqual(await places(), before);
+
+  const look = await p.ev(KEPT_LOOK());
+  assert.deepEqual([look.v, look.theme, look.custom, look.vert, look.horz, look.cross], [1, "custom", { canvas: "#fff8e1", vert: "#0a0b31", horz: "#0a0b32", price: "#0a0b33", time: "#0a0b34", cross: "#0a0b35" }, false, true, "solid"]);
+  await p.until(`fetch("/api/market/look").then((r) => r.json()).then((j) => j.look?.cross === "solid")`);
+  const visits = [
+    () => on(p, "M15"),
+    () => p.open("/?again#chart"),
+    async () => (await p.ev(`location.hash = "news"`), await sleep(300), await p.ev(`location.hash = "chart"`)),
+    async () => (await p.click(".pair"), await p.click("dialog .option", "EURUSD.x")),
+  ];
+  for (const go of visits) {
+    await go();
+    await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+    await back("255, 248, 225");
+    assert.ok((await pixels("#fff8e1")) > 1e5 && (await pixels(six["Body · Bullish"])) > 20);
+  }
+  assert.deepEqual(await p.ev(KEPT_LOOK()), look);
+
+  // The same person in another browser has the same look.
+  const q = await custom(await native());
+  await q.until(`getComputedStyle(document.querySelector(".plotarea")).backgroundColor === "rgb(255, 248, 225)"`);
+  await q.close();
+
+  await p.click(".config");
+  await section(p, "Appearance");
+  await p.click("dialog .btn-flat", "Reset to default");
+  await back("255, 255, 255");
+  assert.ok((await pixels(six["Body · Bullish"])) > 20, "the candles have their own button");
+  await section(p, "Symbol");
+  await p.click("dialog .btn-flat", "Reset to default");
+  assert.ok((await pixels("#00a485")) > 20 && (await pixels(six["Body · Bullish"])) === 0);
+  assert.deepEqual(await p.ev(KEPT_LOOK()), { v: 1, theme: "site", custom: {}, vert: true, horz: true, cross: "dashed", body: { on: true }, border: { on: false }, wick: { on: true } });
+  await p.until(`fetch("/api/market/look").then((r) => r.json()).then((j) => j.look.theme === "site" && !j.look.border.on)`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the look belongs to one person: guests in this browser, members in their account; a stranger's page cannot write it", { skip }, async () => {
+  const p = await custom(await guestPage());
+  const dark = `getComputedStyle(document.querySelector(".plotarea")).backgroundColor === "rgb(17, 28, 48)"`;
+  const light = `getComputedStyle(document.querySelector(".plotarea")).backgroundColor === "rgb(255, 255, 255)"`;
+  const reload = async () => {
+    await p.open("/?look" + Math.random() + "#chart");
+    await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+  };
+  const choose = async (n) => {
+    await p.click(".config");
+    await section(p, "Appearance");
+    await p.click('dialog .segments[aria-label="Chart theme"] button', n);
+    await p.key("Escape");
+    await closed(p);
+  };
+  await choose("Dark");
+  assert.equal(await p.ev(`Object.keys(localStorage).filter((k) => k.startsWith("atc:look:")).join()`), "atc:look:guest");
+  await reload();
+  await p.until(dark);
+  const form = (path, body) => p.ev(`fetch("${path}", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: ${JSON.stringify(body)} }).then((r) => r.ok)`);
+  assert.ok(await form("/account/register", "name=Look&email=look%40example.test&password=a-long-test-phrase-7"));
+  await reload();
+  await p.until(light);
+  await sleep(600);
+  assert.ok(await p.ev(light), "a member does not get the guest's look");
+  const put = (body, h = { "X-Angkor": "look" }) => p.ev(`fetch("/api/market/look", { method: "PUT", headers: ${JSON.stringify(h)}, body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => r.status)`);
+  const me = await p.ev(`fetch("/api/market/look").then((r) => r.json()).then((j) => j.workspace)`);
+  const look = { v: 1, theme: "dark" };
+  assert.deepEqual([await put({ workspace: me, look }, {}), await put({ workspace: "guest", look }), await put({ workspace: me, look: 3 }), await put({ workspace: me, look: { ...look, custom: { canvas: "url(https://elsewhere.example)" }, extra: "x" } })], [403, 409, 400, 200]);
+  assert.doesNotMatch(await p.ev(`fetch("/api/market/look").then((r) => r.text())`), /elsewhere|extra/);
+  await choose("Light");
+  assert.ok(await form("/account/logout", ""));
+  await reload();
+  await p.until(dark);
+  assert.equal(await p.ev(`fetch("/api/market/look").then((r) => r.status)`), 401);
+  assert.doesNotMatch(await p.ev(`Object.entries(localStorage).filter(([k]) => /^atc:(look|colors)/.test(k)).flat().join()`), /example\.test|password/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("on a phone: fingers select, open the settings with two taps and change a drawing; nothing is wider than the screen", { skip }, async () => {
+  for (const [width, height, lang] of [[390, 844, "en"], [360, 740, "km"]]) {
+    const p = await custom(await native({ width, height, lang }));
+    await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y, r.width - 80, r.height] })()`);
+    const touch = async (...points) => {
+      const at = ([x, y]) => [{ x: r[0] + r[2] * x, y: r[1] + r[3] * y }];
+      await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(points[0]) });
+      for (const q of points.slice(1)) await p.s("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(q) });
+      await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    /** Elements that stick out of the screen or are too small for a finger. */
+    const bad = (e) =>
+      p.ev(`(() => { const e = document.querySelector("${e}"), r = e.getBoundingClientRect(); const out = [...e.querySelectorAll("button, select, textarea, input:not([type=checkbox])")].filter((b) => { const q = b.getBoundingClientRect(); return q.width && (q.left < -1 || q.right > innerWidth + 1 || q.height < 30) }).map((b) => (b.getAttribute("aria-label") || b.textContent) + " " + JSON.stringify(b.getBoundingClientRect())); if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1) out.push(JSON.stringify(r) + e.scrollWidth); return out })()`);
+    await p.click('.draw [aria-label="Trend Line"]');
+    await touch([0.2, 0.3], [0.5, 0.4], [0.8, 0.5]);
+    await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar")`);
+    assert.deepEqual(await bad(".drawbar"), [], "the bar at " + width);
+    await touch([0.5, 0.4]);
+    await touch([0.5, 0.4]);
+    await p.until(`!!document.querySelector("dialog.side .setlist")`);
+    const tabs = await p.ev(`document.querySelectorAll("dialog .settabs button").length`);
+    for (let i = 1; i <= tabs; i++) {
+      await p.click(`dialog .settabs button:nth-child(${i})`);
+      assert.deepEqual(await bad("dialog"), [], `section ${i} at ${width}`);
+      if (i < 3) await shot(p, `c9-phone-${width}-${i}`);
+    }
+    await p.click("dialog .settabs button:nth-child(2)");
+    await p.type("dialog textarea", "Support");
+    await done(p);
+    await p.until(`${KEPT()}[0].text === "Support"`);
+    const [one] = await drawings(p);
+    await touch([0.5, 0.4], [0.5, 0.45], [0.5, 0.55]);
+    const [two] = await drawings(p);
+    assert.ok(two.points[0].p < one.points[0].p && two.text === "Support", "dragged with a finger");
+    await shot(p, "c9-phone-" + width);
+    await p.click(".config");
+    for (const i of [2, 3]) {
+      await p.click(`dialog .settabs button:nth-child(${i})`);
+      assert.deepEqual(await bad("dialog"), [], `chart settings ${i} at ${width}`);
+      await p.click("dialog .swatch:not(:disabled)");
+      assert.deepEqual(await bad("dialog"), [], `colours ${i} at ${width}`);
+      await shot(p, `c9-phone-${width}-chart-${i}`);
+    }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
 });
 
 test("indicators with their own panes and lengths", { skip }, async () => {

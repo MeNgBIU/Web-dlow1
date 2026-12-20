@@ -16,13 +16,16 @@ import {
   type SeriesType,
   type Time,
 } from "lightweight-charts";
+import { alpha, contrast, hex } from "./color";
+import type { Paint } from "./chartLook";
 import { clip, timeAxis, type TimeAxis } from "./chartTime";
 import { fmt, inkOn, type Bar } from "./data";
-import { Drawings, newId, type Drawing, type Point } from "./drawings";
+import { CAN, cleanLooks, FILL, fontOf, labelOf, labelPlace, LINE, reach, type Dash, type XY } from "./drawingStyle";
+import { Drawings, newId, shownOn, type Drawing, type Point } from "./drawings";
 import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
 import type { ChartTheme } from "./themes";
 
-export type ChartOptions = { style: "candle" | "line" | "area"; grid: boolean; zone: number; volume: boolean; lengths?: Partial<Record<StudyId, number>> } & Partial<Record<StudyId, boolean>>;
+export type ChartOptions = { style: "candle" | "line" | "area"; zone: number; volume: boolean; lengths?: Partial<Record<StudyId, number>> } & Partial<Record<StudyId, boolean>>;
 /** What only the native chart needs. */
 export type EngineExtras = {
   credit?: boolean; // the website has the notice and the link to TradingView on its Credits page and in Chart settings, so the logo on the chart is not needed
@@ -32,6 +35,7 @@ export type EngineExtras = {
   drawings?: Drawings; // the drawings of this symbol, the same for all its timeframes. Without it they are temporary
   tf?: string; // written down with a new drawing
   shutAtWeekends?: boolean; // what to expect of this symbol when no weekend is among the loaded candles
+  onSettings?: () => void; // a drawing was clicked twice
 };
 /** The part of the chart on screen, counted from the newest candle. */
 export type View = { from: number; to: number };
@@ -42,6 +46,8 @@ export type ToolState = {
   locked: boolean;
   magnet: boolean;
   selected: number;
+  drawing: Drawing | null; // the selected one
+  unseen: number; // drawings that were hidden one by one
   canUndo: boolean;
   canRedo: boolean;
 };
@@ -53,19 +59,35 @@ export const DEFAULT_TOOLS: ToolState = {
   locked: false,
   magnet: false,
   selected: -1,
+  drawing: null,
+  unseen: 0,
   canUndo: false,
   canRedo: false,
 };
 
 const SINGLE = ["level", "vline"]; // drawings with one point
-type XY = { x: number; y: number };
 const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 function nearSegment(p: XY, a: XY, b: XY) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const k = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-  return dist(p, { x: a.x + k * dx, y: a.y + k * dy }) < 7;
+  return dist(p, { x: a.x + k * dx, y: a.y + k * dy });
 }
+const DASH: Record<Dash, (w: number) => number[]> = { solid: () => [], dashed: (w) => [4 + 2 * w, 3 + 2 * w], dotted: (w) => [0.1, 1.5 + 2 * w] };
+
+const CROSS: Record<Dash, LineStyle> = { solid: LineStyle.Solid, dashed: LineStyle.LargeDashed, dotted: LineStyle.Dotted };
+const NONE = "rgba(0, 0, 0, 0)";
+/** The six colours of the candles, as the library wants them. */
+const candles = (c: Paint) => ({
+  upColor: c.body.on ? c.body.up : NONE,
+  downColor: c.body.on ? c.body.down : NONE,
+  borderVisible: c.border.on,
+  borderUpColor: c.border.up,
+  borderDownColor: c.border.down,
+  wickVisible: c.wick.on,
+  wickUpColor: c.wick.up,
+  wickDownColor: c.wick.down,
+});
 
 /** Coordinate conversion, hit testing and painting for drawings. */
 function geometry(
@@ -104,43 +126,91 @@ function geometry(
     }
     return { t: axis().moment(l), p };
   }
-  function hit(pt: XY, list: Drawing[]) {
+  /** The two ends as they are painted: a line may go on to the edge of the chart. */
+  function ends(d: Drawing, a: XY, z: XY): [XY, XY] {
+    if (d.type === "ray") return [a, reach(a, z, true, true)[1]];
+    return CAN[d.type]?.extend ? reach(a, z, !!d.style?.left, !!d.style?.right) : [a, z];
+  }
+  /** The sides of a box or of the Fibonacci levels. */
+  function sides(d: Drawing, a: XY, z: XY): [number, number] {
+    return [d.style?.left ? -20 : Math.min(a.x, z.x), d.style?.right ? ts.width() + 20 : Math.max(a.x, z.x)];
+  }
+  const labels = new Map<string, XY & { angle: number; w: number; h: number }>(); // where the texts were painted last
+  /** `more`: a finger is less exact than a mouse. */
+  function hit(pt: XY, list: Drawing[], more = 0) {
     for (let i = list.length - 1; i >= 0; i--) {
       const d = list[i];
       const s = d.points.map(screen);
       const a = s[0];
       const z = s.at(-1)!;
-      if (dist(a, pt) < 10) return { i, h: 0 };
-      if (dist(z, pt) < 10) return { i, h: s.length - 1 };
-      const inBox =
-        pt.x >= Math.min(a.x, z.x) - 6 &&
-        pt.x <= Math.max(a.x, z.x) + 6 &&
-        pt.y >= Math.min(a.y, z.y) - 6 &&
-        pt.y <= Math.max(a.y, z.y) + 6;
+      if (dist(a, pt) < 10 + more) return { i, h: 0 };
+      if (dist(z, pt) < 10 + more) return { i, h: s.length - 1 };
+      const near = 7 + more;
+      const [x0, x1] = sides(d, a, z);
+      const inBox = pt.x >= x0 - 6 && pt.x <= x1 + 6 && pt.y >= Math.min(a.y, z.y) - 6 && pt.y <= Math.max(a.y, z.y) + 6;
+      const text = labels.get(d.id);
+      const [from, to] = ends(d, a, z);
       if (
+        (text && inside(pt, text, 4 + more)) ||
         (["rect", "measure"].includes(d.type) && inBox) ||
-        (d.type === "fib" && inBox && FIB_LEVELS.some((f) => Math.abs(a.y + (z.y - a.y) * f - pt.y) < 7)) ||
-        (d.type === "text" && Math.abs(a.y - pt.y) < 22 && pt.x > a.x - 5 && pt.x < a.x + Math.max(32, (d.text || "").length * 9)) ||
-        (d.type === "level" && Math.abs(pt.y - a.y) < 8) ||
-        (d.type === "vline" && Math.abs(pt.x - a.x) < 8) ||
-        s.some((q, n) => n > 0 && nearSegment(pt, s[n - 1], q))
+        (d.type === "fib" && inBox && FIB_LEVELS.some((f) => Math.abs(a.y + (z.y - a.y) * f - pt.y) < near)) ||
+        (d.type === "level" && Math.abs(pt.y - a.y) < near + 1) ||
+        (d.type === "vline" && Math.abs(pt.x - a.x) < near + 1) ||
+        (s.length === 2 && nearSegment(pt, from, to) < near) ||
+        (s.length > 2 && s.some((q, n) => n > 0 && nearSegment(pt, s[n - 1], q) < near))
       )
         return { i, h: -1 };
     }
     return null;
   }
-  function draw(ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean, height: number) {
+  const inside = (p: XY, b: XY & { angle: number; w: number; h: number }, more: number) => {
+    const [dx, dy, cos, sin] = [p.x - b.x, p.y - b.y, Math.cos(b.angle), Math.sin(b.angle)];
+    return Math.abs(dx * cos + dy * sin) <= b.w / 2 + more && Math.abs(dy * cos - dx * sin) <= b.h / 2 + more;
+  };
+  /** The person's own words, as plain text. A thin edge in the colour of the background keeps them readable over candles. */
+  function write(ctx: CanvasRenderingContext2D, d: Drawing, a: XY, z: XY, ink: string, height: number) {
+    const l = labelOf(d.type, d.label);
+    const lines = d.text!.split("\n");
+    ctx.font = fontOf(d.type, d.label ?? {});
+    const size = { w: Math.max(...lines.map((x) => ctx.measureText(x).width)), h: lines.length * l.size * 1.25 };
+    const at = labelPlace(d.type, d.label, a, z, size, { w: ts.width(), h: height }, d.style);
+    const far = size.w + size.h;
+    if (at.x < -far || at.x > ts.width() + far || at.y < -far || at.y > height + far) return;
+    labels.set(d.id, { ...at, ...size });
+    const th = theme();
+    ctx.translate(at.x, at.y);
+    ctx.rotate(at.angle);
+    if (l.v === "middle" && ["trend", "ray", "arrow", "level"].includes(d.type)) {
+      ctx.fillStyle = th.canvas; // a gap in the line, or it would strike the words through
+      ctx.fillRect(-size.w / 2 - 4, -size.h / 2, size.w + 8, size.h);
+    }
+    const color = l.color && contrast(l.color, th.canvas) < 1.5 ? th.text : (l.color ?? ink);
+    ctx.setLineDash([]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = alpha(th.canvas, 0.85);
+    ctx.fillStyle = color;
+    const left = { left: -size.w / 2, center: 0, right: size.w / 2 }[l.h];
+    ctx.textAlign = l.h;
+    for (const paint of ["strokeText", "fillText"] as const) lines.forEach((x, n) => ctx[paint](x, left, -size.h / 2 + l.size * (0.925 + n * 1.25)));
+  }
+  function draw(ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean, height: number, faint = false) {
     const s = d.points.map(screen);
     const a = s[0];
     const z = s.at(-1)!;
     const h = z.y - a.y;
     const th = theme();
-    const ink = ["#101f37", "#edf5ff", "#f0f9f5", "#ffffff"].includes(d.color.toLowerCase()) ? th.text : d.color;
+    const look = d.style ?? {};
+    const color = hex(d.color) ?? d.color;
+    const ink = hex(color) && contrast(color, th.canvas) < 1.2 ? th.text : color; // black on a dark chart, white on a light one
+    const wide = look.width ?? LINE;
+    const dash = DASH[look.dash ?? "solid"](wide);
     ctx.save();
+    ctx.globalAlpha = (look.opacity ?? 1) * (faint ? 0.35 : 1);
     ctx.font = '500 13px "Inter Variable","Noto Sans Khmer Variable",sans-serif';
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    ctx.lineWidth = 1.7;
+    ctx.lineWidth = wide;
+    ctx.setLineDash(dash);
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
     // Only the part on screen is given to the canvas: an end can be millions of pixels away on a small timeframe.
@@ -154,6 +224,7 @@ function geometry(
       ctx.stroke();
     };
     const within = (v: number, max: number) => Math.min(max, Math.max(-20, v));
+    const [from, to] = ends(d, a, z);
     switch (d.type) {
       case "level":
         line(0, a.y, ts.width(), a.y);
@@ -164,16 +235,16 @@ function geometry(
         ctx.fillText(when(d.points[0].t), a.x + 6, height - 8);
         break;
       case "rect":
-      case "measure":
+      case "measure": {
         // A measure has its label only while a part of it is on screen.
-        if (Math.max(a.x, z.x) < 0 || Math.min(a.x, z.x) > ts.width() || Math.max(a.y, z.y) < 0 || Math.min(a.y, z.y) > height) break;
-        ctx.fillStyle = ink + "1e";
-        {
-          const [x, y] = [within(a.x, right), within(a.y, bottom)];
-          const box = [x, y, within(z.x, right) - x, within(z.y, bottom) - y] as const;
-          ctx.fillRect(...box);
-          ctx.strokeRect(...box);
-        }
+        let [x, x2] = [a.x, z.x];
+        if (look.left || look.right) [x, x2] = sides(d, a, z);
+        if (Math.max(x, x2) < 0 || Math.min(x, x2) > ts.width() || Math.max(a.y, z.y) < 0 || Math.min(a.y, z.y) > height) break;
+        ctx.fillStyle = alpha(look.fill ?? ink, look.fillOpacity ?? FILL);
+        const y = within(a.y, bottom);
+        const box = [within(x, right), y, within(x2, right) - within(x, right), within(z.y, bottom) - y] as const;
+        ctx.fillRect(...box);
+        ctx.strokeRect(...box);
         if (d.type === "measure") {
           const diff = d.points.at(-1)!.p - d.points[0].p;
           const label =
@@ -189,29 +260,40 @@ function geometry(
           const y = Math.max(26, Math.min(a.y, z.y) - 6);
           ctx.fillStyle = ink;
           ctx.fillRect(x, y - 22, lw + 12, 23);
-          ctx.fillStyle = inkOn(ink);
+          ctx.fillStyle = inkOn(hex(ink) ?? "#808080");
           ctx.fillText(label, x + 6, y - 6);
         }
         break;
+      }
       case "text":
-        ctx.font = '600 15px "Inter Variable","Noto Sans Khmer Variable",sans-serif';
-        ctx.fillText(d.text || "", a.x, a.y);
         break;
-      case "fib":
+      case "fib": {
         ctx.setLineDash([4, 4]);
         line(a.x, a.y, z.x, z.y);
-        ctx.setLineDash([]);
-        ctx.lineWidth = 1;
+        ctx.setLineDash(dash);
+        ctx.lineWidth = look.width ?? 1;
+        const [x0, x1] = sides(d, a, z);
         FIB_LEVELS.forEach((f, n) => {
           const y = a.y + h * f;
           ctx.strokeStyle = ctx.fillStyle = (
-            theme().dark
+            th.dark
               ? ["#929caf", "#e46778", "#d0a955", "#83b9ff", "#21c09c", "#53d9ce", "#c699fc", "#929caf"]
               : ["#52647d", "#c63855", "#986b20", "#205ad5", "#007363", "#007d86", "#733cb2", "#52647d"]
           )[n];
-          line(a.x, y, z.x, y);
-          ctx.fillText(+(100 * f).toFixed(1) + "%", Math.min(a.x, z.x) + 3, y - 4);
+          line(x0, y, x1, y);
+          ctx.fillText(+(100 * f).toFixed(1) + "%", Math.max(0, Math.min(a.x, z.x)) + 3, y - 4);
         });
+        break;
+      }
+      case "trend":
+      case "ray":
+      case "arrow":
+        line(from.x, from.y, to.x, to.y);
+        if (d.type === "arrow" && s.length > 1 && dist(a, z) > 1) {
+          const [size, way] = [7 + 2.5 * wide, Math.atan2(h, z.x - a.x)];
+          ctx.setLineDash([]);
+          for (const turn of [2.65, -2.65]) line(z.x, z.y, z.x + size * Math.cos(way + turn), z.y + size * Math.sin(way + turn));
+        }
         break;
       default:
         ctx.beginPath();
@@ -224,26 +306,45 @@ function geometry(
         }
         ctx.stroke();
     }
-    if (selected)
+    labels.delete(d.id);
+    if (d.text && CAN[d.type]?.text) {
+      ctx.save();
+      write(ctx, d, a, z, ink, height);
+      ctx.restore();
+    }
+    if (selected) {
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
       for (const q of [a, z]) {
         ctx.beginPath();
-        ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = theme().canvas;
+        if (d.locked) ctx.rect(q.x - 3, q.y - 3, 6, 6);
+        else ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = th.canvas;
         ctx.fill();
         ctx.strokeStyle = ink;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
+    }
     ctx.restore();
   }
-  return { price, shift, hit, draw };
+  return { price, screen, shift, hit, draw };
 }
 
 export type Engine = {
   update: (bars: Bar[], reset?: boolean) => void;
   action: (name: string, value?: string) => void;
   fit: (bars?: number) => void;
-  recolor: (theme: ChartTheme) => void;
+  /** New colours for the same chart: the candles, the view and the price stream are not touched. */
+  recolor: (paint: Paint) => void;
+  /** Shows a drawing as it would look, without saving it. null: as it is saved. */
+  preview: (d: Drawing | null) => void;
+  /** Saves a changed drawing, as one step of undo. */
+  put: (d: Drawing) => void;
+  /** The half of the chart that has most of a drawing, so its settings can open on the other one. */
+  middle: (d: Drawing) => "left" | "right";
+  /** Shows every drawing that was hidden one by one. */
+  unhide: () => void;
   view: () => View | null;
   /** The website now knows whose drawings these are. What was drawn until then is added to them. */
   attach: (drawings: Drawings) => void;
@@ -264,10 +365,13 @@ export function createEngine(
   onHover: (b: Bar | null) => void,
   askText: (done: (text: string) => void) => void,
   onStorageFail: () => void,
-  initialTheme: ChartTheme,
+  look: Paint,
   extras: EngineExtras = {},
 ): Engine {
-  let th = initialTheme;
+  let th = look.theme;
+  let trial: Drawing | null = null; // a drawing as the settings would have it, not saved
+  let tap = { id: "", at: 0 }; // the drawing that was clicked last
+  let twice = false;
   let bars = initial;
   let axis = timeAxis(bars, step, extras.shutAtWeekends);
   let kept = extras.drawings ?? new Drawings();
@@ -289,13 +393,13 @@ export function createEngine(
     autoSize: true,
     layout: {
       background: { color: th.canvas, type: ColorType.Solid },
-      textColor: th.axis,
+      textColor: look.time,
       fontFamily: '"Inter Variable", sans-serif',
       fontSize: 12,
       attributionLogo: !extras.credit,
       panes: { separatorColor: th.grid, separatorHoverColor: th.accent + "33" },
     },
-    grid: { horzLines: { color: th.grid, visible: opts.grid }, vertLines: { color: th.grid, visible: opts.grid } },
+    grid: { horzLines: look.horz, vertLines: look.vert },
     localization: {
       locale: "en-US",
       priceFormatter: (p: number) => fmt(p, digits),
@@ -303,6 +407,7 @@ export function createEngine(
     },
     rightPriceScale: {
       borderColor: th.grid,
+      textColor: look.price,
       scaleMargins: { top: el.clientWidth < 530 ? 0.186 : 0.144, bottom: opts.volume ? 0.205 : 0.1 },
       minimumWidth: 76,
       autoScale: true,
@@ -326,8 +431,8 @@ export function createEngine(
     },
     crosshair: {
       mode: CrosshairMode.Normal,
-      vertLine: { color: th.cross, labelBackgroundColor: "#323a47" },
-      horzLine: { color: th.cross, labelBackgroundColor: "#323a47" },
+      vertLine: { color: look.cross, style: CROSS[look.crossStyle], labelBackgroundColor: "#323a47" },
+      horzLine: { color: look.cross, style: CROSS[look.crossStyle], labelBackgroundColor: "#323a47" },
     },
   });
   const common = {
@@ -335,6 +440,12 @@ export function createEngine(
     priceLineWidth: 1 as const,
     priceFormat: { type: "price" as const, precision: digits, minMove: 10 ** -digits },
   };
+  /** The label of the last price has the colour of the candle's body. Without a body it takes the border or the wick. */
+  function priceColor(b = bars.at(-1)!) {
+    if (look.body.on) return "";
+    const c = look.border.on ? look.border : look.wick;
+    return b.close >= b.open ? c.up : c.down;
+  }
   const main: ISeriesApi<SeriesType> =
     opts.style === "line"
       ? chart.addSeries(LineSeries, { ...common, color: th.accent, lineWidth: 2 })
@@ -342,11 +453,8 @@ export function createEngine(
         ? chart.addSeries(AreaSeries, { ...common, topColor: th.accent + "44", bottomColor: th.accent + "00", lineColor: th.accent, lineWidth: 2 })
         : chart.addSeries(CandlestickSeries, {
             ...common,
-            upColor: th.up,
-            downColor: th.down,
-            wickUpColor: th.up,
-            wickDownColor: th.down,
-            borderVisible: false,
+            ...candles(look),
+            priceLineColor: priceColor(),
           });
   const volume = chart.addSeries(HistogramSeries, {
     priceLineVisible: false,
@@ -432,17 +540,18 @@ export function createEngine(
       }
     }
     bars = next;
+    if (opts.style === "candle" && main.options().priceLineColor !== priceColor()) main.applyOptions({ priceLineColor: priceColor() });
     axis = timeAxis(bars, step, extras.shutAtWeekends);
-    if (reset) look();
+    if (reset) early();
   }
   /**
    * A drawing that begins before the oldest loaded candle and reaches into the loaded ones needs the candles between. They are
    * asked for page by page, slowly enough for the server's limit when a person clicks through the timeframes; it keeps 6,000.
    */
-  function look() {
+  function early() {
     clearTimeout(reach);
     const from = bars[0].time;
-    if (!extras.onEdge || state.hidden || !kept.list.some((d) => d.type !== "level" && d.points.some((q) => q.t < from) && d.points.some((q) => q.t >= from))) return;
+    if (!extras.onEdge || state.hidden || !kept.list.some((d) => d.type !== "level" && shownOn(d, extras.tf) && d.points.some((q) => q.t < from) && d.points.some((q) => q.t >= from))) return;
     reach = setTimeout(extras.onEdge, 400);
   }
   update(bars, true);
@@ -465,7 +574,11 @@ export function createEngine(
         draw: (target: any) =>
           target.useMediaCoordinateSpace(({ context, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { height: number } }) => {
             if (state.hidden) return;
-            for (const d of kept.list) geo.draw(context, drag?.orig.id === d.id && draft ? draft : d, picked === d.id, mediaSize.height);
+            for (const d of kept.list) {
+              const seen = shownOn(d, extras.tf);
+              // A hidden one stays faintly visible until something else is selected, so it can be shown again at once.
+              if (seen || picked === d.id) geo.draw(context, drag?.orig.id === d.id && draft ? draft : trial?.id === d.id ? trial : d, picked === d.id, mediaSize.height, !seen);
+            }
             if (draft && !drag) geo.draw(context, draft, true, mediaSize.height);
           }),
       }),
@@ -486,8 +599,9 @@ export function createEngine(
 
   function emit(patch: Partial<Omit<ToolState, "selected">> = {}, select = picked) {
     const selected = kept.list.findIndex((d) => d.id === select);
+    const unseen = kept.list.filter((d) => d.hidden).length;
     picked = selected < 0 ? null : select;
-    state = { ...state, ...patch, selected, canUndo: kept.canUndo, canRedo: kept.canRedo };
+    state = { ...state, ...patch, selected, drawing: kept.list[selected] ?? null, unseen, canUndo: kept.canUndo, canRedo: kept.canRedo };
     const { locked, hidden, magnet, color } = state;
     kept.tools = { locked, hidden, magnet, ...(color !== th.accent && { color }) }; // for the next timeframe
     onTools(state);
@@ -497,7 +611,7 @@ export function createEngine(
   function saved(ok: boolean, select: string | null = null) {
     if (!ok) onStorageFail();
     emit({}, select);
-    look();
+    early();
   }
   const listen = () => (kept.onChange = () => emit()); // also an edit in another tab
   function reset() {
@@ -515,7 +629,7 @@ export function createEngine(
     } else if (name === "redo") {
       if (kept.canRedo) saved(kept.redo());
     } else if (name === "clear" && !state.locked) commit([]);
-    else if (name === "delete" && !state.locked && picked) commit(kept.list.filter((d) => d.id !== picked));
+    else if (name === "delete" && !state.locked && picked && !state.drawing?.locked) commit(kept.list.filter((d) => d.id !== picked));
     else if (name === "color") {
       if (picked && !state.locked)
         commit(
@@ -524,7 +638,7 @@ export function createEngine(
         );
       emit({ color: value });
     } else if (name === "magnet") emit({ magnet: !state.magnet });
-    else if (name === "locked" || name === "hidden") emit({ [name]: !state[name], tool: "cross" }, null), look();
+    else if (name === "locked" || name === "hidden") emit({ [name]: !state[name], tool: "cross" }, null), early();
     else if (name === "tool") emit({ tool: value, hidden: value === "cross" ? state.hidden : false }, null);
     else if (name === "fit") fit();
     else if (name === "snapshot") {
@@ -548,15 +662,30 @@ export function createEngine(
     e.preventDefault();
     e.stopPropagation();
   };
+  /** The drawing under the pointer that can be selected. */
+  function under(p: XY, e: PointerEvent) {
+    if (state.locked || state.hidden) return null;
+    const list = kept.list.filter((d) => shownOn(d, extras.tf) || d.id === picked);
+    const h = geo.hit(p, list, e.pointerType === "touch" ? 7 : 0);
+    return h && { d: list[h.i], h: h.h };
+  }
   function onDown(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
     const p = pos(e);
     if (p.x > ts.width() || p.y > chart.panes()[0].getHeight()) return; // drawings belong to the price pane
     if (state.tool === "cross") {
-      const h = !state.locked && !state.hidden ? geo.hit(p, kept.list) : null;
-      emit({}, h && kept.list[h.i].id);
-      if (!h) return;
-      drag = { h: h.h, origin: p, orig: kept.list[h.i] };
+      const h = under(p, e);
+      const d = h && h.d;
+      twice = !!d && !d.locked && d.id === tap.id && e.timeStamp - tap.at < 450;
+      const again = !!d && d.id === tap.id && e.timeStamp - tap.at < 450;
+      tap = { id: again ? "" : (d?.id ?? ""), at: e.timeStamp };
+      emit({}, d && d.id);
+      if (!d) return;
+      if (d.locked) {
+        if (again) stop(e), setTimeout(() => extras.onSettings?.()); // it cannot be moved, so the chart under it can
+        return;
+      }
+      drag = { h: h!.h, origin: p, orig: d };
       draft = { ...drag.orig };
       if (draft.type === "brush") drag.h = -1;
     } else {
@@ -585,7 +714,7 @@ export function createEngine(
     const p = pos(e);
     if (!draft) {
       if (e.pointerType === "mouse" && state.tool === "cross")
-        el.classList.toggle("target", !!(!state.hidden && !state.locked && geo.hit(p, kept.list)));
+        el.classList.toggle("target", !!under(p, e));
       return;
     }
     if (pointer !== -1 && e.pointerId !== pointer) return;
@@ -611,11 +740,15 @@ export function createEngine(
     pointer = -1;
     if (drag) {
       const d = draft;
+      const open = twice && !moved;
+      twice = false;
+      if (moved) tap = { id: "", at: 0 };
       reset();
       commit(
         kept.list.map((x) => (x.id === d.id ? d : x)),
         d.id,
       );
+      if (open) extras.onSettings?.();
       return;
     }
     // A plain click starts a two-click drawing; the second click finishes it.
@@ -656,20 +789,27 @@ export function createEngine(
   listen();
   emit();
 
-  function recolor(next: ChartTheme) {
-    if (next === th) return;
+  /** Text of the price scale in the other panes too. */
+  const scales = () => chart.panes().forEach((_, i) => chart.priceScale("right", i).applyOptions({ textColor: look.price, borderColor: th.grid }));
+  if (panes) scales();
+  function recolor(next: Paint) {
+    if (next === look) return;
+    const was = th;
     const keepAccent = state.color === th.accent;
-    th = next;
+    look = next;
+    th = next.theme;
+    const line = { color: look.cross, style: CROSS[look.crossStyle] };
     chart.applyOptions({
-      layout: { background: { type: ColorType.Solid, color: th.canvas }, textColor: th.axis },
-      grid: { horzLines: { color: th.grid }, vertLines: { color: th.grid } },
-      rightPriceScale: { borderColor: th.grid },
+      layout: { background: { type: ColorType.Solid, color: th.canvas }, textColor: look.time },
+      grid: { horzLines: look.horz, vertLines: look.vert },
       timeScale: { borderColor: th.grid },
-      crosshair: { vertLine: { color: th.cross }, horzLine: { color: th.cross } },
+      crosshair: { vertLine: line, horzLine: line },
     });
-    if (opts.style === "candle") main.applyOptions({ upColor: th.up, downColor: th.down, wickUpColor: th.up, wickDownColor: th.down } as any);
-    else if (opts.style === "area") main.applyOptions({ topColor: th.accent + "44", bottomColor: th.accent + "00", lineColor: th.accent } as any);
-    else main.applyOptions({ color: th.accent } as any);
+    scales();
+    if (opts.style === "candle") main.applyOptions({ ...candles(look), priceLineColor: priceColor() });
+    if (JSON.stringify(was) === JSON.stringify(th)) return request(); // only lines, scales or candles: the indicators stay
+    if (opts.style === "area") main.applyOptions({ topColor: th.accent + "44", bottomColor: th.accent + "00", lineColor: th.accent } as any);
+    if (opts.style === "line") main.applyOptions({ color: th.accent } as any);
     chart.applyOptions({ layout: { panes: { separatorColor: th.grid, separatorHoverColor: th.accent + "33" } } });
     for (const x of studies) {
       x.lines.forEach((l, n) => l.applyOptions({ color: paint(x.study.lines[n].color) }));
@@ -677,13 +817,29 @@ export function createEngine(
     }
     studyAll(bars);
     volume.setData(bars.map(vol));
-    emit(keepAccent ? { color: next.accent } : {});
+    emit(keepAccent ? { color: th.accent } : {});
   }
   return {
     update,
     action,
     fit,
     recolor,
+    preview: (d) => {
+      trial = d;
+      request();
+    },
+    put: (d) => {
+      trial = null;
+      commit(
+        kept.list.map((x) => (x.id === d.id ? cleanLooks(d) : x)),
+        d.id,
+      );
+    },
+    middle: (d) => {
+      const x = [d.points[0], d.points.at(-1)!].map((q) => Math.min(ts.width(), Math.max(0, geo.screen(q).x)));
+      return (x[0] + x[1]) / 2 > ts.width() / 2 ? "right" : "left";
+    },
+    unhide: () => commit(kept.list.map(({ hidden, ...d }) => d), picked),
     view: () => {
       const r = ts.getVisibleLogicalRange();
       return r && { from: r.from - bars.length, to: r.to - bars.length };
@@ -695,7 +851,7 @@ export function createEngine(
       listen();
       if (mine.length) saved(kept.change([...kept.list, ...mine]), picked);
       else emit();
-      look();
+      early();
     },
     dispose: () => {
       clearTimeout(reach);

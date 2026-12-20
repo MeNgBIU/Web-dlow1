@@ -3,6 +3,29 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 21:52: settings for drawings, candles and the look of the chart (owner's request)
+
+**Committed on `main` (local, owner approved), not pushed, not on 3010.** Seen by the dev server on 3000, because it reads this folder.
+
+- **A drawing** is opened with two clicks or taps, or with Settings in the new small bar of the selected drawing (colour, line style, line width, settings, lock, hide, delete). Sections: Style, Text, Coordinates, Visibility; each tool has only what fits it (`CAN` in `lib/drawingStyle.ts`). Every change is on the chart at once. Done, the cross and a click beside the dialog keep it as one step of undo; Cancel leaves the drawing as it was.
+- **Words on a drawing:** trend line, ray, arrow, horizontal and vertical line, rectangle, text. Painted on the canvas as plain text, never read as HTML. The place is calculated from the anchors for each picture, so the anchors never change.
+- **Chart settings** has three sections now: General (what was there), Symbol (body, borders and wicks: on or off, and six colours), Appearance (website, light, dark or custom; background, both grids, texts of both scales, crosshair). Each of the last two has Reset to default. No price, quote or source control came back.
+- **Two new tools, Ray and Arrow.** They did not exist; the owner's request named them among the tools.
+- **Kept:** the settings of a drawing are in the drawing, so on all 21 timeframes. The record is version 3; version 2 is read as it is and written as 3 with the next change. The look of the chart: `atc:look:<workspace>` in the browser and, for a member, `chart-look` in `user_settings` (`/api/market/look`; no migration of the database). A guest's stays in the browser.
+- New colours are set on the same chart (`recolor`): not made again, the view stays, the price stream is not opened again. Tested.
+- **To know:** lock and hide of one drawing are kept after a reload. Lock and hide of all drawings (left bar) are as before. A hidden drawing comes back with the button "1 hidden" on the chart. A drawing switched off on every timeframe becomes hidden, so it can be found again.
+- **To know:** drawings are still kept in the browser only, not in the account.
+- **Found and fixed on the way:** a line of our own table style went through the native chart above the time scale; it was nearly invisible on a light chart (`.plot td` in `app/native.css`).
+- Files: new `lib/{color,drawingStyle,chartLook}.ts`, `components/{ChartStyle.tsx,useLook.ts}`, `app/api/market/look/route.ts`, `tests/chart-look.unit.test.ts`; changed `lib/{chartEngine,drawings}.ts`, `components/{Chart,ui}.tsx`, `app/native.css`, `package.json` (test list), `tests/{market-ui.test,browser}.mjs`. No new dependency.
+- Pictures (FIXTURE): `docs/screenshots/chart-customization/`. Tests: `TEST_REPORT.md`.
+
+### Codex review prompt
+
+> Review the commit "Settings for drawings, candles and the look of the chart" against `AGENTS.md` and `docs/NATIVE_CHART_ARCHITECTURE.md` (Chart, Drawings). Files: see the list above.
+> Look for: a drawing whose time, price or id is changed by a style, by text, by the dialog or by reading an old record; a wrong saved value that breaks the chart; text that could be read as HTML; a guest's or another member's look that is shown or
+> written for someone else (`/api/market/look`, `components/useLook.ts`); a colour change that makes the chart again, moves the view or opens the price stream again; work for every price that grows with the number of drawings; a locked drawing that can
+> be moved or deleted. Report file, line and a way to reproduce. Do not edit code.
+
 ## 2026-12-20 20:37: drawings stay on every timeframe (owner's request, bug fix)
 
 **Root cause, two faults:**

@@ -267,3 +267,304 @@
     display: inline-flex;
   }
 }
+
+/* ---------- colours, drawings and their settings ---------- */
+/* Beside the chart, so a change can be seen while it is made. */
+dialog.side {
+  width: min(400px, 100vw - 32px);
+  margin: auto 24px auto auto;
+}
+dialog.side.left {
+  margin: auto auto auto 24px;
+}
+dialog.side::backdrop {
+  background: 0 0;
+}
+.settabs .segments {
+  width: 100%;
+}
+.settabs .segments button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 8px;
+}
+.setlist {
+  flex-direction: column;
+  gap: 4px;
+  display: flex;
+}
+.setlist fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.setlist legend {
+  color: var(--muted);
+  padding: 8px 0 0;
+  font-size: var(--t13);
+}
+.setrow {
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  font-size: var(--t14);
+  font-weight: 500;
+  display: flex;
+}
+.setrow > span:first-child {
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  display: flex;
+}
+.setrow .segments {
+  flex-shrink: 0;
+  padding: 3px;
+}
+.setrow .segments button {
+  min-width: 38px;
+  min-height: 34px;
+  padding: 0 10px;
+}
+.setrow .segments button span {
+  display: flex;
+}
+.setrow select {
+  flex: none;
+  width: auto;
+  min-height: 40px;
+}
+.setrow input:is([type="number"], [type="datetime-local"]) {
+  flex: 0 1 210px;
+  min-width: 0;
+}
+.setrow .ic {
+  width: 40px;
+  height: 40px;
+}
+.setrow.setrange input {
+  flex: 0 1 150px;
+  min-width: 80px;
+  min-height: 40px;
+  padding: 0;
+}
+.setrow output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  width: 44px;
+}
+.setcheck {
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  display: flex;
+}
+.swatch {
+  border-radius: var(--rc);
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+}
+.swatch:disabled {
+  opacity: 0.35;
+}
+.swatch i {
+  box-shadow: inset 0 0 0 1px #8093b080;
+  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+}
+.swatch:hover:not(:disabled), .swatch[aria-expanded="true"] {
+  background: var(--tint);
+}
+.colorpanel {
+  background: var(--soft);
+  border-radius: 12px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  display: flex;
+}
+.colorpanel small {
+  color: var(--muted);
+}
+.dots {
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  display: grid;
+}
+.colordot {
+  box-shadow: inset 0 0 0 1px #8093b080;
+  border-radius: 7px;
+  min-width: 0;
+  height: 30px;
+}
+.colordot[aria-pressed="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.hexrow {
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t13);
+  font-weight: 600;
+  display: flex;
+}
+.hexrow input {
+  text-transform: uppercase;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+}
+.hexrow input[aria-invalid="true"] {
+  border-color: var(--down);
+}
+.hexrow i {
+  box-shadow: inset 0 0 0 1px #8093b080;
+  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+}
+.framechips {
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 6px;
+  padding-top: 6px;
+  display: grid;
+}
+.framechips button {
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--rs);
+  min-height: 40px;
+  font-size: var(--t13);
+  font-weight: 500;
+}
+.framechips button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--focus);
+  box-shadow: none;
+  font-weight: 600;
+}
+.framechips button:disabled {
+  opacity: 0.5;
+}
+.setfoot {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  z-index: 2;
+  margin-bottom: -12px;
+  padding: 8px 0 12px;
+  display: flex;
+  position: sticky;
+  bottom: 0;
+}
+.setfoot .btn-flat {
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  display: inline-flex;
+}
+/* The bar of the selected drawing. */
+.drawbar {
+  z-index: 8;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
+  color: var(--text);
+  border-radius: 12px;
+  max-width: calc(100% - 16px);
+  padding: 3px;
+  position: absolute;
+  top: 8px;
+  right: 84px;
+}
+.drawbar .barrow {
+  align-items: center;
+  gap: 1px;
+  display: flex;
+}
+.drawbar .barpick {
+  border-top: 1px solid var(--subline);
+  justify-content: center;
+  margin-top: 3px;
+  padding-top: 3px;
+}
+.drawbar .barcolor i {
+  box-shadow: inset 0 0 0 1px #8093b080;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+}
+.drawbar .barwidth {
+  font-size: var(--t13);
+}
+.drawbar [aria-expanded="true"] {
+  background: var(--tint);
+}
+.drawbar .ic:disabled {
+  opacity: 0.4;
+}
+.drawbar .colorpanel {
+  width: 272px;
+  max-width: 100%;
+  margin-top: 3px;
+}
+.unseen {
+  z-index: 4;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--icon);
+  border-radius: 9px;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: var(--t13);
+  font-weight: 500;
+  display: inline-flex;
+  position: absolute;
+  top: 8px;
+  right: 84px;
+}
+@media (max-width: 760px) {
+  dialog.side, dialog.side.left {
+    border-width: 1px 0 0;
+    width: 100%;
+    max-height: 56dvh;
+    margin: auto 0 0;
+  }
+  .drawbar {
+    top: auto;
+    bottom: 36px;
+    right: auto;
+    left: 50%;
+    transform: translate(-50%);
+  }
+  .drawbar .ic {
+    width: 40px;
+    height: 40px;
+  }
+  .drawbar .colorpanel {
+    width: auto;
+  }
+  .unseen {
+    top: auto;
+    bottom: 36px;
+    right: 76px;
+    min-height: 40px;
+  }
+}
+/* Two more tools than before: closer together, so the colour button still fits. */
+.draw {
+  gap: 1px;
+  padding-block: 6px;
+}
+/* The chart library builds its panes with a table; the lines of our own tables do not belong there. */
+.plot td {
+  border: 0;
+}

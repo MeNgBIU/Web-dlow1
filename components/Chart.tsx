@@ -30,8 +30,9 @@ import {
   Undo2,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
+import { paintOf } from "@/lib/chartLook";
 import { Drawings, keyOf, mark, type Old, type Scope } from "@/lib/drawings";
 import { createEngine, DEFAULT_TOOLS, type ChartOptions, type Engine, type ToolState } from "@/lib/chartEngine";
 import { demoBars, fmt, INTERVALS, inkOn, load, mergeBars, mt5Get, save, signed, SYMBOLS, type Bar, type Quote, type Session } from "@/lib/data";
@@ -41,11 +42,14 @@ import type { Tick } from "@/lib/market/protocol";
 import { warningOf } from "@/lib/feedWarning";
 import { closesIn, MarketFeed, stateOf, type Candles, type Feed } from "@/lib/marketFeed";
 import type { ChartTheme } from "@/lib/themes";
+import { AppearanceSettings, DrawingBar, DrawingSettings, SymbolSettings } from "./ChartStyle";
+import { Segments } from "./Parts";
 import { frameName, TimeframeList, useFavorites, useFit } from "./Timeframes";
 import { Asset, DrawIcon, Modal, type T } from "./ui";
+import { useLook } from "./useLook";
 
-const TOOLS = ["cross", "trend", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear"];
-const DEFAULT_OPTIONS: ChartOptions = { style: "candle", grid: true, zone: 7, volume: true, sma: false, ema: false };
+const TOOLS = ["cross", "trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear"];
+const DEFAULT_OPTIONS: ChartOptions = { style: "candle", zone: 7, volume: true, sma: false, ema: false };
 // Range button, timeframe, bars to show
 const RANGES: [string, string, number][] = [
   ["1D", "15m", 96],
@@ -154,6 +158,8 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const names = [
     t("ទ្រនិច", "Crosshair"),
     "Trend Line",
+    t("កាំរស្មី (Ray)", "Ray"),
+    t("ព្រួញ", "Arrow"),
     "Horizontal Line",
     "Vertical Line",
     "Fibonacci Retracement",
@@ -178,7 +184,11 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const [updated, setUpdated] = useState(0);
   const [choices, setChoices] = useState<string[]>([]);
   const [picked, setPicked] = useState(0); // bumps after the user resolves an ambiguous broker symbol
-  const themeRef = useRef(theme);
+  const [look, setLook] = useLook(workspace);
+  const paint = useMemo(() => paintOf(look, theme), [look, theme]);
+  const paintRef = useRef(paint);
+  const [part, setPart] = useState<"general" | "symbol" | "scene">("general"); // of the chart settings
+  const who = workspace ?? "?";
   const plot = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const textDone = useRef<(s: string) => void>(() => {});
@@ -254,14 +264,18 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   }, [native]);
 
   useEffect(() => {
-    themeRef.current = theme;
-    engine.current?.recolor(theme);
-  }, [theme]);
+    paintRef.current = paint;
+    engine.current?.recolor(paint); // the same chart, view and price stream
+  }, [paint]);
   const askText = (done: (s: string) => void) => {
     textDone.current = done;
     setDialog("text");
   };
   const closeDialog = () => setDialog("");
+  const openSettings = (p: typeof part = "general") => {
+    setPart(p);
+    setDialog("settings");
+  };
 
   useEffect(() => {
     setOpts(load("options", DEFAULT_OPTIONS));
@@ -308,11 +322,12 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           setHover,
           askText,
           () => setDialog("storage"),
-          themeRef.current,
+          paintRef.current,
           {
             credit: native, // the Credits page and Chart settings name TradingView and link to it
             onEdge: native ? () => market.current?.older() : undefined,
             onValues: setValues,
+            onSettings: () => setDialog("drawing"),
             drawings: board(),
             tf: native ? ntf : tf,
             shutAtWeekends: !["BTCUSD", "ETHUSD"].includes(sym),
@@ -457,6 +472,12 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     closeDialog();
     choose("feed");
   };
+  const selected = tools.drawing;
+  useEffect(() => {
+    if (!selected) setDialog((d) => (d === "drawing" ? "" : d)); // deleted in another tab
+  }, [selected]);
+  // The figures above the candles stay readable when the chart has another background than the website.
+  const legendColors = (paint.theme === theme ? undefined : { "--panel": paint.theme.canvas, "--text": paint.theme.text, "--muted": paint.theme.axis, "--up": paint.theme.up, "--down": paint.theme.down }) as CSSProperties | undefined;
   const left = native && state === "live" && last ? closesIn(ntf, last.time, offset) : null;
   const styles: [ChartOptions["style"], string, ReactNode][] = [
     ["candle", t("ទៀនតម្លៃ", "Candles"), <ChartCandlestick key="c" />],
@@ -539,7 +560,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           </button>
         </div>
         <div className="grow" />
-        <button title="Chart settings" className="ic config" onClick={() => setDialog("settings")}>
+        <button title="Chart settings" className="ic config" onClick={() => openSettings()}>
           <SlidersHorizontal />
         </button>
         <button title="Save PNG" className="ic snap" onClick={() => act("snapshot")}>
@@ -581,10 +602,10 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           </div>
         </div>
         <div className="plotcol">
-          <div className="plotarea">
+          <div className="plotarea" style={{ background: paint.theme.canvas }}>
             <div className={"plot " + (tools.tool === "cross" ? "" : "marking")} ref={plot} />
             {shown && (
-              <div className="legend">
+              <div className="legend" style={legendColors}>
                 <div className={"ohlc " + (up ? "pos" : "neg")}>
                   {(["open", "high", "low", "close"] as const).map((k, i) => (
                     <span key={k}>
@@ -604,7 +625,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                     </span>
                   )}
                   {STUDIES.filter((x) => opts[x.id]).map((x) => (
-                    <span key={x.id} style={{ color: theme[x.lines.at(-1)!.color] }}>
+                    <span key={x.id} style={{ color: paint.theme[x.lines.at(-1)!.color] }}>
                       {x.short} {x.fixed ?? lengthOf(x, opts.lengths)}
                       {values[x.id]?.some((v) => v !== null) && <b> {values[x.id]!.map((v) => (v === null ? "—" : fmt(v, x.id === "rsi" ? 2 : digits))).join("  ")}</b>}
                     </span>
@@ -645,6 +666,15 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 )}
               </div>
             )}
+            {selected && dialog !== "drawing" && (
+              <DrawingBar key={selected.id} t={t} who={who} d={selected} put={(d) => engine.current?.put(d)} remove={() => act("delete")} settings={() => setDialog("drawing")} />
+            )}
+            {!selected && !!tools.unseen && !tools.hidden && tools.tool === "cross" && (
+              <button className="unseen" onClick={() => engine.current?.unhide()} title={t("បង្ហាញគំនូរដែលបានលាក់", "Show hidden drawings")}>
+                <EyeOff size={15} />
+                {tools.unseen} {t("បានលាក់", "hidden")}
+              </button>
+            )}
             {tools.tool !== "cross" && (
               <button className="toolhint" onClick={() => act("tool", "cross")}>
                 {names[TOOLS.indexOf(tools.tool)]}
@@ -663,15 +693,15 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             </button>
             <div className="grow" />
             {!native ? (
-              <Clock zone={opts.zone} onClick={() => setDialog("settings")} />
+              <Clock zone={opts.zone} onClick={() => openSettings()} />
             ) : offset === null ? (
-              <button className="clock" onClick={() => setDialog("settings")}>
+              <button className="clock" onClick={() => openSettings()}>
                 <span>{t("ម៉ោង Server", "Server time")}</span>
               </button>
             ) : (
-              <Clock zone={serverZone ? offset / 3600 : 7} label={serverZone ? "Server" : "UTC+7"} onClick={() => setDialog("settings")} />
+              <Clock zone={serverZone ? offset / 3600 : 7} label={serverZone ? "Server" : "UTC+7"} onClick={() => openSettings()} />
             )}
-            <button title="Settings" className="ic footset" onClick={() => setDialog("settings")}>
+            <button title="Settings" className="ic footset" onClick={() => openSettings()}>
               <Settings2 size={17} />
             </button>
           </div>
@@ -831,8 +861,13 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
         </Modal>
       )}
       {dialog === "settings" && (
-        <Modal title={t("ការកំណត់ក្រាហ្វ", "Chart settings")} close={closeDialog}>
-          <div className="chartset">
+        <Modal side="right" title={t("ការកំណត់ក្រាហ្វ", "Chart settings")} close={closeDialog}>
+          <div className="settabs">
+            <Segments label={t("ផ្នែក", "Section")} value={part} change={setPart} choices={[["general", t("ទូទៅ", "General")], ["symbol", t("ទៀន", "Symbol")], ["scene", t("រូបរាង", "Appearance")]]} />
+          </div>
+          {part === "symbol" && <SymbolSettings t={t} who={who} look={look} change={setLook} site={theme} candles={opts.style === "candle"} />}
+          {part === "scene" && <AppearanceSettings t={t} who={who} look={look} change={setLook} site={theme} />}
+          {part === "general" && <div className="chartset">
             <label>
               <ChartColumn />
               <span>{t("បរិមាណ (Volume)", "Volume")}</span>
@@ -875,13 +910,31 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
               <RotateCcw />
               <span>{t("កំណត់ទិដ្ឋភាពឡើងវិញ", "Reset view")}</span>
             </button>
-          </div>
+          </div>}
         </Modal>
+      )}
+      {dialog === "drawing" && selected && (
+        <DrawingSettings
+          key={selected.id}
+          t={t}
+          who={who}
+          title={names[TOOLS.indexOf(selected.type)] ?? t("គំនូរ", "Drawing")}
+          drawing={selected}
+          side={engine.current?.middle(selected) === "right" ? "left" : "right"}
+          digits={digits}
+          zone={native ? (localZone ?? 0) : opts.zone}
+          frames={native ? [...TIMEFRAMES] : Object.keys(INTERVALS)}
+          preview={(d) => engine.current?.preview(d)}
+          done={(d) => {
+            if (d) engine.current?.put(d);
+            closeDialog();
+          }}
+        />
       )}
       {dialog === "color" && (
         <Modal title={t("ពណ៌គំនូរ", "Drawing color")} close={closeDialog}>
           <div className="choices colors">
-            {[theme.accent, "#e8a221", "#099575", "#ec4759", theme.text, "#865ce0"].map((c) => (
+            {[paint.theme.accent, "#e8a221", "#099575", "#ec4759", paint.theme.text, "#865ce0"].map((c) => (
               <button
                 key={c}
                 aria-label={c}

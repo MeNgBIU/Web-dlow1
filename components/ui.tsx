@@ -6,7 +6,7 @@ import { SYMBOLS } from "@/lib/data";
 export type T = (km: string, en: string) => string;
 
 /** Native modal dialog: close button, Escape and backdrop click all close it. `sheet` rises from the bottom on a phone. */
-export function Modal({ title, close, children, wide = false, sheet = false }: { title: string; close: () => void; children: ReactNode; wide?: boolean; sheet?: boolean }) {
+export function Modal({ title, close, children, wide = false, sheet = false, side }: { title: string; close: () => void; children: ReactNode; wide?: boolean; sheet?: boolean; side?: "left" | "right" }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -21,7 +21,7 @@ export function Modal({ title, close, children, wide = false, sheet = false }: {
   return (
     <dialog
       ref={ref}
-      className={sheet ? "sheet" : wide ? "wide" : ""}
+      className={sheet ? "sheet" : side ? "side " + side : wide ? "wide" : ""}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -98,6 +98,14 @@ export function DrawIcon({ name }: { name: string }) {
           <circle cx="20" cy="4" r="2" />
           <path d="M5.5 18.5l13-13" />
         </>
+      ) : name === "ray" ? (
+        <>
+          <circle cx="5" cy="19" r="2" />
+          <circle cx="13" cy="11" r="2" />
+          <path d="M6.5 17.5l5-5M14.5 9.5L21 3" />
+        </>
+      ) : name === "arrow" ? (
+        <path d="M4 20L20 4M11 4h9v9" />
       ) : name === "cross" ? (
         <path d="M12 2v6m0 8v6M2 12h6m8 0h6M12 12h.01" />
       ) : (

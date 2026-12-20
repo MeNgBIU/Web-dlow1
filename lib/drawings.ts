@@ -1,10 +1,15 @@
 // The drawings of one person (or of the guests of this browser) on one symbol of one price source. They belong to the symbol,
 // never to a timeframe: every timeframe shows the same objects. They are kept in this browser.
 
+import { cleanLooks, type Label, type Style } from "./drawingStyle.ts";
+
 /** t: the trade server's clock in seconds. p: the exact price. Never a pixel and never the number of a candle. */
 export type Point = { t: number; p: number };
-/** `tf` is only a note of where it was made. */
-export type Drawing = { id: string; type: string; points: Point[]; color: string; text?: string; tf?: string };
+/**
+ * `tf` is only a note of where it was made. `style`, `label`, `locked`, `hidden` and `off` came with version 3: without them a drawing
+ * looks and behaves as before. `off` names the timeframes that do not show it.
+ */
+export type Drawing = { id: string; type: string; points: Point[]; color: string; text?: string; tf?: string; style?: Style; label?: Label; locked?: boolean; hidden?: boolean; off?: string[] };
 /** Whose drawings, on which prices. `workspace` is an opaque name, never an email; `source` never holds an MT5 login. */
 export type Scope = { workspace: string; source: string; symbol: string };
 /** Where versions before 2026-12-20 kept the drawings of each timeframe. */
@@ -12,9 +17,9 @@ export type Old = { source: string; frames: string[] };
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 type Change = { id: string; at: number; from: Drawing | null; to: Drawing | null };
-type File = { v: 2; source: string; symbol: string; drawings: Drawing[]; imported: Record<string, string[]> };
+type File = { v: 3; source: string; symbol: string; drawings: Drawing[]; imported: Record<string, string[]> };
 
-const TYPES = ["trend", "level", "vline", "fib", "rect", "brush", "text", "measure"];
+const TYPES = ["trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure"];
 const HISTORY = 50; // steps of undo
 const OWNERS = "atc:drawings:old-owners";
 export const keyOf = (s: Scope) => ["atc:drawings:v2", s.workspace, s.source, s.symbol].join(":");
@@ -31,6 +36,9 @@ export function mark(text: string) {
   }
   return (a >>> 0).toString(36) + (b >>> 0).toString(36);
 }
+
+/** Whether a drawing is shown on this timeframe. */
+export const shownOn = (d: Drawing, tf?: string) => !d.hidden && !(tf && d.off?.includes(tf));
 
 /** Something this version can put on a chart exactly. */
 function usable(d: any): boolean {
@@ -94,15 +102,16 @@ export class Drawings {
       file = raw && JSON.parse(raw);
     } catch {}
     const all: any[] = Array.isArray(file?.drawings) ? file.drawings : [];
-    this.list = all.filter((d) => usable(d) && typeof d.id === "string");
+    this.list = all.filter((d) => usable(d) && typeof d.id === "string").map(cleanLooks);
     this.imported = file?.imported && typeof file.imported === "object" ? file.imported : {};
-    this.damaged = !!raw && (file?.v !== 2 || !Array.isArray(file.drawings) || this.list.length < all.length);
+    // Version 2 has the same objects without the new fields, so it is read as it is and written as version 3 with the next change.
+    this.damaged = !!raw && (![2, 3].includes(file?.v) || !Array.isArray(file.drawings) || this.list.length < all.length);
   }
 
   private write(): boolean {
     if (!this.scope) return true;
     if (!this.store) return !(this.unsaved = true);
-    const file: File = { v: 2, source: this.scope.source, symbol: this.scope.symbol, drawings: this.list, imported: this.imported };
+    const file: File = { v: 3, source: this.scope.source, symbol: this.scope.symbol, drawings: this.list, imported: this.imported };
     try {
       if (this.damaged && this.raw) this.store.setItem(this.key + ":damaged", this.raw); // never write over what cannot be read
       const raw = JSON.stringify(file);
@@ -204,7 +213,7 @@ export class Drawings {
           const id = ["old", tf, look, n].join("-");
           if (done.has(id)) continue; // taken over before; it may have been moved or deleted since
           done.add(id);
-          add.push({ ...item, id, tf });
+          add.push(cleanLooks({ ...item, id, tf }));
         }
         imported[tf] = [...done];
       }
