@@ -2,10 +2,11 @@
 import { Analytics, clock, RefreshButton, StatusPill, tone } from "./Analytics";
 import { BrokerLogo, Picker, TypeBadge, type Choice } from "./BrokerParts";
 import History, { DealRow, type Deal } from "./History";
+import { MetricCard, MetricCards, metricState } from "./MetricCard";
 import { dayName, Fold, MONTHS_KM, Segments, useMedia } from "./Parts";
 import { selfProblem } from "./SelfConnect";
-import { CalendarDays, ChevronLeft, ChevronRight, List, NotebookPen, Plus, PlugZap, RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight, List, NotebookPen, Plus, PlugZap, RefreshCw, Scale, Target, TrendingDown, TrendingUp, TrendingUpDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { dailyTotals, khDate, load, mt5Get, mt5Post, save, sessionOf, signed, type Session } from "@/lib/data";
 import { dayCosts, journalStats, shortMoney } from "@/lib/pnlView";
 import type { AccountView, Pnl } from "@/lib/status";
@@ -265,19 +266,12 @@ export default function Calendar({
   const shownNet = period === "month" ? net : total;
   const rate = online ? pnl?.totals.winRate : mt5 ? null : journal.winRate;
   const factor = online ? pnl?.totals.profitFactor : mt5 ? null : journal.profitFactor;
-  const tiles: [label: string, value: ReactNode, unknown: boolean, cls?: string][] = [
-    [
-      period === "month" ? t("ចំណេញខាតប្រចាំខែ", "Monthly Net P&L") : period === "year" ? t("ចំណេញខាតប្រចាំឆ្នាំ", "Yearly Net P&L") : t("ចំណេញខាតក្នុងចន្លោះនេះ", "Net P&L for this range"),
-      <>
-        {signed(shownNet)} <small>{unit}</small>
-      </>,
-      period === "month" ? waiting : unknown,
-      tone(shownNet),
-    ],
-    [t("អត្រាឈ្នះ", "Win Rate"), rate == null ? "—" : rate + "%", unknown],
-    online ? [t("ការជួញដូរសរុប", "Total Trades"), pnl?.totals.trades ?? 0, unknown] : [mt5 ? t("ប្រតិបត្តិការ", "Deals") : t("កំណត់ត្រា", "Entries"), rows.length, waiting],
-    ["Profit Factor", factor ?? "—", unknown],
-  ];
+  const noNet = period === "month" ? waiting : unknown;
+  // Missing figures that are still on their way. After a failure, or without an open MT5 session, nothing is coming: a dash, not a loading bar.
+  const asking = !offline && !!from && !!to && from <= to;
+  const statsComing = online ? asking && (!pnl || busy) : sync === "loading";
+  const netComing = online && period === "month" ? asking && (busy || (sync === "loading" && (!account || account.live))) : statsComing;
+  const coming = t("កំពុងទាញទិន្នន័យ…", "Syncing…");
 
   // What the chart draws: the days of a month, or the months of a longer period. An unknown month is left out, not drawn as zero.
   const long = period === "year" || (period === "range" && (Date.parse(range.to) - Date.parse(range.from)) / 864e5 > 62);
@@ -513,14 +507,27 @@ export default function Calendar({
             )}
       </div>
 
-      <div className="stats">
-        {tiles.map(([label, value, none, cls]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <b className={none ? "" : cls || ""}>{none ? "—" : value}</b>
-          </div>
-        ))}
-      </div>
+      <MetricCards>
+        <MetricCard
+          icon={noNet || !shownNet ? TrendingUpDown : shownNet > 0 ? TrendingUp : TrendingDown}
+          label={period === "month" ? t("ចំណេញខាតប្រចាំខែ", "Monthly Net P&L") : period === "year" ? t("ចំណេញខាតប្រចាំឆ្នាំ", "Yearly Net P&L") : t("ចំណេញខាតក្នុងចន្លោះនេះ", "Net P&L for this range")}
+          value={noNet ? null : signed(shownNet)}
+          unit={unit}
+          state={metricState(shownNet)}
+          loading={netComing}
+          loadingText={coming}
+        />
+        <MetricCard icon={Target} color="purple" label={t("អត្រាឈ្នះ", "Win Rate")} value={unknown || rate == null ? null : rate + "%"} loading={unknown && statsComing} loadingText={coming} />
+        <MetricCard
+          icon={ChartNoAxesColumnIncreasing}
+          color="blue"
+          label={online ? t("ការជួញដូរសរុប", "Total Trades") : mt5 ? t("ប្រតិបត្តិការ", "Deals") : t("កំណត់ត្រា", "Entries")}
+          value={unknown ? null : online ? (pnl?.totals.trades ?? 0) : rows.length}
+          loading={statsComing}
+          loadingText={coming}
+        />
+        <MetricCard icon={Scale} color="amber" label="Profit Factor" value={unknown ? null : (factor ?? null)} loading={unknown && statsComing} loadingText={coming} />
+      </MetricCards>
 
       {part === "history" && (
         <History

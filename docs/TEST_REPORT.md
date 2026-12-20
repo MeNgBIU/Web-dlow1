@@ -1,3 +1,25 @@
+# Test report: coloured P&L cards, 2026-12-20 19:42
+
+On a copy with temporary databases. Accounts are SIMULATED, journal entries invented, the chart uses the FIXTURE.
+
+| Check | Result |
+|---|---|
+| Type check, production build | PASS |
+| `npm test`, `test:api` | PASS, 111/111 and 30/30 |
+| `test:mt5`, `test:ui` | PASS, 29/29 + 27/27 and 20/20 (two new tests), SIMULATED |
+| `test:market-ui` | PASS, 18/18, FIXTURE |
+| `test:market` | NOT RUN, no market data code changed |
+| Positive, negative and zero month: colour, icon, value, unit | PASS |
+| Win rate, trades and profit factor equal to the server's answer | PASS, SIMULATED |
+| Month, Year, Range, USD / USC, MT5 account to journal and back | PASS |
+| Waiting, refused request: loading bar, then "—", no figure and no loss colour | PASS |
+| 1920, 1440, 1240, 1024 (four), 768, 430, 390, 360 (two), 320 (one); Khmer and English; also with -12,345,678.90: nothing cut off, one height | PASS |
+| Reduced motion | PASS |
+| Midnight and Emerald themes | Looked at in pictures; contrast calculated, value 6.5:1 or more |
+| Real Lirunex account, physical phones | NOT TESTED |
+
+After the first full run only the 320 pixel layout changed; type check, build and `test:ui` were run again, `test:market-ui` once on the final code.
+
 # Test report: one Dashboard for everyone, 2026-12-20 18:50
 
 | Check | Result |

@@ -3,6 +3,20 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 19:42: coloured cards for the four P&L figures (owner's request and reference picture)
+
+- The four figures of the P&L page (Calendar, Trade history and Analytics share them) are now cards with an icon, a soft colour and a large value. Frontend only: the calculations, server, database, sync and connector were not touched.
+- `components/MetricCard.tsx` (new): icon, label, value, unit, colour, positive / negative / neutral, loading, not available. `null` is shown as "—", never as zero, and a missing result is grey, not red.
+- Net P&L takes its colour and icon from the result itself: above zero green, below zero red, zero grey. Win Rate purple, trades blue, Profit Factor amber. Teal, cyan, indigo, orange, emerald, rose and slate are ready and not used yet.
+- **New:** a loading bar while figures are on their way. After a failure, or when no MT5 session is open, a dash as before.
+- Colours are the ones in the owner's text. They differ a little from the picture (the red there is darker). The two dark themes make their own tones from one colour each; the owner's text did not name any.
+- The layout follows the room beside the menu: four, two (tablet and phone) or one (320 pixels) beside each other, always one height.
+- **To know:** contrast of the amber icon on its square is 2.86:1 with the given colours, a little under the 3:1 advised for icons. The label beside it says the same, so it was kept.
+- Files: `components/{MetricCard,Calendar}.tsx`, `app/sections.css`, `tests/ui.test.mjs` (two new tests). Pictures: `docs/screenshots/pnl-cards/` (invented journal entries and SIMULATED accounts; with the reference: `reference-and-result.jpg`).
+- Tests: `TEST_REPORT.md`. Not seen with the real Lirunex account or on a physical phone. Committed on branch `dlowfinancial-pnl-cards`, not pushed. **3010 is not rebuilt and still shows the old figures**; the dev site on 3000 has the cards.
+- **Codex review prompt:** review the commit "Coloured cards for the P&L figures" on branch `dlowfinancial-pnl-cards` against `AGENTS.md`. Look for: a figure that differs from before for the same data; a missing or failed result shown as zero, as a loss or as loading for ever;
+  a wrong colour, icon or currency after changing the account, month, year, range or currency; a value or unit cut off; a style another page used. Report file, line and a way to reproduce. Do not edit code.
+
 ## 2026-12-20 18:52: first closed trades of the real Lirunex demo account, and its server clock
 
 - Signed in again at 18:32 (the refusal of 18:23, `terminal-unavailable`, did not come back). 41 deals: the deposit and 20 closed `BTCUSD.std` trades, all losses, net -9,586.00 USD, no commission or swap reported.

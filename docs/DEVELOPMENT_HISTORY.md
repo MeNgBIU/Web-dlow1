@@ -44,3 +44,4 @@ handover log and file dates.
 | 2026-12-20 17:51 | Roles ADMIN and USER made clear, `/admin/login` and admin dashboard, pilot and production mode, controlled test of one real account, owner guide |
 | 2026-12-20 18:00 | Pilot site restarted with it |
 | 2026-12-20 18:50 | The same Dashboard for guests and members; banner greets by name; trading figures only on the P&L pages. On 3010 since 2026-12-20 19:13 |
+| 2026-12-20 19:42 | Coloured cards for the four P&L figures (`MetricCard`), with loading and not-available states; calculations unchanged |

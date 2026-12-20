@@ -224,6 +224,108 @@ test("connect a simulated MT5 account in the form, then read its P&L", { skip },
   await p.close();
 });
 
+/** The four cards: colour, label and value with its unit. */
+const CARDS = `[...document.querySelectorAll(".metric")].map((m) => [m.dataset.color, m.querySelector(":scope > small").textContent, m.querySelector("b").innerText.replace(/\\s+/g, " ").trim()].join("|"))`;
+const HERE = new Date(Date.now() + 252e5).toISOString().slice(0, 7); // this month in Cambodia
+const monthBefore = (n) => new Date(Date.UTC(+HERE.slice(0, 4), +HERE.slice(5) - 1 - n, 1)).toISOString().slice(0, 7);
+
+test("the P&L cards take their colour and icon from the real result, in every period and account", { skip }, async () => {
+  const fields = new URLSearchParams({ email: "cards@example.test", name: "Cards", password: "a-long-test-phrase-9" });
+  const r = await fetch(BASE + "/account/register", { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: fields });
+  const cookie = r.headers.get("set-cookie").split(";")[0];
+  // This month ends above zero, the month before below zero, the one before that has nothing.
+  for (const [id, date, amount] of [["a", HERE + "-01", 120], ["b", HERE + "-01", -20], ["c", monthBefore(1) + "-10", -75.5]]) {
+    const put = await fetch(BASE + "/api/entries", { method: "POST", headers: { Cookie: cookie, Origin: BASE, "Content-Type": "application/json", "x-angkor": "editor" }, body: JSON.stringify({ id, kind: "trade", title: "test", date, amount, currency: "USD" }) });
+    assert.equal(put.status, 200);
+  }
+  const p = await browser.page(BASE, { cookie, hash: "calendar" });
+  const icon = `document.querySelector(".metricicon svg").getAttribute("class")`;
+  await p.until(`/\\+100\\.00/.test(document.querySelector(".stats").innerText)`);
+  assert.deepEqual(await p.ev(CARDS), ["positive|Monthly Net P&L|+100.00 USD", "purple|Win Rate|50%", "blue|Entries|2", "amber|Profit Factor|6"]);
+  assert.match(await p.ev(icon), /trending-up(?!-down)/);
+  await p.click('button[aria-label="Previous month"]');
+  await p.until(`/-75\\.50/.test(document.querySelector(".stats").innerText)`);
+  assert.deepEqual(await p.ev(CARDS), ["negative|Monthly Net P&L|-75.50 USD", "purple|Win Rate|0%", "blue|Entries|1", "amber|Profit Factor|0"]);
+  assert.match(await p.ev(icon), /trending-down/);
+  await p.click('button[aria-label="Previous month"]');
+  await p.until(`/0\\.00/.test(document.querySelector(".metric b").innerText) && document.querySelector(".metric").dataset.color === "neutral"`);
+  assert.deepEqual(await p.ev(CARDS), ["neutral|Monthly Net P&L|0.00 USD", "purple|Win Rate|—", "blue|Entries|0", "amber|Profit Factor|—"]);
+  assert.match(await p.ev(icon), /trending-up-down/);
+  await p.click(".segments button", "USC");
+  await p.until(`/USC/.test(document.querySelector(".metric b").innerText)`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+
+  // The simulated MT5 account of the test before, its periods, and the change to the journal and back.
+  const q = await browser.page(BASE, { cookie: owner, hash: "calendar/2026-12-08" });
+  await q.until(`/\\+16\\.50/.test(document.querySelector(".stats").innerText) && !document.querySelector(".metricwait")`);
+  const month = await q.ev(CARDS);
+  assert.deepEqual([month[0], month[1].split("|")[1], month[2].split("|")[1]], ["positive|Monthly Net P&L|+16.50 USD", "Win Rate", "Total Trades"]);
+  const figures = await (await fetch(BASE + "/api/mt5/accounts", { headers: { Cookie: owner } })).json();
+  const id = figures.accounts.find((a) => a.provider === "self-hosted").id;
+  const { pnl } = await (await fetch(BASE + "/api/mt5/pnl?account=" + id + "&from=2026-12-01&to=2026-12-31", { headers: { Cookie: owner } })).json();
+  assert.deepEqual(month.slice(1).map((x) => x.split("|")[2]), [pnl.totals.winRate + "%", String(pnl.totals.trades), String(pnl.totals.profitFactor)], "the server's own figures");
+  await q.click(".period button", "Year");
+  await q.until(`document.querySelector(".metric > small").textContent === "Yearly Net P&L" && /\\+16\\.50/.test(document.querySelector(".metric b").innerText)`);
+  await q.click(".period button", "Range");
+  await q.until(`document.querySelector(".metric > small").textContent === "Net P&L for this range" && !document.querySelector(".metric[data-empty]")`);
+  await q.click(".period button", "Month");
+  await q.click(".pickerbutton");
+  await q.click('[role="option"]', "Manual journal");
+  await q.until(`document.querySelectorAll(".metric > small")[2].textContent === "Entries"`);
+  await q.click(".pickerbutton");
+  await q.click('[role="option"]', "SIM-Lirunex-Demo2");
+  await q.until(`/\\+16\\.50/.test(document.querySelector(".stats").innerText)`);
+  await q.click(".topbar .lang");
+  await q.until(`document.querySelector(".metric > small").textContent === "ចំណេញខាតប្រចាំខែ"`);
+  assert.deepEqual(await q.ev(`[...document.querySelectorAll(".metric > small")].map((x) => x.textContent)`), ["ចំណេញខាតប្រចាំខែ", "អត្រាឈ្នះ", "ការជួញដូរសរុប", "Profit Factor"]);
+  assert.deepEqual(q.errors, []);
+  await q.close();
+});
+
+test("the P&L cards: a loading bar while waiting, a dash after a failure, four, two or one beside each other, nothing cut off", { skip }, async () => {
+  const p = await browser.page(BASE, { cookie: owner, hash: null });
+  // The answers for the figures are held back, then refused, then let through.
+  await p.s("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.gate = "hold"; const real = window.fetch; window.fetch = async (u, o) => {
+      if (/mt5\\/(pnl|cloud|deals)|deals\\?/.test(String(u))) { while (window.gate === "hold") await new Promise((r) => setTimeout(r, 30)); if (window.gate === "fail") throw TypeError("offline"); }
+      return real(u, o);
+    };`,
+  });
+  await p.open("/#calendar/2026-12-08");
+  await p.until(`document.querySelectorAll(".metricwait").length === 4`);
+  assert.equal(await p.ev(`document.querySelector(".metric").dataset.color + document.querySelectorAll('.metric[aria-busy="true"] [aria-label]').length`), "neutral4");
+  assert.doesNotMatch(await p.ev(`document.querySelector(".stats").innerText`), /\d/, "no figure before there is one");
+  const high = `Math.round(document.querySelector(".metric").getBoundingClientRect().height)`;
+  const before = await p.ev(high);
+  await p.ev(`window.gate = "fail"`);
+  await p.until(`!document.querySelector(".metricwait")`);
+  assert.deepEqual((await p.ev(CARDS)).map((x) => x.split("|")[2]), ["—", "—", "—", "—"]);
+  assert.equal(await p.ev(`document.querySelector(".metric").dataset.color`), "neutral", "a missing result is not a loss");
+  await p.ev(`window.gate = "open"`);
+  await p.open("/?again#calendar/2026-12-08");
+  await p.ev(`window.gate = "open"`);
+  await p.until(`/\\+16\\.50/.test(document.querySelector(".stats").innerText) && !document.querySelector(".metricwait")`);
+  assert.equal(await p.ev(high), before, "the card does not jump when the value arrives");
+  const CUT = `[...document.querySelectorAll(".metric")].flatMap((m) => { const b = m.getBoundingClientRect(); return [...m.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > b.right || r.left < b.left || r.bottom > b.bottom || e.scrollWidth > e.clientWidth + 1 && e.clientWidth; }).map((e) => e.tagName + " " + e.textContent); })`;
+  for (const lang of ["en", "km"]) {
+    if (lang === "km") await p.click(".topbar .lang");
+    for (const [width, columns] of [[1920, 4], [1440, 4], [1240, 4], [1024, 4], [768, 2], [430, 2], [390, 2], [360, 2], [320, 1]]) {
+      await p.size(width);
+      await p.until(`innerWidth === ${width}`);
+      // A very long amount, put in the page only: no simulated account has one.
+      for (const amount of ["+16.50", "-12,345,678.90"]) {
+        await p.ev(`document.querySelector(".metric b > span").textContent = "${amount}"; new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+        const at = lang + " " + width + " " + amount;
+        assert.deepEqual(await p.ev(CUT), [], at);
+        assert.equal(await p.ev(`new Set([...document.querySelectorAll(".metric")].map((m) => Math.round(m.getBoundingClientRect().left))).size`), columns, at);
+        assert.equal(await p.ev(`new Set([...document.querySelectorAll(".metric")].map((m) => Math.round(m.getBoundingClientRect().height))).size`), 1, at + ": one height");
+      }
+    }
+  }
+  await p.close();
+});
+
 test("the dashboard is the same page for everyone; only the heading and the button of the banner change", { skip }, async () => {
   const name = "Sok <b>Dara</b>"; // shown as it is written, never as a tag
   const fields = new URLSearchParams({ email: "banner@example.test", name, password: "a-long-test-phrase-9" });

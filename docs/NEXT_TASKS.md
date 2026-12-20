@@ -2,6 +2,11 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Coloured P&L cards (2026-12-20 19:42)
+
+1. Done: committed on branch `dlowfinancial-pnl-cards`. **Owner:** look at the cards, then approve the merge into `main`.
+2. **Owner approval:** backup, build and restart of 3010. A restart ends the open MT5 session, so do it together with the time zone step below.
+
 ## Now: clock of the Lirunex server (2026-12-20 18:52)
 
 1. Open: the first scheduled sync with the real demo account (after signing in, close all pages of the site for 15 to 20 minutes).
