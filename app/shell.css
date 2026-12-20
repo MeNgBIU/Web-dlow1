@@ -9,6 +9,7 @@
   color: var(--text);
   grid-template: var(--height) minmax(0, 1fr) / var(--nav) minmax(0, 1fr);
   display: grid;
+  position: relative;
   overflow: hidden;
 }
 .brand {
@@ -42,6 +43,13 @@
   min-width: 0;
   padding: 0 24px;
   display: flex;
+}
+/* The menu already says Dashboard; the heading stays for screen readers. */
+.home .topbar h1 {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
 }
 .topbar h1 {
   text-overflow: ellipsis;
@@ -116,14 +124,14 @@
   overflow: hidden auto;
 }
 .sidebar small {
-  color: var(--muted);
+  color: var(--icon);
   white-space: nowrap;
   padding: 16px 12px 4px;
   font-size: var(--t12);
   font-weight: 500;
 }
 .sidebar :is(a, button) {
-  color: var(--icon);
+  color: var(--text);
   white-space: nowrap;
   border-radius: var(--rc);
   justify-content: flex-start;
@@ -159,6 +167,38 @@
 .fold .brand {
   justify-content: center;
   padding: 0;
+}
+/* A small round button on the edge of the menu folds it. */
+.collapse {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  z-index: 3;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  position: absolute;
+  top: calc(var(--height) / 2 - 13px);
+  left: calc(var(--nav) - 13px);
+}
+.collapse:after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.collapse:hover {
+  border-color: var(--stroke);
+  color: var(--focus);
+  box-shadow: var(--lift);
+}
+.collapse svg {
+  transition: transform var(--slow) var(--ease);
+}
+.fold .collapse svg {
+  transform: rotate(180deg);
+}
+.full .collapse {
+  display: none;
 }
 /* Folded: the name does not fit, so its first letter stands for it. The full name stays for screen readers. */
 .fold .brand b {
@@ -251,7 +291,7 @@
     justify-content: center;
     padding: 0;
   }
-  .sidebar .collapse {
+  .collapse {
     display: none;
   }
   .searchbox {
@@ -290,17 +330,26 @@
     letter-spacing: -0.02em;
     font-size: var(--t16);
   }
-  .home .topbar h1 {
-    clip-path: inset(50%);
-    position: absolute;
-  }
   .topbar {
     gap: 4px;
     padding: 0 8px 0 16px;
   }
   .sidebar,
+  .collapse,
   .searchbox,
   .topbar .wide {
+    display: none;
+  }
+  /* The dashboard has room for search and the profile, as on a computer. */
+  .home .topbar :is(.searchbox, .wide) {
+    background: none;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: inline-flex;
+  }
+  .home .searchbox :is(span, kbd) {
     display: none;
   }
   .topbar .primary {

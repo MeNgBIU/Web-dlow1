@@ -44,7 +44,7 @@ const fakeServer = createServer(async (req, res) => {
   const p = url.pathname;
   if (p === "/known-mt-servers/5/search") {
     const q = (url.searchParams.get("query") || "").toLowerCase();
-    return send(200, q.includes("lirunex") ? { "Lirunex Limited": ["Lirunex-Demo", "Lirunex-Live"] } : {});
+    return send(200, q.includes("lirunex") ? { "Lirunex Limited": ["Lirunex-Demo", "Lirunex-Live"], "Exness Technologies Ltd": ["Exness-MT5Trial8"] } : {});
   }
   if (p === "/users/current/accounts" && req.method === "POST") {
     const body = JSON.parse(raw);
@@ -306,6 +306,8 @@ test("broker: guest and bad input refused; servers only from the provider direct
   const u = cookie("trader-x");
   const dir = await (await call("/api/broker/servers?q=lirunex", u)).json();
   assert.deepEqual(dir.brokers, [{ broker: "Lirunex Limited", servers: [{ name: "Lirunex-Demo", type: "demo" }, { name: "Lirunex-Live", type: "real" }] }]);
+  const other = await postJson("/api/broker/connect", u, { broker: "Exness Technologies Ltd", server: "Exness-MT5Trial8" }, "broker-connect");
+  assert.deepEqual([other.status, (await other.json()).error], [403, "broker-unsupported"]);
   const bad = await postJson("/api/broker/connect", u, { broker: "Lirunex Limited", server: "Lirunex-Made-Up" }, "broker-connect");
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).error, "unknown-server");
@@ -410,4 +412,18 @@ test("broker: a connection that can trade is blocked and removed; abandoned conn
   db.close();
   await postJson("/api/broker/connect", d, { broker: "Lirunex Limited", server: "Lirunex-Demo" }, "broker-connect");
   assert.ok(fake.deletes.includes(pending.id), "expired pending connection released");
+});
+
+test("broker: an account that turns out to belong to another broker is refused and released", async () => {
+  const e = cookie("trader-e");
+  const pick = { broker: "Lirunex Limited", server: "Lirunex-Demo" };
+  await postJson("/api/broker/connect", e, pick, "broker-connect");
+  await postJson("/api/broker/connect", e, pick, "broker-connect");
+  const acc = [...fake.accounts.values()].at(-1);
+  acc.state = "DEPLOYED";
+  acc.connectionStatus = "CONNECTED";
+  acc.info = { broker: "Exness Technologies Ltd", currency: "USD", login: 888001, type: "ACCOUNT_TRADE_MODE_DEMO", tradeAllowed: false, investorMode: true };
+  const v = await (await postJson("/api/broker/verify", e, {}, "broker-connect")).json();
+  assert.deepEqual([v.connection.state, v.connection.error], ["blocked", "broker-unsupported"]);
+  assert.ok(fake.deletes.includes(acc.id), "provider account released");
 });

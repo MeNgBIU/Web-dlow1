@@ -11,6 +11,7 @@ export type Status =
   | "vps-offline"
   | "broker-error"
   | "unsupported-server"
+  | "unsupported-broker"
   | "disconnected";
 
 export const STATUS_TEXT: Record<Status, { km: string; en: string; tone: "good" | "bad" | "wait" }> = {
@@ -25,6 +26,7 @@ export const STATUS_TEXT: Record<Status, { km: string; en: string; tone: "good" 
   "vps-offline": { km: "VPS មិនឆ្លើយតប", en: "VPS Offline", tone: "bad" },
   "broker-error": { km: "បញ្ហាពី Broker", en: "Broker Error", tone: "bad" },
   "unsupported-server": { km: "Server មិនគាំទ្រ", en: "Unsupported Server", tone: "bad" },
+  "unsupported-broker": { km: "Broker លែងគាំទ្រ", en: "Unsupported Broker", tone: "wait" },
   disconnected: { km: "បានផ្ដាច់", en: "Disconnected", tone: "wait" },
 };
 

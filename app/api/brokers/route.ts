@@ -1,5 +1,7 @@
 // Public broker listings. Anyone can read published cards; only the configured publisher can change them.
+// Only open brokers (lib/mt5Brokers.ts) are listed or saved. Stored cards of other brokers are kept in the database, unseen.
 import { ACCENTS, httpsHost, PLATFORMS, type Broker } from "@/lib/brokers";
+import { brokerOpen } from "@/lib/mt5Brokers";
 import { isOwner, sameOrigin, userFrom } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
@@ -12,7 +14,7 @@ export async function GET(req: Request) {
   const user = userFrom(req);
   const owner = isOwner(user);
   const db = getDb();
-  const rows = (db.prepare("SELECT * FROM brokers ORDER BY created DESC").all() as unknown as Row[]).map(toBroker);
+  const rows = (db.prepare("SELECT * FROM brokers ORDER BY created DESC").all() as unknown as Row[]).filter((r) => brokerOpen(r.name)).map(toBroker);
   const personal = user ? db.prepare("SELECT 1 FROM entries WHERE user = ? AND kind = 'broker' LIMIT 1").get(user.id) : null;
   return json({
     brokers: owner ? rows : rows.filter((b) => b.published && httpsHost(b.url)),
@@ -58,6 +60,7 @@ export async function POST(req: Request) {
   const accent = ACCENTS.includes(b.accent) ? b.accent : "blue";
   const published = b.published === true;
   if (!name) return json({ error: "name" }, 400);
+  if (!brokerOpen(name)) return json({ error: "broker-unsupported" }, 400);
   if ((url || published) && !httpsHost(url)) return json({ error: "url" }, 400);
   if (b.prior) {
     const row = find(b.prior.id);

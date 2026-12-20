@@ -7,7 +7,7 @@ import datetime as dt
 import time
 from types import SimpleNamespace as NS
 
-A, B, R = "SIM-Lirunex-Demo", "SIM-Exness-Demo", "SIM-Exness-Real"
+A, B, R = "SIM-Lirunex-Demo", "SIM-Lirunex-Demo2", "SIM-Lirunex-Real"
 CLOCK = {A: 2, B: 0, R: 0}  # server clock in winter, hours ahead of UTC (A: "NY+7", B and R: "UTC")
 
 

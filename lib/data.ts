@@ -36,7 +36,7 @@ export const mt5Post = (action: string, body: unknown) =>
   fetch("/api/mt5/" + action, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", "X-Angkor": "mt5-connect" }, body: JSON.stringify(body) });
 /** The owner's self-hosted connector reads account history only, so it has no chart prices. */
 export const hasCharts = (s: Session | null) => !!s && s.provider !== "self-hosted";
-export type Source = "public" | "mt5" | "demo";
+export type Source = "public" | "native" | "mt5" | "demo";
 
 export const INTERVALS: Record<string, number> = {
   "1m": 60,
@@ -66,7 +66,7 @@ export const SYMBOLS: Record<string, [string, string, string, number, number, nu
   ETHUSD: ["Ether / U.S. Dollar", "eth", "us", 3428.13, -1.2, 2],
 };
 export const DEFAULT_WATCHLIST = Object.keys(SYMBOLS).slice(0, 7);
-export const ROUTES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings"] as const;
+export const ROUTES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings", "credits"] as const;
 export type Route = (typeof ROUTES)[number];
 /** The page and its detail from the address: "#calendar/2026-12-18". An unknown address opens the dashboard. */
 export function routeOf(hash: string): { route: Route; detail: string } {

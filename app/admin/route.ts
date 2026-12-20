@@ -4,6 +4,7 @@ import { formFromHere, isAdmin, userFrom } from "@/lib/server/auth";
 import { audit, getDb } from "@/lib/server/db";
 import { html, page, say } from "@/lib/server/html";
 import { endLease, workerState } from "@/lib/server/mt5host";
+import { brokerOpen } from "@/lib/mt5Brokers";
 import { limits } from "@/lib/server/sync";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
   const history = Object.fromEntries(all("SELECT result, COUNT(*) AS n FROM sync_history WHERE finished > ? GROUP BY result", day).map((r) => [r.result, r.n]));
   const jobs = all("SELECT * FROM sync_jobs ORDER BY state DESC, priority, created LIMIT 50");
   const failed = all("SELECT * FROM sync_history WHERE result IN ('failed', 'partial') ORDER BY finished DESC LIMIT 15");
-  const registry = all("SELECT * FROM broker_registry ORDER BY status, name");
+  const registry = all("SELECT name FROM broker_registry ORDER BY name");
   const r = w.resources;
   const body = html`<div><h1>${say("ផ្ទាំងគ្រប់គ្រង", "Admin dashboard")}</h1><p>${say("ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ 15 វិនាទី", "Updates every 15 seconds")} · UTC+7</p></div>
 <div class="tiles">
@@ -56,7 +57,7 @@ ${tile(say("ជោគជ័យ 24 ម៉ោង", "Synced in 24 h"), history.ok |
 ${w.slots.map((s) => {
   const l = w.sessions.find((x) => x.slot === s.id);
   const t = r?.terminals.find((x) => x.slot === s.id);
-  return html`<tr><td>${s.id}</td><td>${w.online ? (l?.state ?? s.state) : "offline"}</td><td>${s.servers.join(", ")}</td><td>${l?.user.slice(0, 14) ?? "—"}</td><td>${l ? when(l.used) : "—"}</td><td>${l ? when(l.ends) : "—"}</td><td>${t ? t.cpu + "%" : "—"}</td><td>${t ? mb(t.ram) : "—"}</td>
+  return html`<tr><td>${s.id}</td><td>${w.online ? (l?.state ?? s.state) : "offline"}</td><td>${s.servers.filter((k) => !w.closed.includes(k)).join(", ") || "—"}</td><td>${l?.user.slice(0, 14) ?? "—"}</td><td>${l ? when(l.used) : "—"}</td><td>${l ? when(l.ends) : "—"}</td><td>${t ? t.cpu + "%" : "—"}</td><td>${t ? mb(t.ram) : "—"}</td>
 <td>${l?.state === "live" && html`<form class="row" method="post"><input type="hidden" name="lease" value="${l.id}"><button class="d">${say("បញ្ចប់", "End")}</button></form>`}</td></tr>`;
 })}
 </table></div></section>
@@ -76,11 +77,11 @@ ${
 </section>
 <section class="card"><h2>Broker</h2>
 <div class="scroll"><table><tr><th>Broker</th><th>Server</th><th>Type</th><th>Server name checked</th><th>Server clock checked</th><th>Members</th></tr>
-${(w.servers.length ? w.servers.map((s) => ({ ...s, mode: w.mode })) : all("SELECT key, broker, server, type, verified, zone_verified AS zoneVerified FROM broker_servers ORDER BY broker")).map(
+${(w.servers.length ? w.servers.map((s) => ({ ...s, mode: w.mode })) : all("SELECT key, broker, server, type, verified, zone_verified AS zoneVerified FROM broker_servers ORDER BY broker").filter((s) => brokerOpen(s.broker))).map(
   (s) => html`<tr><td>${s.broker}</td><td>${s.server}</td><td>${s.type}</td><td>${s.verified ? "yes" : "no"}</td><td>${s.zoneVerified ? "yes" : "no"}</td><td>${n("SELECT COUNT(DISTINCT user) AS n FROM broker_connections WHERE state = 'verified' AND server_key = ?", s.key)}</td></tr>`,
 )}
 </table></div></section>
-<p>${say("សាកល្បង", "Pilot")}: ${registry.filter((b) => b.status === "pilot").map((b) => b.name).join(", ")}. ${say("គម្រោងអនាគត មិនទាន់គាំទ្រ", "Planned, not supported yet")}: ${registry.filter((b) => b.status === "planned").map((b) => b.name).join(", ")}.</p>
+<p>${say("ទទួលគណនីថ្មី", "Accepts new accounts")}: ${registry.filter((b) => brokerOpen(b.name)).map((b) => b.name).join(", ")}. ${say("មិនទទួល", "Closed")}: ${registry.filter((b) => !brokerOpen(b.name)).map((b) => b.name).join(", ")}.${w.closed.length > 0 && html` ${say(`Connector នៅមាន Server ${w.closed.length} របស់ Broker ផ្សេង ដែលគេហទំព័របដិសេធ។`, `The connector still lists ${w.closed.length} servers of other brokers; the website refuses them.`)}`}</p>
 <nav><a href="/">${say("គេហទំព័រ", "Website")}</a><a href="/account">${say("គណនីរបស់ខ្ញុំ", "My account")}</a></nav>`;
   return page("Admin", body, { size: "wide", refresh: 15 });
 }

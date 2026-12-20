@@ -87,6 +87,11 @@ export function DrawIcon({ name }: { name: string }) {
           <path d="M2 12h8m4 0h8" />
           <circle cx="12" cy="12" r="2" />
         </>
+      ) : name === "vline" ? (
+        <>
+          <path d="M12 2v8m0 4v8" />
+          <circle cx="12" cy="12" r="2" />
+        </>
       ) : name === "trend" ? (
         <>
           <circle cx="4" cy="20" r="2" />

@@ -4,9 +4,11 @@
 //   node scripts/mt5-pilot.mjs member add "Owner"            the same commands as scripts/pilot-user.mjs
 //   node scripts/mt5-pilot.mjs account list                  website accounts: the same commands as scripts/account.mjs
 //   node scripts/mt5-pilot.mjs reconcile "Report.html" --zone UTC+3
+//   node scripts/mt5-pilot.mjs timings [--hours 24]          how long sign-ins, waiting and syncs took
 //   node scripts/mt5-pilot.mjs real <member-id> | off        the one member who sees real-money servers (nobody at first)
 //   node scripts/mt5-pilot.mjs real approve | lock           the owner's approval to connect them, read-only (locked at first).
 //                                                            It needs a demo account that matched its MT5 report first.
+//   node scripts/mt5-pilot.mjs market <member-id> | off      the one member who sees the native chart (the broker's prices)
 // Copy C:\AngkorMT5\worker.secret from the VPS into data/mt5-pilot/ yourself, then start the pilot again.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -20,7 +22,7 @@ const dir = path.join(root, "data", "mt5-pilot");
 const files = { ATC_DB_FILE: path.join(dir, "site.db"), ATC_MT5_PILOTS_FILE: path.join(dir, "pilots.json") };
 const [cmd, ...args] = process.argv.slice(2);
 
-const tools = { member: "pilot-user.mjs", account: "account.mjs", reconcile: "mt5-reconcile.mjs" };
+const tools = { member: "pilot-user.mjs", account: "account.mjs", reconcile: "mt5-reconcile.mjs", timings: "mt5-timings.mjs" };
 const realFile = path.join(dir, "real-member");
 const approvedFile = path.join(dir, "real-approved");
 const demoFile = path.join(dir, "demo-report-matched"); // written when a report matched every deal of a demo account
@@ -53,7 +55,30 @@ if (cmd === "real") {
   console.log(`Real-money accounts: ${id === "off" ? "OFF" : "shown only to " + id + ", locked until you approve"}. Restart the pilot website to apply.`);
   process.exit(0);
 }
-if (cmd) stop("Usage: node scripts/mt5-pilot.mjs [member ... | account ... | reconcile ... | real ...]");
+const marketFile = path.join(dir, "market-viewer");
+const publicFile = path.join(dir, "market-public");
+if (cmd === "market") {
+  const id = args[0] || "";
+  if (id === "public" || id === "private") {
+    if (id === "public") writeFileSync(publicFile, "");
+    else rmSync(publicFile, { force: true });
+    console.log(id === "public" ? "Native chart: guests may watch, on this PC and in your private Tailscale network only." : "Native chart: guests may NOT watch.");
+    console.log("Restart the pilot website to apply. Showing the broker's prices on a public address needs its written permission first.");
+    process.exit(0);
+  }
+  if (id === "off") rmSync(marketFile, { force: true });
+  else {
+    const active =
+      /^(pilot|user)-[\w-]+$/.test(id) &&
+      existsSync(files.ATC_DB_FILE) &&
+      new DatabaseSync(files.ATC_DB_FILE, { readOnly: true }).prepare("SELECT 1 FROM pilot_users WHERE id = ? AND revoked IS NULL UNION SELECT 1 FROM users WHERE id = ? AND status = 'active'").get(id, id);
+    if (!active) stop("No active member with that id. Use: node scripts/mt5-pilot.mjs member list");
+    writeFileSync(marketFile, id);
+  }
+  console.log(`Native chart: ${id === "off" ? "OFF for members" : "shown only to " + id}. Restart the pilot website to apply.`);
+  process.exit(0);
+}
+if (cmd) stop("Usage: node scripts/mt5-pilot.mjs [member ... | account ... | reconcile ... | timings ... | real ... | market ...]");
 
 function stop(message) {
   console.error(message);
@@ -97,6 +122,8 @@ const env = {
   ATC_MT5_ALLOW_SIMULATED: "",
   ATC_MT5_REAL_MEMBER: existsSync(realFile) ? readFileSync(realFile, "utf8").trim() : "",
   ATC_MT5_REAL_APPROVED: existsSync(approvedFile) ? "1" : "",
+  ATC_MARKET_VIEWERS: existsSync(marketFile) ? readFileSync(marketFile, "utf8").trim() : "", // admins may always watch
+  ATC_MARKET_PUBLIC: existsSync(publicFile) ? "test" : "", // refused by the website on any address that is not private
   ATC_METAAPI_ENABLED: "",
   ATC_METAAPI_TOKEN: "",
   ATC_TEST_MODE: "",

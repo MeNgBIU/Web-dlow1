@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 
 const dir = mkdtempSync(path.join(tmpdir(), "atc-reconcile-"));
 process.env.ATC_DB_FILE = path.join(dir, "site.db");
-const { getDb } = await import("../lib/server/db.ts");
+const { dailySql, getDb } = await import("../lib/server/db.ts");
 const { normalize } = await import("../lib/server/pnl.ts");
 const { reportDeals, toUtc } = await import("../scripts/mt5-reconcile.mjs");
 const db = getDb();
@@ -34,9 +34,13 @@ for (const [id, type, time, profit, commission, swap, fee] of DEALS) {
   const d = normalize({ id, type, time, profit, commission, swap, fee });
   db.prepare(
     `INSERT INTO broker_deals (provider, account, ticket, connection_id, user, time_utc, kh_date, type, included, symbol, volume, profit_micro, commission_micro, swap_micro, fee_micro, net_micro, title)
-     VALUES ('self-hosted-sim', 'acc', ?, 'c1', 'ana', ?, ?, ?, ?, '', 0, ?, ?, ?, ?, ?, 'x')`,
-  ).run(id, d.timeUtc, d.khDate, type, d.included ? 1 : 0, ...[d.profit, d.commission, d.swap, d.fee, d.net].map(String));
+     VALUES ('self-hosted-sim', 'acc', ?, 'c1', 'ana', ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'x')`,
+  ).run(id, d.timeUtc, d.khDate, type, d.included ? 1 : 0, d.included ? 0.1 : 0, ...[d.profit, d.commission, d.swap, d.fee, d.net].map(String));
 }
+
+db.prepare("UPDATE broker_deals SET entry = 1, position_id = '55' WHERE included = 1").run();
+db.exec(dailySql(""));
+db.prepare("INSERT INTO account_snapshots VALUES ('c1', '2026-12-05', 1, 1832750000, 1832750000, 0, 0)").run();
 
 const cell = (v) => `<td>${v}</td>`;
 function reportHtml(change = {}, login = "5550001") {
@@ -57,7 +61,7 @@ function reportHtml(change = {}, login = "5550001") {
 <tr><th colspan="14"><div><b>Positions</b></div></th></tr><tr><td><b>Time</b></td><td><b>Position</b></td><td><b>Profit</b></td></tr>
 <tr><td>2026.12.03 05:00:00</td><td>55</td><td>999.00</td></tr>
 <tr><th colspan="14"><b>Deals</b></th></tr><tr>${head.map((h) => `<td><b>${h}</b></td>`).join("")}</tr>
-${body}<tr><td colspan="8"></td><td>-0.50</td><td>-0.05</td><td>-0.20</td><td>1 233.50</td><td>1 832.75</td><td></td></tr></table></html>`;
+${body}<tr><td colspan="8"></td><td>-0.50</td><td>-0.05</td><td>-0.20</td><td>1 233.50</td><td>1 832.75</td><td></td></tr><tr><td>Balance:</td><td><b>1&nbsp;832.75</b></td></tr></table></html>`;
 }
 function run(html, ...args) {
   const file = path.join(dir, "report.html");
@@ -87,6 +91,29 @@ test("a wrong amount, a missing deal, an extra deal and a wrong zone are all rep
   const zone = run(reportHtml(), "--zone", "UTC");
   assert.equal(zone.code, 1);
   assert.match(zone.out, /differs by -3 h from zone UTC/);
+});
+
+test("weeks, months, gross figures, costs, balance, deposits and partial closes are compared too", () => {
+  const { out, code } = run(reportHtml(), "--zone", "UTC+3");
+  assert.equal(code, 0, out);
+  for (const line of [/2026-11-30.*1232\.75.*1232\.75.*0\.00/, /2026-12 .*1232\.75/, /gross profit.*1235\.50/, /gross loss.*-2\.00/, /commission.*-0\.50/, /swap.*-0\.20/, /fee.*-0\.05/, /net profit.*1232\.75/]) assert.match(out, line);
+  assert.match(out, /Balance: MT5 1832\.75, website 1832\.75/);
+  assert.match(out, /1 deposits and withdrawals \(in 500\.00, out 0\.00\)/);
+  assert.match(out, /Closed in parts: 1 positions/);
+  const swapped = run(reportHtml({ 1001: (r) => r.with(8, "-0.05").with(9, "-0.50") }), "--zone", "UTC+3"); // the sum is right, the costs are not
+  assert.equal(swapped.code, 1);
+  assert.match(swapped.out, /deal 1001 .*commission MT5 -0\.05, website -0\.50/);
+  assert.match(run(reportHtml({ 1002: (r) => r.with(11, "400.00") }), "--zone", "UTC+3").out, /deal 1002 .*profit MT5 400\.00, website 500\.00/);
+  assert.match(run(reportHtml({ 1003: (r) => r.with(5, "0.2") }), "--zone", "UTC+3").out, /deal 1003 .*volume MT5 0\.2, website 0\.1/);
+  assert.match(run(reportHtml({ 1003: (r) => r.with(4, "in") }), "--zone", "UTC+3").out, /deal 1003 .*direction MT5 "in", website "out"/);
+  assert.match(run(reportHtml().replace("(USD,", "(EUR,"), "--zone", "UTC+3").out, /currency: MT5 EUR, website USD/);
+  assert.match(run(reportHtml().replace("1&nbsp;832.75", "1&nbsp;832.00"), "--zone", "UTC+3").out, /balance: MT5 1832\.00, website 1832\.75/);
+  // A wrong stored daily total is found even when every deal is right: the calendar shows these totals.
+  db.exec("UPDATE daily_pnl SET gain_micro = gain_micro + 1000000 WHERE kh_date = '2026-12-03'");
+  const daily = run(reportHtml(), "--zone", "UTC+3");
+  db.exec("UPDATE daily_pnl SET gain_micro = gain_micro - 1000000 WHERE kh_date = '2026-12-03'");
+  assert.equal(daily.code, 1);
+  assert.match(daily.out, /Days, 2026-12-03: gross profit MT5 1234\.50, website 1235\.50/);
 });
 
 test("nothing to compare is never called a match", () => {

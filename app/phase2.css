@@ -277,6 +277,27 @@ article {
   padding: 6px;
   line-height: 1.4;
 }
+/* The one broker this site connects to. The wordmark is dark, so it stands on white in every theme. */
+.onebroker {
+  border: 1px solid var(--line);
+  border-radius: var(--rc);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  display: flex;
+}
+.onebroker > span {
+  background: #fff;
+  border-radius: var(--rs);
+  padding: 6px 10px;
+}
+.onebroker img {
+  width: 150px;
+  height: auto;
+  display: block;
+}
 .serverlist {
   border: 1px solid var(--line);
   border-radius: var(--rc);

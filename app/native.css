@@ -1,0 +1,269 @@
+/* The Dlowfinancial Native Chart. */
+@media (min-width: 761px) {
+  /* The menu already says Chart; the heading stays for screen readers. */
+  .charting .topbar h1 {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    position: absolute;
+  }
+}
+.native .symbolbar {
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 14px;
+}
+/* Only there when prices are old, cut off, missing or late. */
+.feedwarn {
+  background: var(--warnbg);
+  color: var(--warn);
+  white-space: nowrap;
+  border-radius: 8px;
+  flex: none;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: var(--t13);
+  font-weight: 600;
+}
+.feedwarn svg {
+  flex: none;
+}
+.native .legend {
+  top: 8px;
+  left: 10px;
+}
+.native .legends {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+}
+.native .legends b {
+  white-space: pre;
+}
+.loading.notice,
+.native .loading.stale {
+  text-align: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 32px);
+}
+.loading .primary {
+  min-height: 40px;
+  padding: 0 16px;
+}
+.fixture {
+  z-index: 4;
+  background: var(--warnbg);
+  color: var(--warn);
+  pointer-events: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: var(--t12);
+  font-weight: 700;
+  position: absolute;
+  bottom: 44px;
+  left: 12px;
+}
+.check.study label {
+  flex: 1;
+}
+.check.study input[type="number"] {
+  width: 76px;
+  min-height: 36px;
+  margin: 0 12px 0 0;
+  padding: 0 8px;
+}
+.option .num {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+.feedfacts {
+  margin: 0;
+}
+.feedfacts div {
+  border-bottom: 1px solid var(--subline);
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: var(--t14);
+  display: flex;
+}
+.feedfacts dt {
+  color: var(--muted);
+}
+.feedfacts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-weight: 500;
+}
+/* Chart settings: one row for each control, its icon on the left and its value on the right. */
+.chartset {
+  margin: 0 -8px;
+}
+.chartset > * {
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--rc);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 8px;
+  font-size: var(--t15);
+  font-weight: 500;
+  display: flex;
+}
+.chartset > :hover {
+  background: var(--hover);
+}
+.chartset svg {
+  color: var(--icon);
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.chartset span {
+  flex: none;
+  margin-right: auto;
+}
+.chartset select {
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  font-size: var(--t14);
+}
+/* Undo and redo are in the toolbar above, except on a narrow chart. */
+@container (width>557px) {
+  .native .tool.undoMobile {
+    display: none;
+  }
+}
+/* The toolbar holds as many starred timeframes as fit (useFit); all the others are behind the arrow. */
+.native .times button.opt:not([hidden]),
+.native .times button.chosen {
+  flex: none;
+  display: inline-flex;
+}
+.native .times button[hidden] {
+  display: none;
+}
+.frames h3 {
+  color: var(--muted);
+  margin: 14px 0 6px;
+  font-size: var(--t13);
+  font-weight: 500;
+}
+.frames section:first-child h3 {
+  margin-top: 0;
+}
+.frames .set {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  display: grid;
+}
+.frame {
+  border: 1px solid var(--line);
+  border-radius: var(--rs);
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+}
+.frame.now {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.frame button {
+  border-radius: 0;
+  min-height: 42px;
+}
+.frame button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.frame button:focus-visible {
+  outline-offset: -3px;
+}
+.frame .pickframe {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  padding-left: 12px;
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.frame.now .pickframe {
+  color: var(--focus);
+  font-weight: 600;
+}
+.frame .pickframe:disabled {
+  color: var(--muted);
+}
+.frame .starframe {
+  color: var(--muted);
+  flex: none;
+  width: 40px;
+}
+.frame .starframe svg {
+  width: 17px;
+  height: 17px;
+}
+.frame .starframe[aria-pressed="true"] {
+  color: #f5b12c;
+}
+.frames .last {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 8px;
+  display: grid;
+}
+.frames .last section:first-child h3 {
+  margin-top: 14px;
+}
+.frames .last .set {
+  grid-template-columns: 1fr;
+}
+.frames > .muted {
+  margin: 12px 0 0;
+  font-size: var(--t13);
+}
+.framesfoot {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  display: flex;
+}
+.framesfoot small {
+  color: var(--muted);
+}
+.framesfoot button {
+  flex: none;
+  min-height: 40px;
+}
+@container (width<=662px) {
+  .native .symbolbar {
+    min-height: 56px;
+    padding: 6px 12px;
+  }
+  .native .pair strong {
+    max-width: none;
+  }
+  .feedwarn {
+    min-height: 40px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 760px) {
+  .feed.source {
+    min-height: 40px;
+  }
+  .credit small a {
+    align-items: center;
+    min-height: 40px;
+    display: inline-flex;
+  }
+}

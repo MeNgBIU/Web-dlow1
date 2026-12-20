@@ -6,6 +6,7 @@ import {
   ChartNoAxesCombined,
   Check,
   ChevronDown,
+  ChevronLeft,
   CircleQuestionMark,
   CircleUserRound,
   Ellipsis,
@@ -15,11 +16,10 @@ import {
   LayoutDashboard,
   Monitor,
   Newspaper,
-  PanelLeftClose,
-  PanelLeftOpen,
   PlugZap,
   Search,
   Settings,
+  SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -28,6 +28,7 @@ import { BRAND } from "@/lib/brand";
 import { DEFAULT_WATCHLIST, hasCharts, INTERVALS, load, routeOf, save, sessionOf, SYMBOLS, type Route, type Session, type Source } from "@/lib/data";
 import { THEMES, themeId, type ThemeId } from "@/lib/themes";
 import { TypeBadge } from "./BrokerParts";
+import Credits from "./Credits";
 import { Waiting } from "./Parts";
 import Sections from "./Sections";
 import { Modal } from "./ui";
@@ -40,9 +41,13 @@ const Brokers = dynamic(() => import("./Brokers"), { ssr: false, loading });
 const Connect = dynamic(() => import("./Connect").then((m) => m.Connect), { ssr: false });
 const Accounts = dynamic(() => import("./AccountsPage"), { ssr: false, loading });
 const Preferences = dynamic(() => import("./Preferences"), { ssr: false, loading });
+const SignIn = dynamic(() => import("./SignIn"), { ssr: false });
 
 /** The menu item that is lit for a page. Trade history and Analytics are parts of the P&L page. */
-const homeOf = (route: Route): Route => (route === "history" || route === "analytics" ? "calendar" : route);
+const homeOf = (route: Route): Route => (route === "history" || route === "analytics" ? "calendar" : route === "credits" ? "settings" : route);
+
+/** Pages about one person's own trading. Everything else is open to guests. */
+const PERSONAL: Route[] = ["calendar", "history", "analytics", "accounts"];
 
 export default function App() {
   const [route, setRoute] = useState<Route | null>(null); // known in the browser only: it is the part after "#"
@@ -50,8 +55,8 @@ export default function App() {
   const [khmer, setKhmer] = useState(true);
   const [sym, setSym] = useState("XAUUSD");
   const [tf, setTf] = useState("1h");
-  // Chart source. A fresh visit opens the public market chart; Demo is only ever an explicit choice.
-  const [source, setSource] = useState<Source>("public");
+  // Chart source. The native chart comes first for everyone, signed in or not. The public widget and Demo are only ever an explicit choice.
+  const [source, setSource] = useState<Source>("native");
   const tradingView = source === "public";
   const [fold, setFold] = useState(false);
   const [dialog, setDialog] = useState("");
@@ -64,6 +69,9 @@ export default function App() {
   // MT5 connection: a bridge session lives in tab memory only; a cloud session is held server-side.
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(false); // whether the server has said if an account is linked
+  // Whether this is a guest, and whether a new account can be made here. null: the server has not answered yet.
+  const [guest, setGuest] = useState<{ register: boolean } | null>(null);
+  const [back, setBack] = useState("/"); // where a guest wanted to go
   const [themeKey, setThemeKey] = useState<ThemeId>("light");
   const theme = THEMES[themeKey];
   const { quotes, problem } = useQuotes(sym, symbols, session, source, route === "chart" && !tradingView);
@@ -80,6 +88,7 @@ export default function App() {
     lessons: [t("មេរៀនវីដេអូ", "Academy"), "", GraduationCap],
     brokers: [t("ណែនាំ Broker", "Brokers"), "", Landmark],
     settings: [t("ការកំណត់", "Settings"), "", Settings],
+    credits: [t("អំពី និងអាជ្ញាបណ្ណ", "About & Licenses"), "", Settings],
   };
   const menu: [string, Route[]][] = [
     ["", ["dashboard"]],
@@ -113,11 +122,14 @@ export default function App() {
     if (Object.hasOwn(SYMBOLS, s)) setSym(s);
     if (Object.hasOwn(INTERVALS, f)) setTf(f);
     setFold(load("fold", false));
-    if (load<string>("source", "public") === "demo") setSource("demo");
+    // A choice made here is kept; without one, everyone starts with the native chart.
+    const kept = load<string>("source", "");
+    if (routeOf(location.hash).detail !== "public" && (kept === "demo" || kept === "public")) setSource(kept);
     // Restore a verified read-only cloud connection for the signed-in user (verified on the server).
     fetch("/api/broker/connection", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
+        if (j && !j.signedIn) setGuest({ register: !!j.register });
         const c = j?.connection;
         if (c?.state === "verified") setSession((s) => s ?? sessionOf(c));
       })
@@ -150,10 +162,26 @@ export default function App() {
   useEffect(() => {
     if (title) document.title = title + " · " + BRAND;
   }, [title]);
-  // Never fall back to Demo: without a connection the private source returns to Public.
+  // A guest who opens a personal page is asked to sign in, and comes back to that page.
   useEffect(() => {
-    if (!hasCharts(session) && source === "mt5") setSource("public");
+    if (guest && route && PERSONAL.includes(route)) askSignIn("/" + location.hash);
+  }, [guest, route]);
+  // Never fall back to Demo: without a connection the private source returns to the native chart.
+  useEffect(() => {
+    if (!hasCharts(session) && source === "mt5") setSource("native");
   }, [session, source]);
+
+  function askSignIn(to: string) {
+    setBack(to);
+    setDialog("signin");
+  }
+  /** Opens a dialog. Connecting an account needs a person, so a guest is asked to sign in first. */
+  const open = (name: string) => (guest && (name === "connect" || name === "reconnect") ? askSignIn("/#accounts") : setDialog(name));
+  const profile = (e: React.MouseEvent) => {
+    if (!guest) return;
+    e.preventDefault();
+    askSignIn("/account");
+  };
 
   function select(s: string) {
     setSym(s);
@@ -195,9 +223,9 @@ export default function App() {
   /** A new, changed or ended MT5 connection, from the dialog or the accounts page. */
   function connected(s: Session | null, keepOpen?: boolean) {
     setSession(s);
-    // Connected: show the private feed for the same symbol and interval. Disconnected: back to Public.
+    // Connected: show the private feed for the same symbol and interval. Disconnected: back to the native chart.
     // The self-hosted server has history only, so the chart keeps the source it already shows.
-    if (!s) setSource((x) => (x === "mt5" ? "public" : x));
+    if (!s) setSource((x) => (x === "mt5" ? "native" : x));
     else if (hasCharts(s)) {
       setSource("mt5");
       leaveTradingViewRoute();
@@ -206,19 +234,31 @@ export default function App() {
   }
   const openConnect = (manage?: boolean) => {
     if (manage && session) location.hash = "accounts";
-    else setDialog(session ? "reconnect" : "connect");
+    else open(session ? "reconnect" : "connect");
   };
   const mt5Live = source === "mt5" && !!session;
   const sourceName =
-    source === "public" ? t("ទីផ្សារសាធារណៈ", "Public market") : source === "mt5" ? t("គណនី MT5 របស់ខ្ញុំ", "My MT5") : t("ហាត់ · ទិន្នន័យសាកល្បង", "Demo · practice");
-  const feed = (
-    <button className={"feed " + (mt5Live ? "connected" : "")} title={t("ប្រភពទិន្នន័យ", "Chart source")} onClick={() => setDialog("feed")}>
-      <i />
-      <span>{sourceName}</span>
-      <span className="short">{source === "mt5" ? "MT5" : source === "public" ? t("សាធារណៈ", "Public") : "Demo"}</span>
-      <ChevronDown size={14} />
-    </button>
-  );
+    source === "native" ? t("ក្រាហ្វ " + BRAND, BRAND + " Native Chart") : source === "public" ? t("ក្រាហ្វទីផ្សារសាធារណៈ", "Public Market Widget") : source === "mt5" ? t("គណនី MT5 របស់ខ្ញុំ", "My MT5") : t("ហាត់ · ទិន្នន័យសាកល្បង", "Demo · practice");
+  // The native chart is the default and needs no button; Settings has the choice. The others keep one small button; Demo and MT5 stay labelled.
+  const feed =
+    source === "native" ? null : (
+      <button
+        className={source === "public" ? "ic source" : "feed source " + (mt5Live ? "connected" : "")}
+        title={t("ប្រភពក្រាហ្វ", "Chart source")}
+        aria-label={t("ប្រភពក្រាហ្វ", "Chart source") + ": " + sourceName}
+        onClick={() => setDialog("feed")}
+      >
+        {source === "public" ? (
+          <SlidersHorizontal />
+        ) : (
+          <>
+            <i />
+            {source === "mt5" ? "MT5" : "Demo"}
+            <ChevronDown size={14} />
+          </>
+        )}
+      </button>
+    );
   const link = (r: Route) => {
     const [name, , Icon] = pages[r];
     return (
@@ -236,12 +276,24 @@ export default function App() {
   return (
     <main
       data-theme={themeKey}
-      className={"app " + (khmer ? "kh " : "en ") + (route === "dashboard" || !route ? "home " : "") + (fold ? "fold " : "") + (full ? "full " : "") + (watchOpen ? "" : "nowatch ") + (drawer ? "narrow " : "")}
+      className={"app " + (khmer ? "kh " : "en ") + (route === "dashboard" || !route ? "home " : route === "chart" ? "charting " : "") + (fold ? "fold " : "") + (full ? "full " : "") + (watchOpen ? "" : "nowatch ") + (drawer ? "narrow " : "")}
     >
       {drawer && <button aria-label={t("បិទបញ្ជី", "Close list")} className="veil" onClick={() => setDrawer(false)} />}
       <a className="brand" href="#dashboard">
         <b>{BRAND}</b>
       </a>
+      <button
+        className="collapse"
+        aria-expanded={!fold}
+        aria-label={fold ? t("ពង្រីកម៉ឺនុយ", "Expand menu") : t("បង្រួមម៉ឺនុយ", "Collapse menu")}
+        title={fold ? t("ពង្រីកម៉ឺនុយ", "Expand menu") : t("បង្រួមម៉ឺនុយ", "Collapse menu")}
+        onClick={() => {
+          setFold(!fold);
+          save("fold", !fold);
+        }}
+      >
+        <ChevronLeft size={16} />
+      </button>
       <header className="topbar">
         <h1>{title}</h1>
         <div className="grow" />
@@ -254,19 +306,20 @@ export default function App() {
           <img alt="" src={khmer ? "/flags/kh.svg" : "/flags/gb.svg"} />
           {khmer ? "ខ្មែរ" : "EN"}
         </button>
-        {session ? (
+        {/* The dashboard has its own button and account card. */}
+        {!route || route === "dashboard" ? null : session ? (
           <a className="mt5chip" href="#accounts" aria-label={"MT5 " + session.account}>
             <span>{session.account}</span>
             {(session.kind === "cloud" || session.real) && <TypeBadge real={!!session.real} />}
           </a>
         ) : (
-          <button className="primary connect" onClick={() => setDialog("connect")}>
+          <button className="primary connect" onClick={() => open("connect")}>
             <PlugZap size={17} />
             <span className="wide">{t("ភ្ជាប់ MT5", "Connect MT5")}</span>
             <span className="short">MT5</span>
           </button>
         )}
-        <a className="ic wide" href="/account" title={t("គណនីរបស់ខ្ញុំ", "My account")} aria-label={t("គណនីរបស់ខ្ញុំ", "My account")}>
+        <a className="ic wide" href="/account" onClick={profile} title={t("គណនីរបស់ខ្ញុំ", "My account")} aria-label={t("គណនីរបស់ខ្ញុំ", "My account")}>
           <CircleUserRound />
         </a>
       </header>
@@ -278,18 +331,6 @@ export default function App() {
           <span>{help}</span>
         </button>
         {link("settings")}
-        <button
-          className="collapse"
-          aria-expanded={!fold}
-          title={t("ប្ដូរទំហំម៉ឺនុយ", "Resize menu")}
-          onClick={() => {
-            setFold(!fold);
-            save("fold", !fold);
-          }}
-        >
-          {fold ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
-          <span>{t("បង្រួមម៉ឺនុយ", "Collapse menu")}</span>
-        </button>
       </aside>
       <div className="content">
         {!route ? (
@@ -298,6 +339,8 @@ export default function App() {
               <Waiting t={t} rows={4} />
             </div>
           </div>
+        ) : route === "credits" ? (
+          <Credits t={t} />
         ) : route === "chart" ? (
           <div className="terminal">
             {tradingView ? (
@@ -321,14 +364,16 @@ export default function App() {
                 tf={tf}
                 t={t}
                 session={mt5Live ? session : null}
-                choose={setDialog}
+                choose={open}
                 setTF={(v) => {
                   setTf(v);
                   save("tf", v);
                 }}
                 full={full}
                 expand={() => setFull(!full)}
-                watch={toggleWatch}
+                watch={source === "native" ? undefined : toggleWatch}
+                native={source === "native"}
+                select={select}
                 theme={theme}
                 quote={quotes[sym]}
                 feed={feed}
@@ -336,7 +381,7 @@ export default function App() {
                 star={star}
               />
             )}
-            {(!tradingView || !full) && (
+            {source !== "native" && (!tradingView || !full) && (
               <Watch
                 source={source}
                 sym={sym}
@@ -358,7 +403,7 @@ export default function App() {
         ) : route === "accounts" ? (
           <Accounts t={t} session={session} set={connected} />
         ) : route === "settings" ? (
-          <Preferences t={t} khmer={khmer} setLanguage={setLanguage} theme={themeKey} setTheme={chooseTheme} source={sourceName} session={session} open={setDialog} />
+          <Preferences t={t} khmer={khmer} setLanguage={setLanguage} theme={themeKey} setTheme={chooseTheme} source={sourceName} session={session} open={setDialog} profile={profile} />
         ) : (
           sections
         )}
@@ -390,7 +435,7 @@ export default function App() {
                 </a>
               );
             })}
-            <a className="option" href="/account">
+            <a className="option" href="/account" onClick={profile}>
               <CircleUserRound /> {t("គណនីរបស់ខ្ញុំ", "My account")}
             </a>
             <button className="option" onClick={() => setDialog("help")}>
@@ -404,15 +449,23 @@ export default function App() {
       )}
       {dialog === "feed" && (
         <Modal title={t("ប្រភពទិន្នន័យ", "Chart source")} close={closeDialog}>
+          <button className="option" onClick={() => choose("native")}>
+            <ChartCandlestick />
+            <span>
+              {BRAND} Native Chart
+              <small>{t("ទៀនពី MT5 របស់ Broker តាម VPS ឯកជន", "Candles from the broker's own MT5, over the private VPS")}</small>
+            </span>
+            {source === "native" && <Check />}
+          </button>
           <button className="option" onClick={() => choose("public")}>
             <ChartNoAxesCombined />
             <span>
-              {t("ទីផ្សារសាធារណៈ", "Public market")}
+              Public Market Widget
               <small>{t("ក្រាហ្វ TradingView ផ្លូវការ (OANDA) មិនចាំបាច់ចូលគណនី", "Official TradingView chart (OANDA), no sign-in needed")}</small>
             </span>
             {source === "public" && <Check />}
           </button>
-          <button className="option" disabled={!!session && !hasCharts(session)} onClick={() => (session ? choose("mt5") : setDialog("connect"))}>
+          <button className="option" disabled={!!session && !hasCharts(session)} onClick={() => (session ? choose("mt5") : open("connect"))}>
             <Monitor />
             <span>
               {t("គណនី MT5 របស់ខ្ញុំ", "My MT5")}
@@ -438,12 +491,13 @@ export default function App() {
         </Modal>
       )}
       {(dialog === "connect" || dialog === "reconnect") && <Connect t={t} reconnect={dialog === "reconnect"} session={session} close={closeDialog} set={connected} />}
+      {dialog === "signin" && <SignIn t={t} back={back} register={!!guest?.register} close={closeDialog} />}
       {dialog === "help" && (
         <Modal title={t("របៀបប្រើប្រាស់", "Quick guide")} close={closeDialog}>
           <p>
             {t(
-              "ចុចលើស្លាកទិន្នន័យនៅខាងលើក្រាហ្វ ដើម្បីប្ដូររវាងទីផ្សារសាធារណៈ គណនី MT5 របស់អ្នក និងការហាត់។",
-              "Use the source menu above the chart to switch between Public market, My MT5 and Demo practice.",
+              "បើកការកំណត់ ហើយជ្រើស «ប្រភពទិន្នន័យក្រាហ្វ» ដើម្បីប្ដូររវាង Native Chart, ទីផ្សារសាធារណៈ គណនី MT5 របស់អ្នក និងការហាត់។",
+              "Open Settings, then Chart source, to switch between the Native Chart, Public market, My MT5 and Demo practice.",
             )}
           </p>
           <p>
@@ -453,7 +507,7 @@ export default function App() {
             )}
           </p>
           <p>{t("ទិន្នន័យសាកល្បងសម្រាប់ហាត់ប៉ុណ្ណោះ។ គេហទំព័រនេះមិនផ្ញើបញ្ជាទិញឬលក់ទេ។", "Demo prices are for practice. This site cannot place orders.")}</p>
-          <button className="option" onClick={() => setDialog("connect")}>
+          <button className="option" onClick={() => open("connect")}>
             <Monitor /> {t("របៀបភ្ជាប់ MT5", "How to connect MT5")}
           </button>
           <small>
@@ -461,6 +515,8 @@ export default function App() {
             <a href="https://www.tradingview.com/" target="_blank" rel="noopener">
               TradingView, Inc.
             </a>
+            {" · "}
+            <a href="#credits">{t("អំពី និងអាជ្ញាបណ្ណ", "About & Licenses")}</a>
           </small>
         </Modal>
       )}

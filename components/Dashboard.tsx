@@ -1,8 +1,8 @@
 "use client";
-import { ChartCandlestick, ChevronRight, Play, PlugZap, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Play, PlugZap, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { dailyTotals, khDate, load, mt5Get, signed, type Session } from "@/lib/data";
-import type { EconEvent, NewsItem } from "@/lib/newsView";
+import { dailyTotals, DEFAULT_WATCHLIST, khDate, load, mt5Get, signed, SYMBOLS, type Session } from "@/lib/data";
+import { artOf, COUNTRIES, type EconEvent, type NewsItem } from "@/lib/newsView";
 import { journalStats } from "@/lib/pnlView";
 import type { AccountView, Pnl } from "@/lib/status";
 import { khDayStart, khParts } from "@/lib/time";
@@ -12,7 +12,7 @@ import type { Entry } from "./Calendar";
 import { dayName, Waiting } from "./Parts";
 import PnlChart, { type Bar } from "./PnlChart";
 import { Asset, type T } from "./ui";
-import Upcoming from "./Upcoming";
+import { impactName, useUpcoming } from "./Upcoming";
 
 /** What the page knows about this month. Null figures are unknown and shown as "—", never as zero. */
 type Month = { bars: Bar[]; net: number | null; trades: number | null; winRate: number | null; unit: string };
@@ -22,8 +22,6 @@ export default function Dashboard({
   t,
   session,
   checked,
-  guest,
-  signIn,
   entries,
   connect,
   openCalendar,
@@ -33,8 +31,6 @@ export default function Dashboard({
   t: T;
   session: Session | null;
   checked: boolean;
-  guest: boolean;
-  signIn: string;
   entries: Entry[];
   connect: (manage?: boolean) => void;
   openCalendar: (e?: EconEvent) => void;
@@ -154,50 +150,35 @@ export default function Dashboard({
           </span>
           <ChevronRight size={18} />
         </a>
-      ) : checked && !shown ? (
-        <section className="block welcome">
+      ) : checked ? (
+        <section className="mt5hero" aria-labelledby="mt5hero">
+          <img
+            src="/art/hero.webp"
+            srcSet="/art/hero-small.webp 800w, /art/hero.webp 1600w"
+            sizes="(max-width: 760px) 490px, 700px"
+            alt=""
+            width={1600}
+            height={400}
+            fetchPriority="high"
+          />
           <div>
-            <h2>{t("មើលចំណេញខាត MT5 របស់អ្នកបានច្បាស់ រាល់ថ្ងៃ", "See your MT5 profit and loss clearly, every day")}</h2>
-            <p>{t("ភ្ជាប់គណនី ហើយមើលប្រតិទិន P&L ប្រវត្តិជួញដូរ និងស្ថិតិជាភាសាខ្មែរ។", "Connect your account to get a P&L calendar, trade history and statistics.")}</p>
-            <div className="welcomebuttons">
+            <h2 id="mt5hero">{t("ភ្ជាប់គណនី MT5 របស់អ្នក", "Connect your MT5 account")}</h2>
+            <p>{t("តាមដាន P&L ប្រចាំថ្ងៃ និងប្រវត្តិជួញដូរ។", "Track your daily P&L and trade history.")}</p>
+            <div className="herobuttons">
               <button className="primary" onClick={() => connect()}>
-                <PlugZap size={18} /> {t("ភ្ជាប់គណនី MT5", "Connect an MT5 account")}
+                <PlugZap size={20} /> {t("ភ្ជាប់ MT5", "Connect MT5")}
               </button>
-              <a className="outline" href="#chart">
-                <ChartCandlestick size={18} /> {t("បើកក្រាហ្វ", "Open the chart")}
-              </a>
+              <span title={t("គេហទំព័រមិនអាចជួញដូរ ដាក់ ឬដកប្រាក់បានទេ។", "The website cannot trade, deposit or withdraw.")}>
+                <ShieldCheck size={22} /> {t("អានតែប៉ុណ្ណោះ", "Read-only access")}
+              </span>
             </div>
-            <p className="reassure">
-              <ShieldCheck size={18} />
-              {t("អានតែប៉ុណ្ណោះ៖ គេហទំព័រមិនអាចជួញដូរ ដាក់ ឬដកប្រាក់បានទេ។", "Read only: the website cannot trade, deposit or withdraw.")}
-            </p>
           </div>
-          <ol>
-            <li>
-              <b>{t("ជ្រើស Broker និង Server", "Choose your broker and server")}</b>
-              <span>{t("ដូចក្នុងកម្មវិធី MetaTrader 5។", "The same ones as in MetaTrader 5.")}</span>
-            </li>
-            <li>
-              <b>{t("ចូលគណនី", "Sign in to the account")}</b>
-              <span>{t("អ្នកអាចប្រើលេខសម្ងាត់ Investor ដែលអានបានតែប៉ុណ្ណោះ។", "You can use the investor password, which is read-only.")}</span>
-            </li>
-            <li>
-              <b>{t("មើលលទ្ធផលប្រចាំថ្ងៃ", "See each day’s result")}</b>
-              <span>{t("ប្រតិទិន P&L បំពេញដោយខ្លួនឯង។", "The P&L calendar fills in by itself.")}</span>
-            </li>
-          </ol>
         </section>
-      ) : null}
-      {guest && checked && (
-        <p className="signin">
-          <span>{t("មានគណនីរួចហើយ?", "Already have an account?")}</span>
-          <a href={signIn} target="_top">
-            {t("ចូល ឬបង្កើតគណនី", "Sign in or create an account")}
-          </a>
-        </p>
+      ) : (
+        <div className="mt5hero blank" role="status" aria-label={t("កំពុងផ្ទុក…", "Loading…")} />
       )}
 
-      {(!checked || (session && !shown && !failed)) && <Waiting t={t} rows={3} />}
+      {session && !shown && !failed && <Waiting t={t} rows={3} />}
       {session && failed && (
         <p className="notice" role="status">
           {data
@@ -232,37 +213,93 @@ export default function Dashboard({
         </>
       )}
 
-      <div className="dashgrid">
-        <div>
-          <Upcoming t={t} open={openCalendar} />
-        <section className="block quickcharts" aria-labelledby="quickcharts">
-          <div className="blockhead">
-            <h2 id="quickcharts">{t("បញ្ជីតាមដាន", "Watchlist")}</h2>
-            <div className="grow" />
-            <a className="seeall" href="#chart">
-              {t("បើកក្រាហ្វ", "Open chart")}
-            </a>
-          </div>
-          <div className="quicklist">
-            {symbols.slice(0, 8).map((s) => (
-              <button key={s} onClick={() => select(s)}>
-                <Asset sym={s} /> {s}
+      <section aria-labelledby="quickcharts">
+        <h2 id="quickcharts">{t("បញ្ជីតាមដាន", "Watchlist")}</h2>
+        {symbols.length ? (
+          <div className="instruments">
+            {featured(symbols).map((s) => (
+              <button key={s} aria-label={t("បើកក្រាហ្វ ", "Open the chart of ") + s} onClick={() => select(s)}>
+                <Instrument sym={s} />
+                <b>{s}</b>
+                <ArrowUpRight size={20} />
               </button>
             ))}
-            {!symbols.length && <p className="nothing">{t("បញ្ជីទទេ", "The list is empty")}</p>}
           </div>
-        </section>
-        </div>
-        <div>
-          <Headlines t={t} />
-          <NextLesson t={t} />
-        </div>
+        ) : (
+          <p className="block nothing">{t("បញ្ជីទទេ", "The list is empty")}</p>
+        )}
+      </section>
+
+      <div className="dashgrid">
+        <Events t={t} open={openCalendar} />
+        <Headlines t={t} />
       </div>
+      <NextLesson t={t} />
     </div>
   );
 }
 
-/** The four newest official press releases. */
+const FIVE = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD"];
+/** Five symbols of the watchlist: the usual five, or the first ones of a list the member changed. */
+const featured = (list: string[]) => (list.join() === DEFAULT_WATCHLIST.join() ? FIVE : list.slice(0, 5));
+
+/** One clear picture per symbol: gold bars, the coin, or the flag of the currency that is not the dollar. */
+function Instrument({ sym }: { sym: string }) {
+  const [, base, quote] = SYMBOLS[sym];
+  if (base === "gold") return <img className="goldbars" src="/art/gold.webp" alt="" width={240} height={180} decoding="async" />;
+  if (base === "btc")
+    return (
+      <svg className="round" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="16" fill="#f7931a" />
+        <path
+          fill="#fff"
+          d="M23.19 14.02c.31-2.1-1.29-3.22-3.47-3.98l.71-2.84-1.73-.43-.69 2.77c-.45-.12-.92-.22-1.38-.33l.69-2.78L15.6 6l-.71 2.84c-.38-.09-.75-.17-1.1-.26v-.01l-2.39-.6-.46 1.85s1.28.3 1.26.31c.7.18.83.64.8 1.01l-.8 3.23.18.06-.18-.05-1.13 4.54c-.09.21-.3.53-.8.41.02.02-1.25-.32-1.25-.32l-.86 1.98 2.25.56 1.23.32-.71 2.87 1.72.43.71-2.84c.47.13.93.25 1.38.36l-.71 2.83 1.73.43.71-2.87c2.95.56 5.17.33 6.1-2.33.75-2.15-.04-3.39-1.59-4.2 1.13-.26 1.98-1 2.21-2.53zm-3.95 5.54c-.54 2.14-4.15.98-5.32.69l.95-3.8c1.17.29 4.93.87 4.37 3.11zm.53-5.57c-.49 1.95-3.49.96-4.47.72l.86-3.45c.98.24 4.12.69 3.61 2.73z"
+        />
+      </svg>
+    );
+  if (["silver", "eth"].includes(base)) return <Asset sym={sym} large />;
+  return <img className="round" src={`/flags/${base === "us" ? quote : base}.svg`} alt="" width={40} height={40} decoding="async" />;
+}
+
+/** The next three releases, in Cambodia time. A press opens the details in the calendar. */
+function Events({ t, open }: { t: T; open: (e?: EconEvent) => void }) {
+  const { next, failed } = useUpcoming(3);
+  const level = impactName(t);
+  return (
+    <section className="block" aria-labelledby="upcoming">
+      <div className="dashhead">
+        <h2 id="upcoming">{t("ព្រឹត្តិការណ៍ខាងមុខ", "Upcoming events")}</h2>
+        <button className="seeall" onClick={() => open()}>
+          {t("មើលប្រតិទិន", "View calendar")}
+        </button>
+      </div>
+      {!next && !failed && <Waiting t={t} rows={3} />}
+      {!next && failed && (
+        <p className="notice" role="status">
+          {t("មិនអាចផ្ទុកប្រតិទិនបាន", "The calendar could not be loaded")}
+        </p>
+      )}
+      {next?.map((e) => (
+        <button key={e.id} type="button" className="dashrow eventline" onClick={() => open(e)}>
+          <span className="when" title={t("ម៉ោងកម្ពុជា (UTC+7)", "Cambodia time (UTC+7)")}>
+            <b>{dayName(t, e.starts)}</b>
+            <small>{e.tentative ? t("មិនទាន់កំណត់ម៉ោង", "Time not set") : khParts(e.starts).time}</small>
+          </span>
+          {COUNTRIES[e.currency] ? (
+            <img className="round" src={`/flags/${COUNTRIES[e.currency][0]}.svg`} alt={t(COUNTRIES[e.currency][1], COUNTRIES[e.currency][2])} width={34} height={34} decoding="async" />
+          ) : (
+            <i />
+          )}
+          <span className="what">{e.title}</span>
+          <em className={"badge " + e.impact}>{level[e.impact]}</em>
+        </button>
+      ))}
+      {next && !next.length && <p className="nothing">{t("គ្មានព្រឹត្តិការណ៍ក្នុង 14 ថ្ងៃខាងមុខ", "No events in the next 14 days")}</p>}
+    </section>
+  );
+}
+
+/** The three newest official press releases. */
 function Headlines({ t }: { t: T }) {
   const [items, setItems] = useState<NewsItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -276,22 +313,24 @@ function Headlines({ t }: { t: T }) {
   }, []);
   return (
     <section className="block" aria-labelledby="headlines">
-      <div className="blockhead">
+      <div className="dashhead">
         <h2 id="headlines">{t("ព័ត៌មានថ្មីៗ", "Latest news")}</h2>
-        <div className="grow" />
         <a className="seeall" href="#news">
-          {t("ទាំងអស់", "See all")}
+          {t("មើលទាំងអស់", "View all")}
         </a>
       </div>
       {!items && !failed && <Waiting t={t} rows={3} />}
       {failed && <p className="nothing">{t("មិនអាចទាញព័ត៌មានថ្មីបាន", "The news could not be loaded")}</p>}
-      {items?.slice(0, 4).map((i) => (
-        <a key={i.url} className="newscard" href={i.url} target="_blank" rel="noopener noreferrer">
-          <img src={`/flags/${i.source === "ECB" ? "eu" : "us"}.svg`} alt="" width={28} height={28} decoding="async" />
-          <span>
-            <b>{i.title}</b>
+      {items?.slice(0, 3).map((i) => (
+        <a key={i.url} className="dashrow newsline" href={i.url} target="_blank" rel="noopener noreferrer">
+          <img src={artOf(i)} alt="" width={480} height={240} decoding="async" />
+          <span className="what">
+            <span>{i.title}</span>
             <small>
-              {i.source} · {dayName(t, i.at)} {khParts(i.at).time}
+              {i.source + "\u00a0·"}{" "}
+              <time dateTime={new Date(i.at).toISOString()}>
+                {dayName(t, i.at)} {khParts(i.at).time}
+              </time>
             </small>
           </span>
         </a>
@@ -321,15 +360,9 @@ function NextLesson({ t }: { t: T }) {
   }, []);
   const lesson = next?.lesson;
   return (
-    <section className="block" aria-labelledby="nextlesson">
-      <div className="blockhead">
-        <h2 id="nextlesson">{next?.started ? t("បន្តរៀន", "Continue learning") : t("មេរៀនវីដេអូ", "Academy")}</h2>
-        <div className="grow" />
-        <a className="seeall" href="#lessons">
-          {t("ទាំងអស់", "See all")}
-        </a>
-      </div>
-      <a className="lessonline" href="#lessons">
+    <section className="block academyline" aria-labelledby="nextlesson">
+      <h2 id="nextlesson">{t("មេរៀនវីដេអូ", "Academy")}</h2>
+      <a href={"#lessons/" + (lesson?.id ?? "intro")}>
         <span className="lessonpic">
           <img src={lesson?.thumb || "/lesson.svg"} alt="" loading="lazy" />
           <Play size={18} fill="currentColor" />
@@ -337,6 +370,9 @@ function NextLesson({ t }: { t: T }) {
         <span>
           <b>{lesson ? t(lesson.titleKm || lesson.titleEn, lesson.titleEn || lesson.titleKm) : t("របៀបអានទៀនតម្លៃ", "How to read a candlestick")}</b>
           {!!next?.total && <small>{t(`បានរៀនចប់ ${next.done} / ${next.total}`, `${next.done} of ${next.total} completed`)}</small>}
+          <span className="watchlesson">
+            {next?.started ? t("បន្តមេរៀន", "Continue lesson") : t("មើលមេរៀន", "Watch lesson")} <ArrowUpRight size={18} />
+          </span>
         </span>
       </a>
     </section>

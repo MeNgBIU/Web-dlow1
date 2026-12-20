@@ -1,10 +1,10 @@
 "use client";
-import { LoaderCircle, Search, ShieldCheck } from "lucide-react";
+import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mt5Post as post, sessionOf, type Session } from "@/lib/data";
 import type { AccountView } from "@/lib/status";
-import { MT5_BROKERS, mt5Broker, pickServers, type AccountType, type ServerRecord } from "@/lib/mt5Brokers";
-import { BrokerLogo, Picker, TypeBadge } from "./BrokerParts";
+import { pickServers, type AccountType, type ServerRecord } from "@/lib/mt5Brokers";
+import { TypeBadge } from "./BrokerParts";
 import type { T } from "./ui";
 
 type Config = { enabled: boolean; ready: boolean; reason: string | null; simulated: boolean; realOpen: boolean; servers: ServerRecord[]; signedIn: boolean; connection: { provider: string; live: boolean } | null };
@@ -27,6 +27,7 @@ export function selfProblem(t: T, code: string | null | undefined) {
     "sign-in-not-ready": t("ការចូលគណនីសមាជិកពិតប្រាកដមិនទាន់បើកទេ ដូច្នេះមិនទាន់ទទួលគណនី MT5 ពិតឡើយ។", "Real member sign-in is not turned on yet, so real MT5 accounts are not accepted."),
     "bad-login": t("លេខ MT5 Login ត្រូវមានតែលេខ 4–12 ខ្ទង់។", "The MT5 login must be 4–12 digits."),
     "unsupported-server": t("Server នេះមិនទាន់ត្រូវបានផ្ទៀងផ្ទាត់ ឬមិនត្រូវបានអនុញ្ញាតសម្រាប់គណនីអ្នក។", "This server is not verified yet or is not open to you."),
+    "broker-unsupported": t("គេហទំព័រនេះទទួលតែគណនី Lirunex ប៉ុណ្ណោះ។ គណនីរបស់ Broker ផ្សេងឈប់ធ្វើបច្ចុប្បន្នភាព តែប្រវត្តិចាស់នៅដដែល។", "This website takes Lirunex accounts only. Accounts of other brokers are no longer updated; their stored history is kept."),
     "real-locked": t("ការភ្ជាប់គណនីពិត (Real) មិនទាន់បើកទេ។ ត្រូវបញ្ចប់ការសាកល្បងជាមួយគណនី Demo ហើយម្ចាស់ត្រូវអនុម័តជាមុនសិន។", "Connecting real accounts is not open yet. Demo testing has to finish and the owner has to approve it first."),
     "not-approved": t("គណនីនេះមិនទាន់ត្រូវបានម្ចាស់អនុញ្ញាតសម្រាប់ការសាកល្បងទេ។", "The owner has not approved this account for the pilot."),
     "too-many-attempts": t("ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំបន្តិចសិន។", "Too many attempts. Please wait before trying again."),
@@ -56,12 +57,10 @@ export function selfProblem(t: T, code: string | null | undefined) {
   return known[code || ""] || t("មិនអាចភ្ជាប់បានទេ។ សូមព្យាយាមម្ដងទៀត។", "Unable to connect. Please try again.");
 }
 
-/** Self-hosted flow: broker, server, login and investor password. Nothing to install on the member's device. */
-export default function SelfConnect({ t, set, others, again }: { t: T; set: (s: Session | null) => void; others: React.ReactNode; again?: AccountView }) {
+/** Self-hosted flow for Lirunex accounts: type, server, login and investor password. Nothing to install on the member's device. */
+export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session | null) => void; again?: AccountView }) {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [type, setType] = useState<AccountType>(again?.real ? "real" : "demo");
-  const [broker, setBroker] = useState(again ? mt5Broker(again.broker).id : ""); // broker id, "" = all
-  const [query, setQuery] = useState("");
   const [server, setServer] = useState("");
   const [step, setStep] = useState("");
   const [error, setError] = useState("");
@@ -87,21 +86,24 @@ export default function SelfConnect({ t, set, others, again }: { t: T; set: (s: 
     };
   }, []);
 
+  const list = cfg ? pickServers(cfg.servers, type) : [];
+  const chosen = list.find((s) => s.key === server) ?? (list.length === 1 && !again ? list[0] : undefined);
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const login = String(new FormData(e.currentTarget).get("login")).trim();
-    if (step || !server) return;
+    if (step || !chosen) return;
     setError("");
     setStep(t("កំពុងរកកន្លែង MT5…", "Reserving an MT5 slot…"));
     try {
       // A slot is reserved first. The password leaves this field only after that, and only encrypted.
-      let r = await post("reserve", { server, login });
+      let r = await post("reserve", { server: chosen.key, login });
       let slot = await r.json();
       // The slot of a finished session is emptied first. That takes a few seconds.
       for (const end = Date.now() + 9e4; slot.error === "switching" && Date.now() < end && alive.current; ) {
         setStep(t("កំពុងរៀបចំកន្លែង MT5…", "Preparing an MT5 slot…"));
         await new Promise((res) => setTimeout(res, 2000));
-        r = await post("reserve", { server, login });
+        r = await post("reserve", { server: chosen.key, login });
         slot = await r.json();
       }
       if (!r.ok) throw Error(slot.error);
@@ -133,51 +135,31 @@ export default function SelfConnect({ t, set, others, again }: { t: T; set: (s: 
   if (!cfg) return <p className="muted">…</p>;
   if (!cfg.ready)
     return (
-      <>
-        <p className="hint">
-          <ShieldCheck size={19} />
-          {selfProblem(t, cfg.reason)}
-        </p>
-        {others}
-      </>
+      <p className="hint">
+        <ShieldCheck size={19} />
+        {selfProblem(t, cfg.reason)}
+      </p>
     );
   if (!cfg.signedIn)
     return (
       <>
         <p>{t("សូមចូលគណនីគេហទំព័រជាមុនសិន ដើម្បីភ្ជាប់ MT5។", "Sign in to the website first to connect MT5.")}</p>
-        <a className="primary" href="/signin-with-chatgpt?return_to=%2F%23calendar">
+        <a className="primary" href="/signin-with-chatgpt?return_to=%2F%23accounts">
           {t("ចូលគណនី", "Sign in")}
         </a>
       </>
     );
-  const list = pickServers(cfg.servers, type, broker, query);
-  const chosen = cfg.servers.find((s) => s.key === server && s.type === type);
   const locked = type === "real" && !cfg.realOpen;
   const real = type === "real";
-  // Every known broker is listed, with how many servers it really has here for this account type.
-  const brokers = [...MT5_BROKERS, ...cfg.servers.filter((s) => s.verified).map((s) => mt5Broker(s.broker))].filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i);
-  const choices = [
-    { value: "", text: t("Broker ទាំងអស់", "All brokers"), label: <span className="pickertext">{t("Broker ទាំងអស់", "All brokers")}</span> },
-    ...brokers.map((b) => {
-      const n = pickServers(cfg.servers, type, b.id).length;
-      return {
-        value: b.id,
-        text: b.name,
-        label: (
-          <>
-            <BrokerLogo name={b.name} />
-            <span className="pickertext">
-              {b.name}
-              <small>{n ? n + " server" + (n > 1 ? t("", "s") : "") : t("មិនទាន់មាន Server ផ្ទៀងផ្ទាត់", "No verified server yet")}</small>
-            </span>
-          </>
-        ),
-      };
-    }),
-  ];
   return (
     <form className="cloudflow" onSubmit={submit} autoComplete="off">
       {cfg.simulated && <p className="warning flat">{t("SIMULATED — គណនី និងទិន្នន័យសាកល្បង មិនមែន Broker ពិតទេ។", "SIMULATED — test accounts and test data, not a real broker.")}</p>}
+      <div className="onebroker">
+        <span>
+          <img src="/brokers/lirunex.webp" alt="Lirunex" width={308} height={60} />
+        </span>
+        <small>MetaTrader 5 · {t("អានតែប៉ុណ្ណោះ", "Read only")}</small>
+      </div>
       <div className="field">
         {t("ប្រភេទគណនី", "Account type")}
         <div className="mode types" role="radiogroup" aria-label={t("ប្រភេទគណនី", "Account type")}>
@@ -200,50 +182,29 @@ export default function SelfConnect({ t, set, others, again }: { t: T; set: (s: 
           ))}
         </div>
       </div>
-      <div className="field">
-        Broker
-        <Picker
-          t={t}
-          label="Broker"
-          value={broker}
-          choices={choices}
-          search={t("ស្វែងរក Broker", "Search brokers")}
-          change={(v) => {
-            setBroker(v);
-            setServer("");
-          }}
-        />
-      </div>
-      <div className="field">
-        Trading Server
-        <div className="finder">
-          <Search size={17} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("ស្វែងរក Broker ឬ Server", "Search broker or server")} aria-label={t("ស្វែងរក Server", "Search servers")} />
-        </div>
-        <div className="serverlist" role="listbox" aria-label="Trading Server">
-          {list.map((s) => (
-            <button type="button" key={s.key} role="option" aria-selected={s.key === server} className={s.key === server ? "chosen" : ""} disabled={!!step} onClick={() => setServer(s.key)}>
-              <BrokerLogo name={s.broker} />
-              <span>
-                <small>
-                  {s.broker} <TypeBadge real={s.type === "real"} />
-                </small>
-                {s.server}
-              </span>
-              <em>{locked ? t("មិនទាន់បើក", "Locked") : !s.free ? t("កំពុងប្រើ", "In use") : s.support === "confirmed" ? t("ធ្លាប់ភ្ជាប់បាន", "Confirmed") : t("មិនទាន់សាក", "Not tested yet")}</em>
-            </button>
-          ))}
-          {!list.length && (
-            <p className="muted">
-              {query.trim()
-                ? t("រកមិនឃើញ Server", "No matching server")
-                : real
-                  ? t("មិនមាន Server Real សម្រាប់គណនីអ្នកទេ។", "No real server is open to you.")
-                  : t("Broker នេះមិនទាន់មាន Server ផ្ទៀងផ្ទាត់ទេ។", "This broker has no verified server yet.")}
+      {(!locked || list.length > 0) && (
+        <div className="field">
+          Trading Server
+          {list.length ? (
+            <div className="serverlist" role="listbox" aria-label="Trading Server">
+              {list.map((s) => (
+                <button type="button" key={s.key} role="option" aria-selected={s === chosen} className={s === chosen ? "chosen" : ""} disabled={!!step} onClick={() => setServer(s.key)}>
+                  <span>
+                    {s.server} <TypeBadge real={s.type === "real"} />
+                  </span>
+                  <em>{locked ? t("មិនទាន់បើក", "Locked") : !s.free ? t("កំពុងប្រើ", "In use") : s.support === "confirmed" ? t("ធ្លាប់ភ្ជាប់បាន", "Confirmed") : t("មិនទាន់សាក", "Not tested yet")}</em>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="warning flat">
+              {real
+                ? t("មិនទាន់មាន Server Real របស់ Lirunex ដែលបានផ្ទៀងផ្ទាត់ និងបើកសម្រាប់គណនីអ្នកទេ។", "No verified Lirunex real server is open to you yet.")
+                : t("មិនទាន់មាន Server Demo របស់ Lirunex ដែលបានផ្ទៀងផ្ទាត់ទេ។ ម្ចាស់គេហទំព័រត្រូវបើកវាជាមុនសិន។", "There is no verified Lirunex demo server yet. The site owner has to open it first.")}
             </p>
           )}
         </div>
-      </div>
+      )}
       {locked ? (
         <p className="warning flat">{selfProblem(t, "real-locked")}</p>
       ) : (
@@ -253,11 +214,11 @@ export default function SelfConnect({ t, set, others, again }: { t: T; set: (s: 
           )}
           <label className="field">
             MT5 Login
-            <input name="login" required inputMode="numeric" pattern="\d{4,12}" maxLength={12} autoComplete="off" placeholder={again ? t("លេខគណនី", "Account number") + " " + again.account : t("លេខគណនី MT5", "MT5 account number")} />
+            <input name="login" required disabled={!list.length} inputMode="numeric" pattern="\d{4,12}" maxLength={12} autoComplete="off" placeholder={again ? t("លេខគណនី", "Account number") + " " + again.account : t("លេខគណនី MT5", "MT5 account number")} />
           </label>
           <label className="field">
             Investor Password (read-only)
-            <input ref={secret} required type="password" maxLength={64} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} data-1p-ignore data-lpignore="true" />
+            <input ref={secret} required disabled={!list.length} type="password" maxLength={64} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} data-1p-ignore data-lpignore="true" />
           </label>
           <p className="hint">
             <ShieldCheck size={19} />
@@ -279,7 +240,7 @@ export default function SelfConnect({ t, set, others, again }: { t: T; set: (s: 
             </small>
           )}
           <button className="primary" disabled={!!step || !chosen?.free}>
-            {step ? "…" : t("ភ្ជាប់ និងធ្វើសមកាលកម្ម", "Connect & Sync")}
+            {step ? "…" : t("ភ្ជាប់គណនី", "Connect Account")}
           </button>
           {step && (
             <button type="button" className="outline" onClick={() => post("cancel", {})}>

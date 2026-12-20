@@ -15,12 +15,22 @@ import {
   type SeriesType,
   type Time,
 } from "lightweight-charts";
-import { fmt, inkOn, load, movingAverage, save, type Bar } from "./data";
+import { fmt, inkOn, load, save, type Bar } from "./data";
+import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
 import type { ChartTheme } from "./themes";
 
 export type Point = { t: number; p: number };
 export type Drawing = { type: string; points: Point[]; color: string; text?: string };
-export type ChartOptions = { style: "candle" | "line" | "area"; grid: boolean; zone: number; volume: boolean; sma: boolean; ema: boolean };
+export type ChartOptions = { style: "candle" | "line" | "area"; grid: boolean; zone: number; volume: boolean; lengths?: Partial<Record<StudyId, number>> } & Partial<Record<StudyId, boolean>>;
+/** What only the native chart needs. */
+export type EngineExtras = {
+  credit?: boolean; // the website has the notice and the link to TradingView on its Credits page and in Chart settings, so the logo on the chart is not needed
+  onEdge?: () => void; // the person is near the oldest candle
+  onValues?: (values: Partial<Record<StudyId, (number | null)[]>>) => void; // indicator values under the pointer, or the newest
+  view?: View | null;
+};
+/** The part of the chart on screen, counted from the newest candle. */
+export type View = { from: number; to: number };
 export type ToolState = {
   tool: string;
   color: string;
@@ -43,6 +53,7 @@ export const DEFAULT_TOOLS: ToolState = {
   canRedo: false,
 };
 
+const SINGLE = ["level", "vline"]; // drawings with one point
 type XY = { x: number; y: number };
 const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 function nearSegment(p: XY, a: XY, b: XY) {
@@ -60,6 +71,7 @@ function geometry(
   step: number,
   digits: number,
   theme: () => ChartTheme,
+  when: (time: number) => string,
 ) {
   const ts = chart.timeScale();
   function logical(time: number) {
@@ -116,13 +128,14 @@ function geometry(
         (d.type === "fib" && inBox && FIB_LEVELS.some((f) => Math.abs(a.y + (z.y - a.y) * f - pt.y) < 7)) ||
         (d.type === "text" && Math.abs(a.y - pt.y) < 22 && pt.x > a.x - 5 && pt.x < a.x + Math.max(32, (d.text || "").length * 9)) ||
         (d.type === "level" && Math.abs(pt.y - a.y) < 8) ||
+        (d.type === "vline" && Math.abs(pt.x - a.x) < 8) ||
         s.some((q, n) => n > 0 && nearSegment(pt, s[n - 1], q))
       )
         return { i, h: -1 };
     }
     return null;
   }
-  function draw(ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean) {
+  function draw(ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean, height: number) {
     const s = d.points.map(screen);
     const a = s[0];
     const z = s.at(-1)!;
@@ -147,6 +160,10 @@ function geometry(
       case "level":
         line(0, a.y, ts.width(), a.y);
         ctx.fillText(fmt(d.points[0].p, digits), ts.width() - 80, a.y - 6);
+        break;
+      case "vline":
+        line(a.x, 0, a.x, height);
+        ctx.fillText(when(d.points[0].t), a.x + 6, height - 8);
         break;
       case "rect":
       case "measure":
@@ -217,6 +234,7 @@ export type Engine = {
   action: (name: string, value?: string) => void;
   fit: (bars?: number) => void;
   recolor: (theme: ChartTheme) => void;
+  view: () => View | null;
   dispose: () => void;
 };
 
@@ -235,6 +253,7 @@ export function createEngine(
   askText: (done: (text: string) => void) => void,
   onStorageFail: () => void,
   initialTheme: ChartTheme,
+  extras: EngineExtras = {},
 ): Engine {
   let th = initialTheme;
   let bars = initial;
@@ -260,7 +279,8 @@ export function createEngine(
       textColor: th.axis,
       fontFamily: '"Inter Variable", sans-serif',
       fontSize: 12,
-      attributionLogo: true,
+      attributionLogo: !extras.credit,
+      panes: { separatorColor: th.grid, separatorHoverColor: th.accent + "33" },
     },
     grid: { horzLines: { color: th.grid, visible: opts.grid }, vertLines: { color: th.grid, visible: opts.grid } },
     localization: {
@@ -323,17 +343,52 @@ export function createEngine(
     visible: opts.volume,
   });
   volume.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
-  const overlay = (color: string, visible: boolean) =>
-    chart.addSeries(LineSeries, {
-      color,
-      visible,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-      lineWidth: 2,
-    });
-  const ema = overlay(th.ema, opts.ema);
-  const sma = overlay(th.sma, opts.sma);
+  const paint = (color: string) => th[color as "sma"];
+  let panes = 0;
+  const studies = STUDIES.filter((x) => opts[x.id]).map((study) => {
+    const pane = study.pane === "own" ? ++panes : 0;
+    const precision = study.id === "rsi" ? 2 : digits;
+    const lines = study.lines.map((l) =>
+      chart.addSeries(
+        l.kind === "histogram" ? HistogramSeries : LineSeries,
+        {
+          color: paint(l.color),
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          ...(l.kind === "histogram" ? {} : { lineWidth: (study.id === "bb" ? 1 : 2) as 1 | 2 }),
+          priceFormat: { type: "price" as const, precision, minMove: 10 ** -precision },
+        },
+        pane,
+      ),
+    );
+    const guides = (study.guides ?? []).map((price) => lines[0].createPriceLine({ price, color: th.cross, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: "" }));
+    if (pane) lines[0].priceScale().applyOptions({ scaleMargins: { top: 0.16, bottom: 0.1 } });
+    return { study, lines, guides, machine: null as unknown as Machine, now: [] as (number | null)[] };
+  });
+  if (panes) chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3.2));
+  const studyPoint = (n: number, value: number, time: number, kind?: string): any =>
+    kind === "histogram" ? { time, value, color: (value >= 0 ? th.up : th.down) + "99" } : { time, value };
+  const studyValues = (pick: (x: (typeof studies)[number]) => (number | null)[]) => extras.onValues?.(Object.fromEntries(studies.map((x) => [x.study.id, pick(x)])));
+  let hovering = false;
+  function studyAll(next: Bar[]) {
+    for (const x of studies) {
+      x.machine = x.study.make(lengthOf(x.study, opts.lengths));
+      const out = next.map((b, i) => (i < next.length - 1 ? x.machine.push(b) : x.machine.peek(b)));
+      x.lines.forEach((l, n) => l.setData(out.flatMap((v, i) => (v[n] === null ? [] : [studyPoint(n, v[n]!, next[i].time, x.study.lines[n].kind)]))));
+      x.now = out.at(-1)!;
+    }
+    if (!hovering) studyValues((x) => x.now);
+  }
+  /** Only the running candle, and the one that has just closed. */
+  function studyTail(next: Bar[], rolled: boolean) {
+    for (const x of studies) {
+      const put = (b: Bar, v: (number | null)[]) => x.lines.forEach((l, n) => v[n] !== null && l.update(studyPoint(n, v[n]!, b.time, x.study.lines[n].kind)));
+      if (rolled) put(next.at(-2)!, x.machine.push(next.at(-2)!));
+      put(next.at(-1)!, (x.now = x.machine.peek(next.at(-1)!)));
+    }
+    if (!hovering) studyValues((x) => x.now);
+  }
   const point = (b: Bar): any => (opts.style === "candle" ? { ...b, time: b.time } : { time: b.time, value: b.close });
   const vol = (b: Bar): any => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? th.up : th.down) + (th.dark ? "80" : "58") });
   const ts = chart.timeScale();
@@ -344,18 +399,26 @@ export function createEngine(
     const prevLast = bars.at(-1)!;
     const last = next.at(-1)!;
     const rolled = !reset && next.length >= 2 && next.at(-2)!.time === prevLast.time;
+    const before = reset && bars !== next ? ts.getVisibleLogicalRange() : null;
+    const old = bars;
     if (!reset && (last.time === prevLast.time || rolled)) {
       for (const b of rolled ? next.slice(-2) : [last]) {
         main.update(point(b));
         volume.update(vol(b));
       }
+      studyTail(next, rolled);
     } else {
       main.setData(next.map(point));
       volume.setData(next.map(vol));
+      studyAll(next);
+      if (before) {
+        // Older candles were added on the left, or missed ones on the right: the same candles stay in the same place.
+        const edge = before.to >= old.length - 1;
+        const shift = edge ? next.length - old.length : next.findIndex((b) => b.time >= prevLast.time) - (old.length - 1);
+        ts.setVisibleLogicalRange({ from: before.from + shift, to: before.to + shift });
+      }
     }
     bars = next;
-    if (opts.ema) ema.setData(movingAverage(next, 20, true) as any);
-    if (opts.sma) sma.setData(movingAverage(next, 50) as any);
   }
   update(bars, true);
 
@@ -366,17 +429,19 @@ export function createEngine(
     ts.setVisibleLogicalRange({ from: bars.length - n, to: bars.length - 1 + Math.max(3, n * 0.06) });
   }
   fit();
+  if (extras.view) ts.setVisibleLogicalRange({ from: bars.length + extras.view.from, to: bars.length + extras.view.to });
+  if (extras.onEdge) ts.subscribeVisibleLogicalRangeChange((r) => r && r.from < 60 && extras.onEdge!());
 
-  const geo = geometry(chart, main, () => bars, step, digits, () => th);
+  const geo = geometry(chart, main, () => bars, step, digits, () => th, (t) => dayMonth(local(t)) + (step < 86400 ? " " + hhmm(local(t)) : ""));
   const views = [
     {
       zOrder: () => "top" as const,
       renderer: () => ({
         draw: (target: any) =>
-          target.useMediaCoordinateSpace(({ context }: { context: CanvasRenderingContext2D }) => {
+          target.useMediaCoordinateSpace(({ context, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { height: number } }) => {
             if (state.hidden) return;
-            drawings.forEach((d, i) => geo.draw(context, drag?.i === i && draft ? draft : d, state.selected === i));
-            if (draft && !drag) geo.draw(context, draft, true);
+            drawings.forEach((d, i) => geo.draw(context, drag?.i === i && draft ? draft : d, state.selected === i, mediaSize.height));
+            if (draft && !drag) geo.draw(context, draft, true, mediaSize.height);
           }),
       }),
     },
@@ -389,7 +454,9 @@ export function createEngine(
   } as any);
   chart.subscribeCrosshairMove((e) => {
     const i = Number(e.logical);
-    onHover(e.point && bars[i] ? bars[i] : null);
+    hovering = !!(e.point && bars[i]);
+    onHover(hovering ? bars[i] : null);
+    studyValues((x) => (hovering ? x.lines.map((l) => (e.seriesData.get(l) as any)?.value ?? null) : x.now));
   });
 
   function emit(patch: Partial<ToolState> = {}) {
@@ -464,7 +531,7 @@ export function createEngine(
   function onDown(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
     const p = pos(e);
-    if (p.x > ts.width() || p.y > el.clientHeight - ts.height()) return;
+    if (p.x > ts.width() || p.y > chart.panes()[0].getHeight()) return; // drawings belong to the price pane
     if (state.tool === "cross") {
       const h = !state.locked && !state.hidden ? geo.hit(p, drawings) : null;
       emit({ selected: h?.i ?? -1 });
@@ -514,7 +581,7 @@ export function createEngine(
       else draft.points = g.orig.points.map((q, i) => (i === g.h ? at : q));
     } else if (draft.type === "brush") {
       if (draft.points.length < 2e3) draft.points.push(at);
-    } else if (draft.type === "level") draft.points[0] = at;
+    } else if (SINGLE.includes(draft.type)) draft.points[0] = at;
     else draft.points[1] = at;
     if (pointer !== -1) stop(e);
     request();
@@ -538,11 +605,11 @@ export function createEngine(
       return;
     }
     // A plain click starts a two-click drawing; the second click finishes it.
-    if (!clickMode && !moved && !["level", "brush"].includes(draft.type)) {
+    if (!clickMode && !moved && ![...SINGLE, "brush"].includes(draft.type)) {
       down = null;
       return;
     }
-    if (draft.type !== "brush" && draft.type !== "level") draft.points[1] = geo.price(pos(e), state.magnet);
+    if (draft.type !== "brush" && !SINGLE.includes(draft.type)) draft.points[1] = geo.price(pos(e), state.magnet);
     const done = draft;
     reset();
     if (done.type !== "brush" || done.points.length > 1) commit([...drawings, done], true, drawings.length);
@@ -588,8 +655,12 @@ export function createEngine(
     if (opts.style === "candle") main.applyOptions({ upColor: th.up, downColor: th.down, wickUpColor: th.up, wickDownColor: th.down } as any);
     else if (opts.style === "area") main.applyOptions({ topColor: th.accent + "44", bottomColor: th.accent + "00", lineColor: th.accent } as any);
     else main.applyOptions({ color: th.accent } as any);
-    ema.applyOptions({ color: th.ema });
-    sma.applyOptions({ color: th.sma });
+    chart.applyOptions({ layout: { panes: { separatorColor: th.grid, separatorHoverColor: th.accent + "33" } } });
+    for (const x of studies) {
+      x.lines.forEach((l, n) => l.applyOptions({ color: paint(x.study.lines[n].color) }));
+      x.guides.forEach((g) => g.applyOptions({ color: th.cross }));
+    }
+    studyAll(bars);
     volume.setData(bars.map(vol));
     if (keepAccent) emit({ color: next.accent });
     else request();
@@ -599,6 +670,10 @@ export function createEngine(
     action,
     fit,
     recolor,
+    view: () => {
+      const r = ts.getVisibleLogicalRange();
+      return r && { from: r.from - bars.length, to: r.to - bars.length };
+    },
     dispose: () => {
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);

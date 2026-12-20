@@ -11,7 +11,7 @@ import { account, mailEnabled } from "./accounts.ts";
 import { accountsEnabled, localAuthEnabled, memberActive, pilotAuthEnabled, type User } from "./auth.ts";
 import { audit, getDb, tx } from "./db.ts";
 import { toMicro } from "../decimal.ts";
-import { mt5Broker, type ServerRecord } from "../mt5Brokers.ts";
+import { brokerOpen, mt5Broker, type ServerRecord } from "../mt5Brokers.ts";
 import { mask } from "./mask.ts";
 import type { RawDeal } from "./pnl.ts";
 import { forget, type Manifest } from "./store.ts";
@@ -44,7 +44,7 @@ type Server = { key: string; broker: string; server: string; type: "demo" | "rea
 type Slot = { id: string; state: string; lease: string | null; servers: string[]; keyId?: string; publicKey?: string };
 /** What the connector reports about the VPS itself (connector 1.3 and later). */
 export type Resources = { cpu: number; cores: number; ramUsed: number; ramTotal: number; terminals: { slot: string; cpu: number; ram: number }[] };
-type Worker = { boot: string; seq: number; seen: number; started: number; mode: "live" | "simulated"; version: string; slots: Slot[]; servers: Server[]; resources: Resources | null };
+type Worker = { boot: string; seq: number; seen: number; started: number; mode: "live" | "simulated"; version: string; slots: Slot[]; servers: Server[]; closed: string[]; resources: Resources | null };
 type Lease = {
   id: string;
   user: string;
@@ -157,7 +157,7 @@ function record(s: Server, user: string | undefined, proven: Set<string>): Serve
     server: s.server,
     type: s.type,
     platform: "MT5",
-    support: !s.verified ? "unverified" : proven.has(s.type + "|" + s.server) ? "confirmed" : "untested",
+    support: proven.has(s.type + "|" + s.server) ? "confirmed" : "untested",
     verified: s.verified,
     free: s.verified && mayUse(s, user) && (!!freeSlot(s.key) || !!roomFor(s.key, user)),
   };
@@ -262,7 +262,7 @@ export function hostConfig(user?: string) {
     reason,
     simulated: !!show && w.mode === "simulated",
     realOpen: realOpen(user),
-    servers: show ? w.servers.filter((s) => sees(s, user)).map((s) => record(s, user, proven)) : [],
+    servers: show ? w.servers.filter((s) => s.verified && sees(s, user)).map((s) => record(s, user, proven)) : [],
   };
 }
 
@@ -287,6 +287,7 @@ export function reserve(req: Request, user: User, server: unknown, login: unknow
   if (reason) throw new HostError(503, reason);
   if (!originAllowed(req)) throw new HostError(403, "https-required");
   if (typeof login !== "string" || !/^\d{4,12}$/.test(login)) throw new HostError(400, "bad-login");
+  if (S.worker!.closed.includes(String(server))) throw new HostError(403, "broker-unsupported");
   const s = S.worker!.servers.find((x) => x.key === server);
   if (!s || !s.verified || !sees(s, user.id)) throw new HostError(400, "unsupported-server");
   if (!mayUse(s, user.id)) throw new HostError(403, "real-locked");
@@ -297,8 +298,8 @@ export function reserve(req: Request, user: User, server: unknown, login: unknow
   const db = getDb();
   if (db.prepare("SELECT 1 FROM broker_connections WHERE user = ? AND state IN ('creating', 'pending', 'verified') AND provider NOT IN (?, ?)").get(user.id, SELF, SELF_SIM)) throw new HostError(409, "already-connected");
   const id = accountKey(user.id, s.server, login);
-  const { n } = db.prepare("SELECT COUNT(*) AS n FROM broker_connections WHERE user = ? AND state = 'verified' AND provider_account <> ?").get(user.id, id) as { n: number };
-  if (n >= MAX_ACCOUNTS) throw new HostError(409, "too-many-accounts");
+  const others = db.prepare("SELECT broker FROM broker_connections WHERE user = ? AND state = 'verified' AND provider_account <> ?").all(user.id, id) as { broker: string }[];
+  if (others.filter((c) => brokerOpen(c.broker)).length >= MAX_ACCOUNTS) throw new HostError(409, "too-many-accounts");
   // One worker for each account: an unfinished sign-in and an open session of this same account give way.
   const mine = () => [...S.leases.values()].filter((l) => l.user === user.id);
   for (const l of mine()) if (l.state !== "live" || l.account === id) release(l, null, "replaced");
@@ -468,6 +469,7 @@ export function workerState() {
     resources: w?.resources ?? null,
     slots: (w?.slots || []).map((s) => ({ id: s.id, state: s.state, servers: s.servers })),
     servers: w?.servers || [],
+    closed: w?.closed || [],
     sessions: [...S.leases.values()].map((l) => ({ id: l.id, user: l.user, server: l.server.key, slot: l.slot, state: l.state, used: l.used, ends: l.state === "live" ? endsAt(l) : l.created + RESERVE_MS })),
   };
 }
@@ -577,8 +579,11 @@ function parseWorker(b: any): Worker | null {
   if (!str(b?.boot) || !Number.isInteger(b.seq) || !["live", "simulated"].includes(b.mode) || !Array.isArray(b.slots) || !Array.isArray(b.servers)) return null;
   if (b.slots.length > 50 || b.servers.length > 100) return null;
   const servers: Server[] = [];
+  const closed: string[] = []; // servers of brokers this site does not take: known only to refuse them by name
   for (const s of b.servers)
-    if (str(s?.key) && str(s.broker) && str(s.server) && (s.type === "demo" || s.type === "real")) servers.push({ key: s.key, broker: s.broker, server: s.server, type: s.type, verified: s.verified === true, zoneVerified: s.zoneVerified === true });
+    if (!str(s?.key) || !str(s.broker) || !str(s.server) || (s.type !== "demo" && s.type !== "real")) continue;
+    else if (!brokerOpen(s.broker)) closed.push(s.key);
+    else servers.push({ key: s.key, broker: s.broker, server: s.server, type: s.type, verified: s.verified === true, zoneVerified: s.zoneVerified === true });
   const slots: Slot[] = [];
   for (const s of b.slots)
     if (str(s?.id) && Array.isArray(s.servers))
@@ -586,7 +591,7 @@ function parseWorker(b: any): Worker | null {
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
   const r = b.resources;
   const resources: Resources | null = r && n(r.ramTotal) ? { cpu: n(r.cpu), cores: n(r.cores), ramUsed: n(r.ramUsed), ramTotal: n(r.ramTotal), terminals: (Array.isArray(r.terminals) ? r.terminals.slice(0, 50) : []).map((x: any) => ({ slot: String(x?.slot).slice(0, 20), cpu: n(x?.cpu), ram: n(x?.ram) })) } : null;
-  return { boot: b.boot, seq: b.seq, mode: b.mode, seen: Date.now(), started: Date.now(), version: str(b.version, 20) ?? "before 1.3", slots, servers, resources };
+  return { boot: b.boot, seq: b.seq, mode: b.mode, seen: Date.now(), started: Date.now(), version: str(b.version, 20) ?? "before 1.3", slots, servers, closed, resources };
 }
 
 /** The verified server list, kept so the site can name a server while the connector is away. */

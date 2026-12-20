@@ -7,6 +7,7 @@ import { isSelf } from "@/lib/server/mt5host";
 import { connection, isMonth } from "@/lib/server/store";
 import { look, refresh } from "@/lib/server/sync";
 import { SYMBOLS } from "@/lib/data";
+import { brokerOpen } from "@/lib/mt5Brokers";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -49,6 +50,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ route: s
 
     // The self-hosted connector reads account history only. Never fall back to the paid provider for prices.
     if (isSelf(c.provider)) return json({ error: "history only" }, 404);
+    if (!brokerOpen(c.broker)) return json({ error: "broker-unsupported" }, 403);
 
     if (route === "bars") {
       const sym = q.get("symbol") || "";

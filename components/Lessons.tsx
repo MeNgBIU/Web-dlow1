@@ -33,6 +33,7 @@ const clock = (s: number | null) => (s == null ? "" : Math.floor(s / 60) + ":" +
  */
 export default function Lessons({
   t,
+  open,
   legacy,
   intro,
   playLegacy,
@@ -40,6 +41,7 @@ export default function Lessons({
   deleteLegacy,
 }: {
   t: T;
+  open: string; // a lesson chosen on the dashboard: "#lessons/<id>"
   legacy: Entry[];
   intro: Entry;
   playLegacy: (e: Entry) => void;
@@ -83,6 +85,15 @@ export default function Lessons({
   useEffect(() => {
     refresh();
   }, []);
+
+  useEffect(() => {
+    if (!open || !loaded) return;
+    history.replaceState(null, "", "#lessons"); // a reload shows the page, not the player again
+    const l = lessons.find((x) => x.id === open);
+    if (l?.video) setPlaying(l);
+    else if (open === "intro") playLegacy(intro);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, loaded]);
 
   async function act(body: object) {
     setBusy(true);

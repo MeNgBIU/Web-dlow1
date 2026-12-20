@@ -1,7 +1,8 @@
 // Display helpers of the P&L calendar, News and Economic Calendar.
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
-import { askFor, topicOf, viewRange } from "../lib/newsView.ts";
+import { artOf, askFor, topicOf, viewRange } from "../lib/newsView.ts";
 import { routeOf } from "../lib/data.ts";
 import { dayCosts, dealParts, journalStats, niceScale, shortMoney } from "../lib/pnlView.ts";
 
@@ -68,5 +69,21 @@ test("the axis of the P&L chart has round steps, covers every value and has no n
     const { min, max, ticks } = niceScale(low, high);
     assert.ok(min <= low && max >= high && ticks.length >= 2 && ticks.length <= 8, `${low}..${high}`);
     assert.ok(!ticks.some((n) => Object.is(n, -0)) && (low > 0 || ticks.includes(0)));
+  }
+});
+
+test("every headline gets a drawing that exists", () => {
+  const files = new Set(readdirSync(new URL("../public/art", import.meta.url)).map((f) => "/art/" + f));
+  const fed = "https://www.federalreserve.gov/newsevents/pressreleases/";
+  for (const [source, url, art] of [
+    ["ECB", "https://www.ecb.europa.eu/press/govcdec/otherdec/2026/html/x.en.html", "ecb"],
+    ["ECB", "https://www.ecb.europa.eu/press/pr/date/2026/html/x.en.html", "coins"],
+    ["Federal Reserve", fed + "enforcement20261217a.htm", "gavel"],
+    ["Federal Reserve", fed + "monetary20261209a.htm", "coins"],
+    ["Federal Reserve", fed + "other20261209a.htm", "fed"],
+    ["Somebody else", "bad", "fed"],
+  ]) {
+    assert.equal(artOf({ source, url }), `/art/news-${art}.webp`);
+    assert.ok(files.has(artOf({ source, url })));
   }
 });

@@ -332,6 +332,14 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX audit_events_time ON audit_events (at);
    ${dailySql("")}`,
+  // 6: small choices of a signed-in person that follow them to another device, such as the starred timeframes
+  `CREATE TABLE IF NOT EXISTS user_settings (
+     user TEXT NOT NULL,
+     key TEXT NOT NULL,
+     value TEXT NOT NULL,
+     updated INTEGER NOT NULL,
+     PRIMARY KEY (user, key)
+   ) WITHOUT ROWID;`,
 ];
 
 function migrate(d: DatabaseSync) {

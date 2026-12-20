@@ -9,4 +9,9 @@
 - Start with `docs/PROJECT_HANDOVER.md` (whole project, one page) and `docs/NEXT_TASKS.md` (open work).
 - Do not build or run `test:api` / `test:mt5` in this folder while port 3010 or 3105 is running: they serve from the same `.next`.
   Use a copy without `data/` and `.env.local`.
+- VPS: nobody but the owner runs anything there. Give steps from `mt5-connector/RUNBOOK-KH.md` (parts I and J) and wait for the output. Never say it was updated without it.
+- P&L proof: `node scripts/mt5-pilot.mjs reconcile`. Times: `node scripts/mt5-pilot.mjs timings`. Simulated passes are not broker evidence.
+- Guests in the chart: `ATC_MARKET_PUBLIC`. Never set `confirmed` without the owner saying that Lirunex gave written permission.
+- Native chart: `docs/NATIVE_CHART_ARCHITECTURE.md` and `docs/MARKET_DATA_SETUP.md`. Its market data server is `npm run market` (3020). Build test
+  copies with `ATC_MARKET_PORT=3121`, so tests never reach the real one. Passing with the fixture is not proof of real prices.
 - The dev server is `atc-dev` (port 3000) in `.claude/launch.json`. The simulated MT5 preview is `atc-mt5-sim` (3105).

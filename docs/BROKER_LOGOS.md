@@ -20,3 +20,5 @@ has given written permission. Before a public launch, the owner should check eac
 
 To add a broker: put its icon in `public/brokers/`, add it in `lib/mt5Brokers.ts` and in the `broker_registry` table (a new
 database migration). Server names are never added there; they come from the connector's settings on the VPS.
+
+Since 2026-12-20 only Lirunex takes new accounts (`OPEN_BROKERS` in `lib/mt5Brokers.ts`). The other logos are used only for accounts linked earlier.

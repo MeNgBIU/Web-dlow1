@@ -1,7 +1,7 @@
 // Broker account connection (read-only, MetaApi hosted flow).
 // GET  config | connection | servers?q=
 // POST connect {broker, server} | verify | disconnect
-import { sameOrigin, userFrom } from "@/lib/server/auth";
+import { accountsEnabled, sameOrigin, userFrom } from "@/lib/server/auth";
 import { activeConnection, connectionView, directory, disconnect, FlowError, startConnection, verifyConnection } from "@/lib/server/broker";
 import { metaApiConfig, ProviderError } from "@/lib/server/metaapi";
 
@@ -19,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
   const cfg = metaApiConfig();
   if (action === "config") return json({ provider: "MetaApi", available: cfg.enabled, reason: cfg.reason, bridge: true });
   const user = userFrom(req);
-  if (action === "connection") return json({ signedIn: !!user, connection: user ? connectionView(activeConnection(user.id)) : null, available: cfg.enabled });
+  if (action === "connection") return json({ signedIn: !!user, register: accountsEnabled(), connection: user ? connectionView(activeConnection(user.id)) : null, available: cfg.enabled });
   if (action === "servers") {
     if (!user) return json({ error: "sign-in required" }, 401);
     if (!cfg.enabled) return json({ error: cfg.reason }, 503);

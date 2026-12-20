@@ -15,8 +15,9 @@ const PY = path.join(ROOT, "mt5-connector", ".venv", "Scripts", "python.exe");
 const SESSION_SECRET = randomBytes(32).toString("hex");
 const WORKER_SECRET = randomBytes(32).toString("hex");
 const A = "sim-lirunex";
-const B = "sim-exness";
-const R = "sim-exness-live"; // invented "real-money" accounts
+const B = "sim-lirunex-2";
+const R = "sim-lirunex-live"; // invented "real-money" accounts
+const X = "sim-exness"; // a broker this website does not take
 const PASSWORDS = ["sim-investor-A", "sim-investor-B", "sim-investor-C", "sim-master-A", "sim-real", "sim-mismatch", "sim-unproven", "sim-nohistory", "sim-changes", "sim-slow", "sim-loading", "sim-archived", "sim-partial", "wrong-password", "sim-investor-R", "sim-master-R", "sim-demo-on-real"];
 const dir = mkdtempSync(path.join(tmpdir(), "atc-mt5-"));
 const servers = [];
@@ -123,11 +124,11 @@ before(async () => {
       site_url: "http://127.0.0.1:3103",
       slots_root: "slots",
       evidence_wait_seconds: 0.5,
-      servers: [server(A, "SIM-Lirunex-Demo", "Lirunex (SIMULATED)", "NY+7"), server(B, "SIM-Exness-Demo", "Exness (SIMULATED)", "UTC"), { ...server("sim-unverified", "SIM-Other-Demo", "Other (SIMULATED)", "UTC"), verified: false }, { ...server(R, "SIM-Exness-Real", "Exness (SIMULATED)", "UTC"), type: "real" }],
+      servers: [server(A, "SIM-Lirunex-Demo", "Lirunex (SIMULATED)", "NY+7"), server(B, "SIM-Lirunex-Demo2", "Lirunex (SIMULATED)", "UTC"), { ...server("sim-unverified", "SIM-Lirunex-Demo3", "Lirunex (SIMULATED)", "UTC"), verified: false }, { ...server(R, "SIM-Lirunex-Real", "Lirunex (SIMULATED)", "UTC"), type: "real" }, server(X, "SIM-Exness-Demo", "Exness (SIMULATED)", "UTC")],
       allow_real_accounts: true,
       slots: [
         { id: "slot-1", servers: [A] },
-        { id: "slot-2", servers: [B, R] },
+        { id: "slot-2", servers: [B, R, X] },
       ],
     }),
   );
@@ -154,6 +155,7 @@ before(async () => {
       ok("kim", A, 5550010),
       ok("eve", "sim-unverified", 5550001),
       ok("eve", R, 5550001),
+      ok("eve", X, 5550001),
       ok("rae", R, 5550001),
       ok("rae", R, 5550002),
       ok("pilot-test", "fake-demo", 7770001),
@@ -205,6 +207,18 @@ test("gates before any secret: sign-in, CSRF, origin, server, approval, plain pa
   assert.equal((await eve.reserve(A, "12; rm")).body.error, "bad-login");
   assert.equal((await eve.post("mt5/connect", { lease: "x", password: "sim-investor-A" })).body.error, "plain-password-refused");
   assert.equal((await ana.get("broker/mt5/deals?month=2026-12")).status, 404);
+});
+
+test("Lirunex only: servers of another broker are neither listed nor accepted, even verified and approved ones", async () => {
+  const { servers: offered } = (await ana.get("mt5/config")).body;
+  assert.deepEqual(offered.map((s) => [s.key, s.brokerId, s.type, s.verified]).sort(), [[A, "lirunex", "demo", true], [B, "lirunex", "demo", true]]);
+  const refused = await member("eve").reserve(X, "5550001");
+  assert.deepEqual([refused.status, refused.body.error], [403, "broker-unsupported"]);
+  const cloud = await member("eve").post("broker/connect", { broker: "Exness", server: "Exness-MT5Trial8" }, { "X-Angkor": "broker-connect" });
+  assert.notEqual(cloud.status, 200);
+  const db = new DatabaseSync(path.join(dir, "a.db"), { readOnly: true });
+  assert.deepEqual(db.prepare("SELECT DISTINCT broker FROM broker_servers").all().map((r) => r.broker), ["Lirunex (SIMULATED)"]);
+  db.close();
 });
 
 test("two members at once: same login and ticket numbers, separate totals", async () => {
@@ -481,7 +495,7 @@ test("live mode needs HTTPS, a pilot member and an exact identity answer", async
   let seq = 0;
   let slot = { id: "s1", state: "free", lease: null, servers: ["fake-demo"], keyId: randomUUID(), publicKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({ type: "spki", format: "der" }).toString("base64") };
   const beat = (results = [], wait = 0, mode = "live") =>
-    signed(3104, { boot, seq: ++seq, mode, wait, results, slots: [slot], servers: [{ key: "fake-demo", broker: "FAKE", server: "FAKE-Demo", type: "demo", verified: true, zoneVerified: false }] }).then((r) => r.json());
+    signed(3104, { boot, seq: ++seq, mode, wait, results, slots: [slot], servers: [{ key: "fake-demo", broker: "Lirunex", server: "FAKE-Demo", type: "demo", verified: true, zoneVerified: false }] }).then((r) => r.json());
   await beat([], 0, "simulated");
   const https = member(id, 3104, "https://pilot.example.test");
   assert.equal((await https.get("mt5/config")).body.reason, "simulated-refused");

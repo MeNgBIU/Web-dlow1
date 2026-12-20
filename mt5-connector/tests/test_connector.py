@@ -289,7 +289,7 @@ class Guards(SlotCase):
 
     def test_real_servers_need_the_owner_switch(self):
         c = json.loads((HERE / "config.example.json").read_text(encoding="utf-8"))
-        c["servers"][1]["type"] = "real"
+        c["servers"].append({**c["servers"][0], "key": "second", "server": "Second-Server", "type": "real"})
         file = self.root / "config.json"
         for switch in (None, False, "true", 1):
             file.write_text(json.dumps({**c, "allow_real_accounts": switch}))

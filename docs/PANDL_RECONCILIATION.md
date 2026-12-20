@@ -49,7 +49,12 @@ Press Refresh on the website just before saving the report, while no trade is be
 listed as differences. When a member has several accounts, the account number and server printed in the report choose the right one.
 If two accounts still fit, the tool stops and compares nothing.
 
-It compares every ticket and every Cambodia day. Expected: `RESULT: all ... match`. Use the time zone the connector logged as
+It compares every ticket (profit, commission, swap, fee, volume, direction, time), then gross profit, gross loss, commission, swap, fee and net
+profit by Cambodia day, by week (from Monday), by month and in total with the totals the calendar shows, and the account type, currency and balance. Deposits and
+withdrawals are compared as records and left out of the P&L. "Gross Profit" in the report's own results counts costs in and the website's does
+not, so that line is not used. **Equity** is not in the history report: compare it by eye with MT5 at the moment of a Refresh.
+
+Expected: `RESULT: all ... match`. Use the time zone the connector logged as
 `server clock is UTC+N`.
 
 ## Evidence so far
@@ -62,7 +67,7 @@ It compares every ticket and every Cambodia day. Expected: `RESULT: all ... matc
 | Cent account kept in USC | FIXTURE-ONLY, PASS |
 | Cambodia midnight, daylight-saving server clocks | FIXTURE-ONLY, PASS |
 | Comparison tool with a made-up report | FIXTURE-ONLY, PASS |
-| Lirunex Demo against its MT5 report | BLOCKED: no demo account yet |
+| Lirunex Demo against its MT5 report | NOT TESTED: no Lirunex account has signed in yet |
 | Exness Demo: deals add up to the balance MT5 reported, calendar equals the stored deals | PASS on 2026-12-19, 165 deals of one evening |
 | Exness Demo against its MT5 report | NOT TESTED |
 

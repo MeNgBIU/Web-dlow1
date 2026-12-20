@@ -39,7 +39,7 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
     if (action === "delete" && a.id === session.id) set(left?.[0] ? sessionOf(left[0]) : null, true);
   }
 
-  if (form) return <SelfConnect t={t} set={set} others={null} again={form === "new" ? undefined : form} />;
+  if (form) return <SelfConnect t={t} set={set} again={form === "new" ? undefined : form} />;
   return (
     <>
       {!list && <p className="muted">…</p>}
@@ -82,7 +82,7 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
                       {t("ផ្ដាច់", "Disconnect")}
                     </button>
                   )
-                : a.status !== "unsupported-server" && (
+                : !a.status.startsWith("unsupported-") && (
                     <button className="outline" onClick={() => setForm(a)}>
                       {t("ភ្ជាប់ម្ដងទៀត", "Reconnect")}
                     </button>

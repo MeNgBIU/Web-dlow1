@@ -1,18 +1,20 @@
-// Broker registry, logos, Real/Demo filter and the owner's approval for real accounts. Fake connector, no MT5.
+// Broker registry, the Lirunex-only rule, logos, Real/Demo filter and the owner's approval for real accounts. Fake connector, no MT5.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { MT5_BROKERS, mt5Broker, pickServers, type ServerRecord } from "../lib/mt5Brokers.ts";
+import { brokerOpen, MT5_BROKERS, mt5Broker, pickServers, type ServerRecord } from "../lib/mt5Brokers.ts";
 import { initials } from "../lib/brokers.ts";
 import { code, start } from "./fake-connector.ts";
 
-const { host, broker, beat, settle, approve, signIn, page } = await start("2026-12-19T03:00:00Z", { ATC_MT5_REAL_MEMBER: "owner", ATC_MT5_REAL_APPROVED: "" }, ["one", "two", "real1", "off-off"]);
+const { host, broker, beat, settle, pass, approve, signIn, page, history } = await start("2026-12-19T03:00:00Z", { ATC_MT5_REAL_MEMBER: "owner", ATC_MT5_REAL_APPROVED: "" }, ["one", "two", "real1", "off-off", "other1", "other-real"]);
 const { getDb } = await import("../lib/server/db.ts");
+const { look, refresh } = await import("../lib/server/sync.ts");
 const me = (id: string) => ({ id, name: id });
 approve([
   ["owner", "one", "7770001"],
   ["owner", "real1", "7770002"],
+  ["owner", "other1", "7770003"],
   ["ben", "real1", "7770002"],
 ]);
 
@@ -34,6 +36,23 @@ test("a broker without a logo gets initials, and a similar name never borrows a 
   for (const name of ["Exness Copy", "XM Global Fake", "", "exnes"]) assert.equal(mt5Broker(name).logo, null);
   assert.equal(mt5Broker("IC Markets").id, "icmarkets");
   assert.equal(mt5Broker("Exness (SIMULATED)").id, "exness");
+  assert.equal(mt5Broker("Lirunex Limited").id, "lirunex");
+});
+
+test("Lirunex is the only open broker; the others, unknown and similar names are closed", () => {
+  assert.deepEqual(MT5_BROKERS.filter((b) => brokerOpen(b.name)).map((b) => b.name), ["Lirunex"]);
+  for (const name of ["Lirunex", " lirunex ", "Lirunex Limited", "Lirunex (SIMULATED)"]) assert.equal(brokerOpen(name), true, name);
+  for (const name of ["Exness", "XM", "IC Markets", "CXM", "Pepperstone", "FP Markets", "", "Lirunex Copy", "Not Lirunex", "FAKE"]) assert.equal(brokerOpen(name), false, name);
+});
+
+test("a server of another broker is neither offered nor accepted, also when the connector and the owner approved it", async () => {
+  await beat();
+  assert.deepEqual(host.hostConfig("owner").servers.map((s) => s.key), ["one", "two", "real1"]);
+  for (const key of ["other1", "other-real"]) assert.throws(() => host.reserve(page, me("owner"), key, "7770003"), code("broker-unsupported"));
+  assert.throws(() => host.reserve(page, me("owner"), "nowhere", "7770003"), code("unsupported-server"));
+  assert.equal(host.offers("other1", "owner"), false);
+  assert.deepEqual(host.workerState().closed, ["other1", "other-real"]);
+  assert.deepEqual(getDb().prepare("SELECT DISTINCT broker FROM broker_servers").all().map((r) => r.broker), ["Lirunex"]);
 });
 
 test("Real and Demo never mix; unverified servers are not offered; search by broker and by server", () => {
@@ -53,14 +72,14 @@ test("Real and Demo never mix; unverified servers are not offered; search by bro
 test("every server record is complete, and a server is confirmed only after a sign-in on it", async () => {
   await beat();
   const one = () => host.hostConfig("owner").servers.find((s) => s.key === "one")!;
-  assert.deepEqual(one(), { key: "one", brokerId: "fake", broker: "FAKE", logo: null, server: "FAKE-one", type: "demo", platform: "MT5", support: "untested", verified: true, free: true });
-  assert.equal(host.hostConfig("owner").servers.find((s) => s.key === "off-off")!.support, "unverified");
+  assert.deepEqual(one(), { key: "one", brokerId: "lirunex", broker: "Lirunex", logo: "/brokers/lirunex-icon.webp", server: "FAKE-one", type: "demo", platform: "MT5", support: "untested", verified: true, free: true });
+  assert.equal(host.hostConfig("owner").servers.find((s) => s.key === "off-off"), undefined, "not verified: not offered");
   assert.equal((await signIn("owner", "one", "7770001")).state, "live");
   await settle();
   assert.equal(one().support, "confirmed");
   assert.equal(host.hostConfig("owner").servers.find((s) => s.key === "two")!.support, "untested");
   const [a] = broker.accountViews("owner");
-  assert.deepEqual([a.broker, a.server, a.real, a.currency, a.status, a.account.includes("7770001")], ["FAKE", "FAKE-one", false, "USD", "synced", false]);
+  assert.deepEqual([a.broker, a.server, a.real, a.currency, a.status, a.account.includes("7770001")], ["Lirunex", "FAKE-one", false, "USD", "synced", false]);
 });
 
 test("real accounts stay locked until the owner approves, even for the named member with an approved login", async () => {
@@ -84,4 +103,32 @@ test("the account type comes from the broker after sign-in, not from a name", as
   process.env.ATC_MT5_REAL_APPROVED = "";
   const a = broker.accountViews("owner").find((x) => x.server === "FAKE-real1")!;
   assert.deepEqual([a.status, a.error, a.live], ["reconnect", "real-locked", false]);
+});
+
+test("an account of a closed broker: no sign-in, no sync, its history and totals stay, and the member can still delete it", async () => {
+  history.set("7770001", [{ ticket: "1", at: "2026-12-18T04:00:00Z", profit: "12.5" }]);
+  host.endAllSessions("owner", "session-expired"); // of the tests before
+  await beat();
+  assert.equal((await signIn("owner", "one", "7770001")).state, "live");
+  await settle();
+  const db = getDb();
+  const id = broker.accountViews("owner").find((a) => a.server === "FAKE-one")!.id;
+  const total = () => broker.pnl(broker.ownAccount("owner", id)!, "2026-12-01", "2026-12-31").totals.net;
+  assert.equal(total(), "12.50");
+  // Linked before the rule: the stored account belongs to another broker, and here its session is even still open.
+  db.prepare("UPDATE broker_connections SET broker = 'Exness' WHERE id = ?").run(id);
+  const jobs = () => (db.prepare("SELECT COUNT(*) AS n FROM sync_jobs").get() as { n: number }).n + (db.prepare("SELECT COUNT(*) AS n FROM sync_history").get() as { n: number }).n;
+  const before = jobs();
+  const account = () => broker.accountViews("owner").find((a) => a.id === id)!;
+  assert.deepEqual([account().status, account().error, account().live], ["unsupported-broker", "broker-unsupported", false]);
+  const c = broker.ownAccount("owner", id)!;
+  look(c, "2026-11", "2026-12", true);
+  assert.equal(refresh(c, "2026-12").started, false);
+  await pass(70, true); // longer than the scheduled interval, with the connector answering
+  assert.equal(jobs(), before, "nothing was queued or read");
+  assert.equal(total(), "12.50");
+  const month = broker.monthDeals(c, "2026-12");
+  assert.deepEqual([month.deals.length, month.totals.month, month.live, month.sync.error], [1, "12.50", false, "broker-unsupported"]);
+  await broker.deleteAccount(c);
+  assert.equal(broker.accountViews("owner").some((a) => a.id === id), false);
 });

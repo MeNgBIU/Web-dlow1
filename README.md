@@ -20,6 +20,9 @@ npm run typecheck
 npm test             # unit tests (P&L fixtures, time zones, calendar parsers, MP4 checks, bar merging, ...)
 npm run build
 npm run test:api     # starts `next start` (ports 3101/3102) with temporary databases and a fake MetaApi
+npm run market       # market data server of the native chart (127.0.0.1:3020)
+npm run test:market  # candle rules, market data server and VPS bridge with invented prices
+npm run test:market-ui  # the native chart in headless Chrome; build with ATC_MARKET_PORT=3121 first
 npm run test:ui      # the screens in headless Chrome or Edge, simulated MT5 accounts (port 3108, after a build)
 ```
 
@@ -56,9 +59,11 @@ All other settings are explained in `.env.example`.
 Settings: copy `.env.example` to `.env.local` (ignored by git) and fill it in on this PC only.
 Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_version`).
 
-1. **Chart data sources** (one selector in the chart header; a new visit opens Public · XAUUSD · 1h)
+1. **Chart data sources** (Settings → Chart source; a new visit opens the native chart)
    - *Public market*: official TradingView Advanced Chart widget (`OANDA:XAUUSD`, BTC/ETH from Coinbase).
      Its prices are never read, copied or drawn on; the watchlist beside it shows names only.
+   - *Native chart*: candles of one broker feed (Lirunex demo, through the owner's VPS) over a WebSocket. Admins and chosen
+     members, or everyone without an account when `ATC_MARKET_PUBLIC` is set (off by default). See `docs/NATIVE_CHART_ARCHITECTURE.md`. Real Lirunex demo history works since 2026-12-20; live ticks are not tested yet.
    - *My MT5*: the same chart engine with the user's own broker bars through the Windows bridge or a
      verified MetaApi connection (instrument suffixes resolved; the user chooses when several match).
    - *Demo*: only when chosen; labelled practice data.
@@ -78,9 +83,12 @@ Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_ver
    `investorMode=true` and `tradeAllowed=false` (otherwise the account is deleted and blocked), then syncs
    deals for the P&L Calendar (Cambodia month boundaries, every page, de-duplicated, decimal totals,
    deposits/withdrawals/credit excluded). Disconnect deletes the provider account and cached history.
-   Off until `ATC_METAAPI_TOKEN` and `ATC_METAAPI_ENABLED=1` are set; the Windows bridge stays available.
+   Off until `ATC_METAAPI_TOKEN` and `ATC_METAAPI_ENABLED=1` are set.
 
-5. **Self-hosted MT5 (demo pilot, off by default)** — members sign in on the site with broker, server, login and
+   **Lirunex only:** since 2026-12-20 the site links accounts of Lirunex only (`OPEN_BROKERS` in `lib/mt5Brokers.ts`, enforced
+   on the server). Accounts of other brokers keep their stored history and are no longer synced. The Windows bridge cannot tell
+   the broker, so it is not offered for new connections (`BRIDGE_OFFERED` in `components/Connect.tsx`).
+5. **Self-hosted MT5 (demo pilot, off by default)** — members sign in on the site with server, login and
    **investor** password; the owner's Windows VPS runs the MT5 side (`mt5-connector/`, see its README and the Khmer
    `RUNBOOK-KH.md`). Turned on with `ATC_MT5_SELFHOST=1`, independent of MetaApi, which it never falls back to.
    Real accounts are accepted only over `ATC_MT5_PUBLIC_ORIGIN` (HTTPS) with `ATC_PILOT_AUTH=1` (invited members,
@@ -129,4 +137,5 @@ uses this server's disk.
 - `data/` — database, uploaded media (`data/media`), session secret. Ignored by git; use `npm run backup`.
 - `tests/` — unit and API tests; `tests/visual/` — bounds-measuring scripts used for comparison.
 - `mt5-connector/` — Windows MT5 connector, its tests and VPS scripts.
+- `market-data/` — market data bridge for the VPS, separate from `mt5-connector/`.
 - `reference/` — downloaded reference assets and prettified bundles used for porting (not served).

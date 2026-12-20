@@ -113,6 +113,8 @@ Copy-Item C:\AngkorMT5\previous\angkor_mt5, C:\AngkorMT5\previous\vps, C:\Angkor
 | `Test-AngkorMT5.ps1` | Full diagnosis. Writes `logs\status.json`, which holds nothing private |
 | `Control-AngkorMT5.ps1 -Do Start`, `Stop`, `Restart`, `Status`, `Remove` | Runs the connector |
 | `New-AngkorSlot.ps1` | Adds a slot, copied from an installed broker terminal |
+| `Use-Lirunex.ps1` | Makes Lirunex the only broker (the website accepts no other): takes the others out, verifies `LirunexLimited-Demo`, makes its slot, and waits until the connector is online again. `-CheckOnly` looks, `-Undo` goes back |
+| `Measure-AngkorMT5.ps1` | Looks only: CPU, RAM and disk while accounts are open, P&L and market data apart. Writes `logs\measure-*.csv` |
 | `Add-DemoServers.ps1` | Adds 16 Exness demo servers, or others with `-Broker` and `-Names`. `-Remove` takes them out again |
 | `Add-LiveServers.ps1` | Adds 47 Exness real-money servers, or others with `-Broker` and `-Names`. Same rules as below. `-Remove` takes them out |
 | `Add-LiveServer.ps1` | Real-money server, read-only, for the owner's one named member |
@@ -123,3 +125,7 @@ None of them opens a port, changes the firewall or touches an MT5 terminal outsi
 
 One slot is one open account. Run `-Benchmark`, keep at least 1.5 GB or 20% of the memory free, add one slot at a time and
 watch `/admin`. The number for this VPS is **NOT MEASURED** yet, so no capacity is promised.
+
+Steps: `RUNBOOK-KH.md`, part J. Sign-in, waiting and sync times come from the website: `node scripts/mt5-pilot.mjs timings`.
+Members without an open session still see their stored history, so registered members and slots are different numbers. An idle session
+gives its slot to the next member after 30 minutes.

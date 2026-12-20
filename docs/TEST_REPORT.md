@@ -1,3 +1,147 @@
+# Test report: Chart settings, 2026-12-20 17:01
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test`, `test:api` | PASS, 104/104 and 28/28 |
+| `test:mt5`, `test:ui` | PASS, 29/29 + 26/26 and 18/18, SIMULATED |
+| `test:market`, `test:market-ui` | PASS, 24/24 + 21/21 and 18/18, FIXTURE-ONLY |
+| Volume, timezone, Save PNG, Reset view, close; English and Khmer; 1440, 390, 360 pixels | PASS, FIXTURE, headless Chrome |
+| 3010 as a guest: native chart first, four rows, volume switch, close, licences page | PASS |
+| 3010 as a guest with real Lirunex candles, 2026-12-20 17:02: volume, Save PNG, Reset view, close; 21/21 timeframes | PASS. Timezone: only server time can be chosen until the market opens |
+
+First run: 5 browser tests failed. Four followed from the tests (they expected the public widget first, and one did not wait for the server clock, which made two more fail). The fifth: tool buttons of the native chart are
+33 to 36 pixels high on a phone, under the 40 of the other pages. This is the approved design and was not covered before; the size check now leaves out the native chart.
+
+# Test report: native chart for guests, 2026-12-20 16:18
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test` | PASS, 104/104 |
+| `npm run test:api` | PASS, 28/28 |
+| `npm run test:mt5`, `npm run test:ui` | PASS, 29/29 + 26/26 and 18/18, SIMULATED |
+| `npm run test:market`, `npm run test:market-ui` | PASS, 24/24 + 21/21 and 18/18, FIXTURE-ONLY |
+| A. Guest opens the chart, no sign-in page or dialog | PASS |
+| B. Guest gets real Lirunex candles | PASS for history: 21/21 timeframes, 29,926 closed candles equal to the stored ones. Live ticks: PENDING, market closed |
+| C. Guest changes timeframe, stars, indicators, full screen | PASS, FIXTURE. Symbol: the list opens, but the broker feed has only gold |
+| D, G. Two guests and a member show the same candle from one feed | PASS, FIXTURE |
+| E. Registered without an MT5 account | PASS, FIXTURE |
+| F. Guest and personal data | PASS: 401, or an empty account list; a viewer is sent prices only |
+| H. Bridge stopped: stale, disconnected, back without a hole | PASS, FIXTURE. "Market closed": PASS in the server test; with the real feed PENDING (clock not measured) |
+| I. 1440, 1024, 768, 390, 360 pixels | PASS in headless Chrome. Physical phones, iPhone Safari: NOT TESTED |
+| Limits for address, member, messages, pages, tickets | PASS |
+
+Guests at the same time, FIXTURE prices, 5 a second for 20 seconds, on this PC through the website (`node tests/market-load.mjs --site --guests`):
+
+| Guests | Messages lost | Median | 95 % | Slowest | First candles, 95 % | Server CPU, RAM | Website CPU, RAM |
+|---|---|---|---|---|---|---|---|
+| 100 | 0 | 8 ms | 11 ms | 13 ms | 122 ms | 2.1 %, 88 MB | 1.7 %, 107 MB |
+| 250 | 0 | 11 ms | 13 ms | 17 ms | 90 ms | 2.4 %, 91 MB | 3.0 %, 137 MB |
+| 500 | 0 | 11 ms | 17 ms | 21 ms | 91 ms | 4.0 %, 95 MB | 5.2 %, 201 MB |
+| 1,000 | 0 | 13 ms | 23 ms | 42 ms | 79 ms | 7.5 %, 101 MB | 11.8 %, 126 MB |
+
+CPU in percent of one core. Simulated viewers on the same computer: **not a production capacity**. Internet, phones and the VPS are not in it.
+
+# Test report: before the Lirunex change on the VPS, 2026-12-20 15:50
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test` | PASS, 103/103 |
+| `npm run test:api` | PASS, 28/28 |
+| `npm run test:mt5` | PASS, 29/29 connector, 26/26 website and VPS scripts, SIMULATED |
+| `npm run test:ui` | PASS, 18/18, SIMULATED, headless Chrome |
+| `npm run test:market`, `npm run test:market-ui` | PASS, 24/24 + 17/17, 15/15, FIXTURE-ONLY |
+| `Use-Lirunex.ps1`: 5 tests with the settings the VPS reported (64 servers) | PASS in temporary folders on this PC, with a stand-in for the Windows task |
+| `Measure-AngkorMT5.ps1` | PASS on this PC with a stand-in program. On the VPS: NOT TESTED |
+| Connect form: choice, real accounts locked, loading, wrong password, master password, saved and new account, 390 and 1440 px | PASS, SIMULATED |
+| Trading calls, secrets in the changed files, `npm audit` | none found, none found, 0 |
+| The connector on the VPS | Online; `LirunexLimited-Demo` verified with a free slot since 15:45, seen on 3010. Output of the script and removal of the other brokers there: NOT SEEN |
+| Real Lirunex account: sign-in, balance, equity, history, Refresh, scheduled sync | NOT TESTED: no login is approved yet |
+| P&L against a real MT5 report | BLOCKED by the line above |
+| VPS load: CPU, RAM, disk, start, sign-in, sync, waiting, recovery | NOT MEASURED. One earlier Exness demo sign-in took 17.9 s |
+| Live ticks, new candles, delay | PENDING: market closed (Sunday) |
+| iPhone Safari, physical phones | NOT TESTED |
+
+# Test report: Lirunex only, 2026-12-20 15:29
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test` | PASS, 101/101 |
+| `npm run test:ui`, `npm run test:mt5` | 18/18; 29/29 + 20/20, SIMULATED accounts |
+| `npm run test:api` | 28/28 (MetaApi part with a fake provider) |
+| `npm run test:market`, `npm run test:market-ui` | 24/24 + 17/17; 14/14 without the speed measurement, FIXTURE-ONLY |
+| Only verified Lirunex servers listed; Real and Demo apart | PASS, desktop 1440 and phone 390, SIMULATED |
+| A verified and approved server of another broker | Refused: 403 `broker-unsupported`, SIMULATED |
+| Another broker through MetaApi, at the start and after its sign-in | Refused, fake provider |
+| Older account of another broker: no job in 70 minutes, history and totals kept | PASS; the test fails when the guard in `sync.ts` is removed |
+| Older simulated database with an Exness account, opened by the new version | PASS: 4 deals, +16.50 USD, unchanged |
+| Lirunex accounts: first sync, Refresh, scheduled sync, several accounts, isolation, real-account lock | PASS, SIMULATED |
+| `Use-Lirunex.ps1` | 5/5 in temporary folders on this PC. On the VPS: NOT TESTED |
+| A real Lirunex account on the P&L connector | BLOCKED: no Lirunex slot and no verified server there yet |
+| Physical phones | NOT TESTED |
+
+# Test report: 21 timeframes and starred timeframes, 2026-12-20 14:50
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test` | PASS, 98/98 |
+| `npm run test:market` | 24/24 bridge, 17/17 server, FIXTURE-ONLY |
+| `npm run test:market-ui` | 15/15, FIXTURE-ONLY, headless Chrome (last CSS correction: 14/14 again, without the speed measurement) |
+| `npm run test:ui`, `npm run test:mt5` | 17/17; 29/29 + 19/19, SIMULATED accounts |
+| `npm run test:api` | 27/27 |
+| Timeframe constants against the real MetaTrader5 package 5.0.6231 | PASS, the same 21 names |
+| Each of the 21: exact history, running bar, next bar, boundary, SMA calculated again, one subscription | FIXTURE-ONLY |
+| Drawings on a new timeframe (H3), kept apart and found after a reload | FIXTURE-ONLY |
+| Stars: another browser of the same person, another member, damaged lists, other websites refused | PASS |
+| Toolbar with all 21 starred at 1440, 1024, 768, 390 and 360 pixels | PASS |
+| New server with the old bridge 1.0.0, and with a copy of the real candles | PASS (the bridge with an invented MT5) |
+| Drawing work in a frame, six indicators, 95 % | 7.5 ms; processor slowed four times 55.3 ms |
+| **All 21 timeframes with real Lirunex candles** (2026-12-20 15:14, bridge 1.1.0 on the VPS) | PASS: equal to `TEST.cmd` 21/21; 42,237 larger candles equal the sum of smaller ones; shown correctly with SMA 50 on 3000, 21/21 |
+| Live ticks; CPU and RAM on the VPS; physical phones | PENDING, NOT TESTED |
+
+# Test report: clean native chart interface, 2026-12-20 14:23
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test` | PASS, 97/97 |
+| `npm run test:ui` | 17/17, SIMULATED accounts |
+| `npm run test:market-ui` | 13/13, FIXTURE-ONLY, headless Chrome |
+| `test:api`, `test:mt5`, `test:market` | 27/27; 29/29 + 19/19; 19/19 + 16/16 (FIXTURE), before a last CSS-only correction |
+| Real Lirunex demo history in the new layout, 1817x866, 820x1180 and 390x844 | PASS on 3000, seen |
+| Warnings stale and disconnected | FIXTURE-ONLY. Delayed: rule tested, not seen with a real delay |
+| Live ticks, physical phones | PENDING, NOT TESTED |
+
+# Test report: native chart, 2026-12-20 13:11
+
+Newest report first. **FIXTURE-ONLY**: passed with invented prices; this proves nothing about Lirunex or real prices.
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm audit --omit=dev` | PASS, 0 vulnerabilities |
+| `npm test` | PASS 96/96 |
+| `npm run test:api` | PASS 27/27 |
+| `npm run test:mt5` (P&L sync, not changed) | 29/29 and 19/19, FIXTURE-ONLY |
+| `npm run test:ui` (existing screens) | 17/17, FIXTURE-ONLY |
+| `npm run test:market` | 16/16 server, 19/19 bridge, FIXTURE-ONLY |
+| `npm run test:market-ui` | 11/11, FIXTURE-ONLY, headless Chrome |
+| Public TradingView widget in its mode | PASS, seen on 3000 |
+| VPS scripts | `CHECK`, `SIGN-IN` and `TEST` ran on the VPS (owner, 2026-12-20 13:49). `START` and `STATUS` ran too. `STOP`: NOT TESTED there |
+| Lirunex demo on the VPS: account, symbol, bid, ask, tick volume, history | PASS from the output the owner sent: `LirunexLimited-Demo`, read-only, `XAUUSD.std`, 2 digits, bid candles, spread 20 points; 5,000 bars for M1 to D1, 1,176 W1, 271 MN1. The last closed bar of each timeframe passes the Candle Engine rules |
+| Lirunex data on the website | PASS (2026-12-20 14:04): nine timeframes received, none refused, equal to `TEST.cmd`; larger candles equal those built from smaller ones |
+| Native candles compared with the real terminal | NOT TESTED. The compare tool itself: FIXTURE-ONLY |
+| Live ticks | PENDING: the market is closed on Sunday |
+| Physical phones, iPhone Safari | NOT TESTED |
+
+Covered with invented prices: all nine timeframes and their boundaries, gaps filled from history only, old and repeated requests refused, real and trading
+accounts refused, tickets for one use, private viewing, older candles, every drawing tool with move, delete, undo and reload, six indicators, the
+states Live, Stale and Disconnected, the bridge and the server stopped and started again without a hole, four widths in two languages and two themes.
+
+**Load, on this PC only** (i7-12650H, `node tests/market-load.mjs --site`, 5 prices a second, 20 seconds): 100, 250, 500 and 1,000 simulated viewers
+received every message. With 1,000: median 15 ms, 95 % 24 ms, slowest 40 ms, 5.4 Mbit/s; server 7.1 % and website 11.4 % of one core.
+**This is not a production capacity.** Full table: `NATIVE_CHART_ARCHITECTURE.md`.
+
+Found by the tests and fixed: the bridge could send waiting prices after its account check had failed; an indicator length was lost when the dialog was
+closed with Escape; the public name was written in more than one file; the chart toolbar was too wide on phones.
+
 # Test report: hybrid sync V3.0, 2026-12-19
 
 **PASS / FAIL**: run on the finished code. **FIXTURE-ONLY**: passed with invented accounts; this is not proof of a real broker
@@ -142,3 +286,13 @@ NOT TESTED: physical phones, screen readers, Safari, Firefox, a real MT5 account
 | Text contrast, 14 pages, three themes | PASS, one logo sign excepted |
 | Speed before and after | `FRONTEND_REDESIGN_V2.md`, part 5 |
 | Physical phones, iPhone Safari, screen reader, real MT5 account in the new screens | NOT TESTED |
+
+## Dashboard redesign V5, 2026-12-20 12:15
+
+| Check | Result |
+|---|---|
+| Type check, build, `npm test` 81/81, `test:api` 27/27, connector 29/29, website 19/19 | PASS (the last two SIMULATED) |
+| `npm run test:ui`, with two new tests: the visitor's dashboard; cards hold their content at nine widths, menu open and folded | PASS 17/17, SIMULATED |
+| Pictures of the Dashboard at 360, 390, 430, 768, 1024, 1440, 1920 px, as visitor and with an account | no sideways scrolling, no console error |
+| The other ten pages at 390, 768, 1440 px | no sideways scrolling, no console error |
+| Physical phones, iPhone Safari, screen reader, real MT5 account | NOT TESTED |

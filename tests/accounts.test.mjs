@@ -134,7 +134,7 @@ test("forgot password: the same answer for everyone; the link works once and end
 test("one member can never reach another member's entries or MT5 accounts", async () => {
   const id = (email) => db.prepare("SELECT id FROM users WHERE email = ?").get(email).id;
   const json = (url, body, cookie, header) => fetch(BASE + url, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: BASE, "X-Angkor": header }, body: JSON.stringify(body) });
-  db.prepare("INSERT INTO broker_connections (id, user, provider, provider_account, transaction_id, broker, server, login_masked, currency, state, created, updated, ended, server_key) VALUES ('conn-ana', ?, 'self-hosted', 'conn-ana', 'x', 'FAKE', 'FAKE-Demo', '•••001', 'USD', 'verified', ?, ?, 'session-expired', 'fake')").run(id("ana@example.test"), Date.now(), Date.now());
+  db.prepare("INSERT INTO broker_connections (id, user, provider, provider_account, transaction_id, broker, server, login_masked, currency, state, created, updated, ended, server_key) VALUES ('conn-ana', ?, 'self-hosted', 'conn-ana', 'x', 'Lirunex', 'FAKE-Demo', '•••001', 'USD', 'verified', ?, ?, 'session-expired', 'fake')").run(id("ana@example.test"), Date.now(), Date.now());
   assert.equal((await (await get("/api/mt5/accounts", ana)).json()).accounts.length, 1);
   assert.equal((await (await get("/api/mt5/accounts", ben)).json()).accounts.length, 0);
   const range = "&from=2026-12-01&to=2026-12-31";

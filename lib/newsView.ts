@@ -23,6 +23,13 @@ export function topicOf(item: { source: string; url: string }): Words | null {
   return FED.find(([k]) => path.includes("/pressreleases/" + k))?.[1] ?? null;
 }
 
+/** The drawing beside a headline. The feeds bring no photographs, so it shows the kind of news, never the event itself. */
+export function artOf(item: { source: string; url: string }): string {
+  const topic = topicOf(item)?.[1];
+  const art = item.source === "ECB" ? (topic ? "ecb" : "coins") : topic === "Enforcement" ? "gavel" : topic === "Monetary policy" ? "coins" : "fed";
+  return `/art/news-${art}.webp`;
+}
+
 export type EconEvent = {
   id: string;
   source: string;

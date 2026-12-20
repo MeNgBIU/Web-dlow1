@@ -19,3 +19,9 @@ mt5-connector/config.json
 mt5-connector/worker.secret
 mt5-connector/**/__pycache__/
 mt5-connector/dist/
+
+# market data bridge: packages and anything a local run could leave
+market-data/dist/
+market-data/**/__pycache__/
+market-data/config.json
+market-data/bridge.secret

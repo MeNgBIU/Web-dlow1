@@ -436,7 +436,7 @@ export default function Calendar({
             <RefreshCw size={17} />
             {t("ធ្វើបច្ចុប្បន្នភាព", "Refresh")}
           </button>
-        ) : account && !account.live ? (
+        ) : account?.status === "unsupported-broker" ? null : account && !account.live ? (
           <button className="primary" onClick={() => connect()} disabled={account.status === "vps-offline" || account.status === "unsupported-server"}>
             {t("ភ្ជាប់ម្ដងទៀត", "Reconnect")}
           </button>
@@ -444,7 +444,7 @@ export default function Calendar({
           <RefreshButton t={t} busy={busy || !account} until={cool} refresh={pull} />
         )}
       </section>
-      {online && problem && <p className={"notice" + (account?.status === "disconnected" && !offline ? " calm" : "")}>{problem}</p>}
+      {online && problem && <p className={"notice" + ((account?.status === "disconnected" || account?.status === "unsupported-broker") && !offline ? " calm" : "")}>{problem}</p>}
 
       <div className="pnlbar">
         <nav className="subtabs" aria-label="P&L">

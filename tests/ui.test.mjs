@@ -12,7 +12,7 @@ import { chrome, launch, sleep } from "./browser.mjs";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PORT = "3108";
 const BASE = "http://127.0.0.1:" + PORT;
-const PAGES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings"];
+const PAGES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings", "credits"];
 const WIDTHS = [360, 390, 430, 768, 1024, 1440];
 const dir = mkdtempSync(path.join(tmpdir(), "atc-ui-site-"));
 const skip = chrome ? false : "Chrome or Edge is not installed (set ATC_CHROME)";
@@ -32,10 +32,11 @@ const SIDEWAYS = `(() => {
   });
   return [root.scrollWidth > root.clientWidth ? "page " + (root.scrollWidth - root.clientWidth) : "", ...loose.slice(0, 3).map((e) => e.tagName + "." + e.className)].filter(Boolean);
 })()`;
-/** Buttons and links a thumb has to hit that are smaller than 40 px in one direction. Links inside a sentence and TradingView's own credit line do not count. */
+/** Buttons and links a thumb has to hit that are smaller than 40 px in one direction. Links inside a sentence and TradingView's own credit line do not count.
+ *  The native chart's own tool rows are 33 to 36 px high on a phone, so that the candles keep their room; they do not count either. */
 const SMALL = `[...document.querySelectorAll(".content button, .content a, .topbar button, .topbar a, .tabbar button, .tabbar a")].filter((e) => {
   const r = e.getBoundingClientRect();
-  return r.width && r.height && !e.closest("p, .quiet, .tvlink") && (r.height < 40 || r.width < 24) && getComputedStyle(e).visibility !== "hidden";
+  return r.width && r.height && !e.closest("p, .quiet, .tvlink, .native") && (r.height < 40 || r.width < 24) && getComputedStyle(e).visibility !== "hidden";
 }).map((e) => (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 24) + " " + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height))`;
 
 const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
@@ -71,10 +72,16 @@ after(async () => {
 
 test("a visitor can open every page from the menu, and the active page is marked", { skip }, async () => {
   const p = await browser.page(BASE);
-  for (const r of PAGES.filter((r) => !["history", "analytics"].includes(r))) {
+  for (const r of PAGES.filter((r) => !["history", "analytics", "credits"].includes(r))) {
     await p.click(`.sidebar a[href="#${r}"]`);
     await p.until(`document.querySelector('.sidebar a[href="#${r}"]').getAttribute("aria-current") === "page"`);
     assert.equal(await p.ev(`document.querySelectorAll('.sidebar [aria-current="page"]').length`), 1, r);
+    if (["calendar", "accounts"].includes(r)) {
+      // Personal pages ask a visitor to sign in; the question can be closed.
+      await p.until(`document.querySelector("dialog[open] h2")?.textContent === "Sign in or create an account"`);
+      await p.key("Escape");
+    }
+    await p.until(`!document.querySelector("dialog[open]")`);
   }
   assert.deepEqual(p.errors, []);
   await p.close();
@@ -94,7 +101,7 @@ test("the sidebar folds, stays folded, and its links keep a name", { skip }, asy
   const p = await browser.page(BASE);
   const wide = () => p.ev(`document.querySelector(".sidebar").offsetWidth`);
   const open = await wide();
-  await p.click(".sidebar button", "Collapse");
+  await p.click(".collapse");
   await p.until(`document.querySelector(".sidebar").offsetWidth < ${open / 2}`);
   assert.ok(await p.ev(`[...document.querySelectorAll(".sidebar a")].every((a) => a.title)`));
   await p.open("/?again#news");
@@ -149,14 +156,37 @@ test("the language and the theme are kept, also on the account pages", { skip },
   await p.close();
 });
 
+test("the connect form: Lirunex is fixed, Real and Demo show their own servers, no other broker is named", { skip }, async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const p = await browser.page(BASE, { cookie: owner, hash: "accounts", width, height });
+    await p.until(`!!document.querySelector(".onebroker img")?.naturalWidth`);
+    assert.equal(await p.ev(`document.querySelector(".onebroker img").getAttribute("src") + "|" + document.querySelector(".onebroker img").alt`), "/brokers/lirunex.webp|Lirunex");
+    const names = `[...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector("span").firstChild.textContent.trim()).sort()`;
+    await p.until(`document.querySelectorAll('[role="option"]').length === 2`);
+    assert.deepEqual(await p.ev(names), ["SIM-Lirunex-Demo", "SIM-Lirunex-Demo2"]);
+    await p.click('[role="radio"]', "Real");
+    await p.until(`document.querySelectorAll('[role="option"]').length === 1`);
+    assert.deepEqual(await p.ev(names), ["SIM-Lirunex-Real"]);
+    assert.equal(await p.ev(`!!document.querySelector('input[name="login"], input[type="password"]')`), false, "real accounts stay locked");
+    await p.click('[role="radio"]', "Demo");
+    const page = await p.ev(`document.querySelector(".accountpage").innerText`);
+    assert.doesNotMatch(page, /Exness|XM|IC Markets|CXM|Pepperstone|FP Markets|Windows Bridge/);
+    assert.equal(await p.ev(`document.querySelectorAll(".accountpage .picker, .accountpage .ways").length`), 0, "no Broker dropdown");
+    assert.ok(await p.ev(`document.documentElement.scrollWidth <= innerWidth`), width + " px: nothing sticks out");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
 test("connect a simulated MT5 account in the form, then read its P&L", { skip }, async () => {
   const p = await browser.page(BASE, { cookie: owner, hash: "accounts" });
   await p.click('[role="radio"]', "Demo");
-  await p.type('input[aria-label="Search servers"]', "Exness");
-  await p.click('[role="option"]', "SIM-Exness-Demo");
+  await p.until(`document.querySelectorAll('[role="option"]').length === 2`);
+  assert.deepEqual(await p.ev(`[...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector("span").firstChild.textContent.trim()).sort()`), ["SIM-Lirunex-Demo", "SIM-Lirunex-Demo2"]);
+  await p.click('[role="option"]', "SIM-Lirunex-Demo2");
   await p.type('input[name="login"]', "5550001");
   await p.type('input[type="password"]', "sim-investor-B");
-  await p.click("button", "Connect & Sync");
+  await p.click("button", "Connect Account");
   await at(p, "calendar");
   await p.until(`!!document.querySelector(".mt5chip")`);
   assert.match(await p.ev(`document.querySelector(".topbar").innerText`), /001[\s\S]*DEMO/);
@@ -195,6 +225,47 @@ test("the dashboard shows the connected account and links into it", { skip }, as
   await p.click("a", "Open the P&L calendar");
   await at(p, "calendar");
   await p.close();
+});
+
+test("the visitor's dashboard: one Connect button, five symbols, the lesson plays", { skip }, async () => {
+  const p = await browser.page(BASE);
+  await p.until(`!!document.querySelector(".mt5hero h2")`);
+  assert.equal(await p.ev(`[...document.querySelectorAll("button")].filter((b) => /Connect MT5/.test(b.textContent)).length`), 1);
+  assert.ok(await p.ev(`(() => { const h = document.querySelector(".topbar h1"); return h.textContent === "Dashboard" && h.offsetWidth <= 1 })()`), "the heading is for screen readers only");
+  assert.ok(await p.ev(`[...document.querySelectorAll(".dash img")].every((i) => i.complete && i.naturalWidth > 0)`), "every picture loads");
+  assert.deepEqual(await p.ev(`[...document.querySelectorAll(".instruments button b")].map((b) => b.textContent)`), ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD"]);
+  assert.doesNotMatch(await p.ev(`document.querySelector(".instruments").innerText`), /\d/, "no prices");
+  await p.click(".mt5hero button");
+  await p.until(`!!document.querySelector("dialog[open]")`);
+  await p.key("Escape");
+  await p.until(`!document.querySelector("dialog[open]")`);
+  await p.click(".instruments button", "GBPUSD");
+  await at(p, "chart");
+  await p.until(`/GBPUSD/.test(document.querySelector(".native .pair").textContent)`);
+  await p.ev(`location.hash = "dashboard"`);
+  await p.click(".academyline a");
+  await p.until(`!!document.querySelector("dialog[open] video")`);
+  assert.equal(await p.ev("location.hash"), "#lessons");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the dashboard cards hold their content with the menu open and folded", { skip }, async () => {
+  const OUT = `[...document.querySelectorAll(".instruments button, .mt5hero > div, .dashrow, .academyline")].flatMap((box) => {
+    const b = box.getBoundingClientRect();
+    return [...box.children].filter((c) => { const r = c.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1); }).map((c) => box.className + " " + box.textContent.slice(0, 20));
+  })`;
+  for (const width of [360, 390, 430, 768, 1024, 1110, 1240, 1440, 1920]) {
+    const p = await browser.page(BASE, { width });
+    await p.until(`document.querySelectorAll(".instruments button").length === 5`);
+    assert.deepEqual(await p.ev(OUT), [], String(width));
+    if (width > 1100) {
+      await p.click(".collapse");
+      await p.until(`document.querySelector(".sidebar").offsetWidth < 80`);
+      assert.deepEqual(await p.ev(OUT), [], width + " folded");
+    }
+    await p.close();
+  }
 });
 
 test("on a phone: bottom bar, the More sheet, the day sheet, Escape closes it", { skip }, async () => {
@@ -252,8 +323,8 @@ test("the broker page keeps the exact referral link", { skip }, async () => {
 });
 
 test("the practice chart fills its frame and says that its prices are simulated", { skip }, async () => {
-  const p = await browser.page(BASE, { hash: "chart" });
-  await p.click(".feed");
+  const p = await browser.page(BASE, { hash: "tradingview" });
+  await p.click(".source");
   await p.click("dialog[open] .option", "Demo practice");
   await p.until(`!!document.querySelector(".plotarea canvas")`);
   for (const [w, h] of [[1440, 900], [390, 800]]) {
@@ -266,7 +337,7 @@ test("the practice chart fills its frame and says that its prices are simulated"
 });
 
 test("a dialog keeps the focus inside, and gives it back when it closes", { skip }, async () => {
-  const p = await browser.page(BASE, { hash: "chart" });
+  const p = await browser.page(BASE, { hash: "tradingview" });
   await p.click(".symbolnow");
   await p.until(`!!document.querySelector("dialog[open]")`);
   for (let i = 0; i < 5; i++) await p.key("Tab");

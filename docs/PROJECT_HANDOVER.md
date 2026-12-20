@@ -2,7 +2,7 @@
 
 Public name since 2026-12-20: **Dlowfinancial** (`lib/brand.ts`), shown as text. There is no logo picture yet. Lirunex referral link: `LIRUNEX_URL` in `lib/brokers.ts`.
 
-State on 2026-12-20, 11:05 (Cambodia time). `HANDOVER.md` is the dated log, newest entry first. `NEXT_TASKS.md` is the open work.
+State on 2026-12-20 15:50 (Cambodia time). `HANDOVER.md` is the dated log, newest entry first. `NEXT_TASKS.md` is the open work.
 Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. **NOT TESTED** and **BLOCKED** mean what they say.
 
 ## Requirements
@@ -10,15 +10,17 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Requirement | State | Evidence and limits |
 |---|---|---|
 | Registration and login | Complete | `/account`, `ATC_ACCOUNTS=1`. API tests PASS. No mail provider: the owner confirms addresses with `scripts/account.mjs` |
-| Several brokers | Complete | Servers come from the connector's settings on the VPS. The pilot offers 16 Exness demo servers. Lirunex is listed but not verified |
+| One broker: Lirunex | Complete, on 3000 and 3010 | `OPEN_BROKERS` in `lib/mt5Brokers.ts`, enforced on the server. Other brokers stay known for old accounts. The P&L connector offers `LirunexLimited-Demo` since 2026-12-20 15:45; nobody has signed in there yet |
 | Real and Demo kept apart | Complete | Type selector, badges, server-side check of the type MT5 reports. Real accounts are locked (`real-locked`) |
-| Broker and server filter, logos | Complete, do not redo | `lib/mt5Brokers.ts`, `components/BrokerParts.tsx`, `BROKER_LOGOS.md` |
+| Server filter by Real or Demo, logos | Complete, do not redo | `lib/mt5Brokers.ts`, `components/{SelfConnect,BrokerParts}.tsx`, `BROKER_LOGOS.md` |
 | Several MT5 accounts for one member | Complete | 10 linked, 2 open at once. SIMULATED |
 | Connection workflow | Complete | Investor password sealed in the browser. One real Exness demo sign-in PASS on 2026-12-19 (before the new selection page) |
 | Windows VPS connector | Installed, online | Version 1.3.1, reported by the owner. Seen online from the pilot site on 2026-12-19 at 23:11 |
 | Hybrid sync | Complete | First sync and Refresh PASS with the real demo account. Scheduled sync and backfill: SIMULATED |
 | P&L calendar and analytics | Complete | Real demo: 165 deals add up to the MT5 balance. Against an MT5 report: NOT TESTED |
 | Simple News, Economic Calendar, P&L screens | Complete, on all three sites | Browser checks on SIMULATED accounts. With a real account: NOT TESTED |
+| Native real-time chart | Code complete, real history PASS | Real Lirunex demo history (`XAUUSD.std`) reaches 3010. All 21 timeframes: PASS with real history. Live ticks: PENDING. Guests may watch on 3010 (private network only). `NATIVE_CHART_ARCHITECTURE.md` |
+| Dashboard redesign V5 | Complete, on 3000, 3010 and 3105 | `HANDOVER.md`, 2026-12-20 12:15 |
 | Frontend redesign V2 | Complete, on 3000, 3010 and 3105 | `FRONTEND_REDESIGN_V2.md`. Tested with SIMULATED accounts |
 | Name Dlowfinancial and new Lirunex link | Complete, on all three sites | Browser checks on all pages. A credited registration: NOT TESTED |
 | No paid MetaApi needed | Complete | MetaApi is off and optional |
@@ -28,7 +30,8 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 
 Browser → website (Next.js 16, one process, SQLite) ← signed HTTPS requests ← connector on the Windows VPS (Python) → MT5
 terminal → broker. The VPS opens no port and the website cannot read MT5 passwords. More: `ARCHITECTURE.md`,
-`HYBRID_SYNC_ARCHITECTURE.md`, `SECURITY_REPORT.md`.
+`HYBRID_SYNC_ARCHITECTURE.md`, `SECURITY_REPORT.md`. The native chart has its own way: second terminal and bridge on the VPS → market data
+server (`npm run market`, 127.0.0.1:3020, `data/market/`) → WebSocket. Setup: `MARKET_DATA_SETUP.md`.
 
 | Site | Port | Data | Use |
 |---|---|---|---|
@@ -52,11 +55,13 @@ folder without `data/` and `.env.local`, and build and test there.
 | Check | Result |
 |---|---|
 | Type check, build | PASS |
-| `npm test` | PASS 80/80 |
-| `npm run test:api` | PASS 27/27 |
-| `npm run test:mt5` | PASS 29/29 connector, 19/19 website, SIMULATED |
+| `npm test` | PASS 104/104 |
+| `npm run test:market` | PASS 21/21 server, 24/24 bridge, FIXTURE-ONLY |
+| `npm run test:market-ui` | PASS 18/18, FIXTURE-ONLY, headless Chrome |
+| `npm run test:api` | PASS 28/28 |
+| `npm run test:mt5` | PASS 29/29 connector, 26/26 website and VPS scripts, SIMULATED |
 | `npm audit --omit=dev` | 0 vulnerabilities |
-| `npm run test:ui` | PASS 15/15, SIMULATED; six widths, Khmer and English |
+| `npm run test:ui` | PASS 18/18, SIMULATED; six widths, Khmer and English |
 
 ## Known bugs and limits
 
@@ -70,10 +75,10 @@ Fixed on 2026-12-19: the report comparison stopped when a member had two MT5 acc
 
 ## Secrets: where they are, never what they are
 
-`.env.local`, `data/session-secret`, `data/*.account-key`, `data/mt5-pilot/` (`worker.secret`, `session-secret`, `pilots.json`), and on the VPS
+`data/market/` (`bridge.secret`, `ticket.secret`) and on the VPS `C:\DlowMarketData\bridge.secret`; `.env.local`, `data/session-secret`, `data/*.account-key`, `data/mt5-pilot/` (`worker.secret`, `session-secret`, `pilots.json`), and on the VPS
 `C:\AngkorMT5\worker.secret`. All are ignored by git.
 
 ## Git
 
-No remote. Branch `main` holds the baseline (`222ace1`). Branch `dlowfinancial-v2` holds all work since then, committed on 2026-12-20
-with the owner's approval. Each further commit, a merge into `main` and a push need the owner's approval.
+No remote. Branch `main` holds the baseline (`222ace1`) and all work since then (`df351d3`), merged on 2026-12-20 with the owner's
+approval. `dlowfinancial-v2` points to the same commit. Each further commit and a push need the owner's approval.

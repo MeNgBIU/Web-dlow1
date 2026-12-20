@@ -268,3 +268,47 @@ powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Control-AngkorMT5.ps1 
 | មិនអាចបញ្ជាក់អានតែប៉ុណ្ណោះ | MT5 មិនបានសរសេរ `investor mode` ក្នុង journal។ ទុកបិទ ហើយរាយការណ៍។ |
 | ប្រវត្តិបូកមិនត្រូវនឹងសមតុល្យ | Broker អាចរក្សាទុកតែប្រវត្តិថ្មីៗ។ ផ្ទៀងផ្ទាត់ខែនោះតាមផ្នែក E មុនជឿ។ |
 | កន្លែង MT5 ទាំងអស់កំពុងប្រើ | Slot ពេញ។ រង់ចាំ ឬបន្ថែម slot។ |
+
+## I. ប្រើ Lirunex តែមួយ (ចាប់ពី 2026-12-20)
+
+គេហទំព័រទទួលតែគណនី Lirunex។ ផ្នែកខាងលើដែលនិយាយអំពី Exness ទុកជាប្រវត្តិ។ Script នេះមិនសុំ Login ឬលេខសម្ងាត់ មិនអាន `worker.secret`
+មិនលុបប្រវត្តិ ហើយមិនប៉ះ MT5 ឬ EA ផ្សេងទេ។
+
+1. លើ PC៖ ចម្លងឯកសារ **ពីរ** ពី `mt5-connector\vps` គឺ `Use-Lirunex.ps1` និង `Measure-AngkorMT5.ps1` ទៅ VPS ក្នុងថត `C:\AngkorMT5\vps`
+   (ជំនួសឯកសារចាស់ បើមាន)។ Copy រួច Paste តាម Remote Desktop បាន។
+2. គេហទំព័រសាកល្បងលើ PC (3010) ត្រូវកំពុងបើក។
+3. លើ VPS៖ Start → វាយ `cmd` → ចុចស្ដាំ Command Prompt → **Run as administrator**។ ពិនិត្យសិន (មិនផ្លាស់ប្ដូរអ្វីទេ)៖
+
+   ```bat
+   powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Use-Lirunex.ps1 -CheckOnly
+   ```
+
+   ត្រូវឃើញ `PASS  Check only`។ បើឃើញ `FAIL  Tell me the Lirunex MT5 program folder` វាបង្ហាញបញ្ជីថត MT5។ បន្ថែម `-Source "C:\Program Files\ឈ្មោះថត Lirunex"`
+   នៅចុងពាក្យបញ្ជា ទាំងជំហាននេះ ទាំងជំហាន 4។ បើឃើញសារក្រហមផ្សេង សូមឈប់ ហើយផ្ញើសារនោះមកខ្ញុំ។
+4. ធ្វើពិត (Connector ឈប់មួយភ្លែត រួចបើកវិញដោយខ្លួនឯង)៖
+
+   ```bat
+   powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Use-Lirunex.ps1
+   ```
+
+   ត្រូវឃើញ **ពីរ** បន្ទាត់៖ `PASS  Lirunex is the only broker now` និង `PASS  The connector is online again`។
+   បើឃើញ `FAIL  The connector has not reached the website`៖ ការកំណត់ត្រឹមត្រូវហើយ តែ Connector មិនទាន់ឆ្លើយ។ ចូល Windows ជា `angkor-mt5` ម្ដង រួច **Disconnect** (កុំ Sign out)។
+5. ពិនិត្យទាំងមូល៖ `powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Test-AngkorMT5.ps1`។
+6. លើ PC៖ អនុញ្ញាតលេខគណនី Demo (key គឺពាក្យដែល Script បង្ហាញ)៖ `node scripts/mt5-pilot.mjs member approve pilot-XXXXXXXX lirunex-demo YOUR-LOGIN`។
+7. ចង់ត្រឡប់ទៅការកំណត់ចាស់៖ ពាក្យបញ្ជាជំហាន 4 ដោយបន្ថែម `-Undo`។
+
+## J. វាស់សមត្ថភាព VPS
+
+Slot មួយ = គណនី MT5 មួយដែលកំពុងបើក។ សមាជិកដែលចុះឈ្មោះអាចច្រើនជាងនេះ ព្រោះប្រវត្តិដែលរក្សាទុកបង្ហាញបានដោយមិនត្រូវការ Slot។
+កុំបន្ថែម Slot ច្រើនម្ដង។ ប្រើតែគណនី Demo ដែលអ្នកមានសិទ្ធិ។
+
+1. Terminal ទទេ (បិទ Connector ជាមុន រួចបើកវិញ)៖ `Control-AngkorMT5.ps1 -Do Stop` → `Test-AngkorMT5.ps1 -Benchmark` → `Control-AngkorMT5.ps1 -Do Start`។ វាបង្ហាញពេលបើក និង RAM។
+2. ពេលគណនីពិតកំពុងបើក (as administrator)។ វាគ្រាន់តែមើល មិនបិទបើកអ្វីទេ៖
+
+   ```bat
+   powershell -ExecutionPolicy Bypass -File C:\AngkorMT5\vps\Measure-AngkorMT5.ps1 -Minutes 10
+   ```
+
+   វាបង្ហាញ CPU, RAM និង Disk តាមចំនួន Terminal ដោយបំបែក P&L ពី Market data។ `PASS` = បន្ថែម Slot មួយបាន។ `WARN` = ឈប់បន្ថែម។
+3. ពេលចូលគណនី រង់ចាំ និងសមកាលកម្ម (លើ PC)៖ `node scripts/mt5-pilot.mjs timings`។
+4. បន្ថែម Slot មួយ (`New-AngkorSlot.ps1 -Id slot-N -Source "ថត MT5 Lirunex"` រួចបន្ថែម slot នោះក្នុង `config.json`) ហើយវាស់ម្ដងទៀត៖ 1 → 2 → 3 → 5។

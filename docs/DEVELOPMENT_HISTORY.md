@@ -27,3 +27,16 @@ handover log and file dates.
 | 2026-12-20 09:58 | Old temple logo removed everywhere; text wordmark Dlowfinancial; lesson video relabelled |
 | 2026-12-20 10:04 | Pilot and simulated site rebuilt and restarted without the old logo |
 | 2026-12-20 11:05 | Frontend redesign V2: new frame, Dashboard, Trade history, Analytics, MT5 accounts, Settings; new look for every page; browser tests |
+| 2026-12-20 12:15 | Dashboard redesign V5 after the owner's reference picture; own pictures in `public/art/`; light theme colours |
+| 2026-12-20 13:11 | Native real-time chart: VPS bridge, market data server with WebSocket, chart mode, drawings, indicators, tests and load measurement. Invented prices only |
+| 2026-12-20 14:23 | Native chart interface cleaned up after the owner's reference picture; native first for who may watch; Credits page |
+| 2026-12-20 14:50 | All 21 MT5 timeframes in bridge 1.1.0, server and chart; grouped list, starred timeframes saved for each person (migration 6). New ones tested with invented prices only |
+| 2026-12-20 14:50 | Pilot site and market data server rebuilt and restarted with it; database version 6 |
+| 2026-12-20 15:14 | VPS updated to bridge 1.1.0 by the owner; all 21 timeframes verified with real Lirunex demo history |
+| 2026-12-20 15:29 | Lirunex is the only broker for new accounts, on the server and the pages; accounts of others keep their history and are no longer synced; VPS script `Use-Lirunex.ps1` |
+| 2026-12-20 15:32 | Pilot site rebuilt and restarted with Lirunex as the only broker |
+| 2026-12-20 15:50 | VPS change to Lirunex made safer and tested; measuring tools; fuller P&L comparison; full audit |
+| 2026-12-20 16:18 | Native chart for guests (off by default), limits for viewers, sign-in dialog for personal pages |
+| 2026-12-20 16:41 | Pilot site and market data server restarted with the native chart open to guests in the private network |
+| 2026-12-20 17:01 | Chart settings reduced to four controls; native chart first for everyone; About & Licenses; on 3010 |
+| 2026-12-20 17:02 | Guest access on 3010 switched on again |

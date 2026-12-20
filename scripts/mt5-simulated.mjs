@@ -2,8 +2,9 @@
 // No broker, no real MT5 terminal. Uses its own database in data/mt5-sim (never the normal one).
 //   npm run build && npm run mt5:sim      then open http://127.0.0.1:3105
 // Test accounts (invented): mt5-connector/angkor_mt5/simulator.py. "Local test user" may use SIM-Lirunex-Demo,
-// "Local test owner" may use SIM-Exness-Demo, both with login 5550001. Only the owner sees SIM-Exness-Real (5550001),
+// "Local test owner" may use SIM-Lirunex-Demo2, both with login 5550001. Only the owner sees SIM-Lirunex-Real (5550001),
 // an invented "real-money" account, and it can be connected only after: npm run mt5:sim -- --real-approved
+// The connector also offers SIM-Exness-Demo, a broker this site does not take: the website must never show or accept it.
 // Passwords of these invented accounts are in simulator.py ("investor").
 // This is MODE A: no domain, no VPS, no credentials. Emails the site would send are written to data/mt5-sim/outbox.
 import { spawn } from "node:child_process";
@@ -32,13 +33,14 @@ writeFileSync(
     allow_real_accounts: true,
     servers: [
       server("sim-lirunex", "SIM-Lirunex-Demo", "Lirunex (SIMULATED)", "NY+7", true),
+      server("sim-lirunex-2", "SIM-Lirunex-Demo2", "Lirunex (SIMULATED)", "UTC", false),
+      { ...server("sim-lirunex-off", "SIM-Lirunex-Demo3", "Lirunex (SIMULATED)", "UTC", false), verified: false },
+      { ...server("sim-lirunex-live", "SIM-Lirunex-Real", "Lirunex (SIMULATED)", "UTC", false), type: "real" },
       server("sim-exness", "SIM-Exness-Demo", "Exness (SIMULATED)", "UTC", false),
-      { ...server("sim-other", "SIM-Other-Demo", "Other (SIMULATED)", "UTC", false), verified: false },
-      { ...server("sim-exness-live", "SIM-Exness-Real", "Exness (SIMULATED)", "UTC", false), type: "real" },
     ],
     slots: [
       { id: "slot-1", servers: ["sim-lirunex"] },
-      { id: "slot-2", servers: ["sim-exness", "sim-exness-live"] },
+      { id: "slot-2", servers: ["sim-lirunex-2", "sim-lirunex-live", "sim-exness"] },
     ],
   }),
 );
@@ -46,10 +48,11 @@ writeFileSync(
   path.join(dir, "pilots.json"),
   JSON.stringify([
     { user: "local-user", server: "sim-lirunex", login: "5550001" },
+    { user: "local-owner", server: "sim-lirunex-2", login: "5550001" },
+    { user: "local-owner", server: "sim-lirunex-2", login: "5550002" },
     { user: "local-owner", server: "sim-exness", login: "5550001" },
-    { user: "local-owner", server: "sim-exness", login: "5550002" },
     { user: "local-owner", server: "sim-lirunex", login: "5550010" },
-    { user: "local-owner", server: "sim-exness-live", login: "5550001" },
+    { user: "local-owner", server: "sim-lirunex-live", login: "5550001" },
   ]),
 );
 const env = {

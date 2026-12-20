@@ -127,11 +127,16 @@ test("entry validation: missing header, bad YouTube link, http link", async () =
 test("owner: publish, stale edit rejected, unpublish and delete without recreation", async () => {
   const owner = await signIn("owner");
   const send = (b) => post("/api/brokers", owner, b, "broker-editor");
-  const created = await (await send({ op: "save", name: "Test Broker", url: "https://broker.example.com/r?a=1", published: true, accent: "teal" })).json();
+  const created = await (await send({ op: "save", name: "Lirunex Limited", url: "https://broker.example.com/r?a=1", published: true, accent: "teal" })).json();
   assert.equal(created.published, true);
-  const edited = await (await send({ op: "save", name: "Test Broker 2", url: created.url, published: true, prior: { id: created.id, updated: created.updated } })).json();
-  assert.equal(edited.name, "Test Broker 2");
-  const stale = await send({ op: "save", name: "Old tab", url: created.url, published: true, prior: { id: created.id, updated: created.updated } });
+  const edited = await (await send({ op: "save", name: "LIRUNEX", url: created.url, published: true, prior: { id: created.id, updated: created.updated } })).json();
+  assert.equal(edited.name, "LIRUNEX");
+  // Another broker cannot be listed, as a card, a draft or a renamed card.
+  for (const body of [{ name: "Exness", published: true }, { name: "Exness", published: false }, { name: "XM", published: true, prior: { id: edited.id, updated: edited.updated } }]) {
+    const r = await send({ op: "save", url: created.url, ...body });
+    assert.deepEqual([r.status, (await r.json()).error], [400, "broker-unsupported"]);
+  }
+  const stale = await send({ op: "save", name: "Lirunex", url: created.url, published: true, prior: { id: created.id, updated: created.updated } });
   assert.equal(stale.status, 409);
   const hidden = await (await send({ op: "hide", id: edited.id, updated: edited.updated })).json();
   assert.equal(hidden.published, false);

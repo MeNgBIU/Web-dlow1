@@ -27,7 +27,7 @@ export async function start(now: string, env: Record<string, string> = {}, keys 
   const { getDb } = await import("../lib/server/db.ts");
   mock.timers.enable({ apis: ["Date"], now: Date.parse(now) });
 
-  const servers = [...new Set(keys)].map((key) => ({ key, broker: "FAKE", server: "FAKE-" + key, type: key.startsWith("real") ? "real" : "demo", verified: !key.endsWith("-off"), zoneVerified: true }));
+  const servers = [...new Set(keys)].map((key) => ({ key, broker: key.startsWith("other") ? "Exness" : "Lirunex", server: "FAKE-" + key, type: key.startsWith("real") ? "real" : "demo", verified: !key.endsWith("-off"), zoneVerified: true }));
   const publicKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({ type: "spki", format: "der" }).toString("base64");
   const slots = keys.map((key, i) => ({ id: "slot-" + (i + 1), servers: [key], state: "free", lease: null as string | null, keyId: randomUUID() as string | undefined, publicKey: publicKey as string | undefined }));
   const boot = randomUUID();

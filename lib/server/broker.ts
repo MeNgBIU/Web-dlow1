@@ -11,6 +11,7 @@ import { FUNDING_TYPES, normalize, totals, type NormalDeal } from "./pnl.ts";
 import { markFailed, monthsBetween, monthState, storeMonths, syncRow, type Conn } from "./store.ts";
 import { interval, jobState, nextScheduled } from "./sync.ts";
 import { fromMicro } from "../decimal.ts";
+import { brokerOpen } from "../mt5Brokers.ts";
 import type { AccountView, Pnl, Status } from "../status.ts";
 import { khMonthRange } from "../time.ts";
 
@@ -32,8 +33,12 @@ export const ownAccount = (user: string, id: string | null | undefined) => linke
 /** Remember which account the member chose. */
 export const chooseAccount = (c: Conn) => db().prepare("UPDATE broker_connections SET viewed = ? WHERE id = ?").run(now(), c.id);
 
+/** Can new data still arrive for this account? Never for a broker the site no longer takes: its history stays as it is. */
+const isOpen = (c: Conn) => brokerOpen(c.broker) && (isSelf(c.provider) ? isLive(c.id, c.user) : c.state === "verified");
+
 /** One true status. "Connected", "Synced" and the like appear only while a verified session is open. */
 function statusOf(c: Conn): { status: Status; error: string | null } {
+  if (!brokerOpen(c.broker)) return { status: "unsupported-broker", error: "broker-unsupported" };
   if (!isSelf(c.provider)) return { status: c.synced ? "synced" : "connected", error: null };
   if (signingIn(c.user, c.provider_account)) return { status: "connecting", error: null };
   if (!isLive(c.id, c.user)) {
@@ -65,7 +70,7 @@ export function accountView(c: Conn): AccountView {
     real: c.account_type === "real",
     simulated: c.provider === SELF_SIM,
     provider: isSelf(c.provider) ? "self-hosted" : "MetaApi",
-    live: isSelf(c.provider) ? isLive(c.id, c.user) : true,
+    live: isOpen(c),
     ...statusOf(c),
     lastSync: c.synced,
     nextSync: nextScheduled(c),
@@ -138,7 +143,7 @@ export function connectionView(c: Conn | undefined) {
     id: c.id,
     state: c.state,
     provider: isSelf(c.provider) ? "self-hosted" : "MetaApi",
-    live: isSelf(c.provider) ? isLive(c.id, c.user) : c.state === "verified",
+    live: isOpen(c),
     simulated: c.provider === SELF_SIM,
     broker: c.broker,
     server: c.server,
@@ -183,7 +188,7 @@ export function serverType(name: string): "demo" | "real" | "unknown" {
 
 export async function directory(query: string) {
   const found = await mp.searchServers(query);
-  return Object.entries(found).map(([broker, servers]) => ({ broker, servers: servers.map((name) => ({ name, type: serverType(name) })) }));
+  return Object.entries(found).filter(([broker]) => brokerOpen(broker)).map(([broker, servers]) => ({ broker, servers: servers.map((name) => ({ name, type: serverType(name) })) }));
 }
 
 export class FlowError extends Error {
@@ -200,6 +205,7 @@ export class FlowError extends Error {
 export async function startConnection(user: string, broker: string, server: string) {
   const cfg = mp.metaApiConfig();
   if (!cfg.enabled) throw new FlowError(503, cfg.reason || "unavailable");
+  if (!brokerOpen(broker)) throw new FlowError(403, "broker-unsupported");
   await sweepExpired();
   const current = activeConnection(user);
   if (current?.state === "verified") throw new FlowError(409, "already-connected");
@@ -254,6 +260,11 @@ export async function verifyConnection(user: string) {
     setState(c.id, "blocked", "not-read-only", { expires: null });
     return connectionView({ ...c, state: "blocked", error: "not-read-only" });
   }
+  if (!brokerOpen(String(info.broker || c.broker))) {
+    await mp.deleteAccount(c.provider_account).catch(() => {});
+    setState(c.id, "blocked", "broker-unsupported", { expires: null });
+    return connectionView({ ...c, state: "blocked", error: "broker-unsupported" });
+  }
   const type = info.type === "ACCOUNT_TRADE_MODE_DEMO" ? "demo" : info.type === "ACCOUNT_TRADE_MODE_REAL" ? "real" : info.type === "ACCOUNT_TRADE_MODE_CONTEST" ? "contest" : "unknown";
   const currency = /^[A-Z]{3,4}$/i.test(String(info.currency || "")) ? String(info.currency).toUpperCase() : "USD";
   setState(c.id, "verified", null, { region, login_masked: mask(info.login), currency, account_type: type, expires: null, broker: String(info.broker || c.broker).slice(0, 80) });
@@ -286,6 +297,7 @@ const running = new Map<string, Promise<void>>();
 
 /** MetaApi only: fetch every page of the month (Cambodia boundaries) and store it by provider + account + ticket. */
 export async function syncMonth(c: Conn, month: string, force = false) {
+  if (!brokerOpen(c.broker)) return;
   const key = c.id + "|" + month;
   if (running.has(key)) return running.get(key);
   const row = syncRow(c.id, month);
@@ -347,7 +359,8 @@ export function monthDeals(c: Conn, month: string) {
   const notes = s?.notes ? JSON.parse(s.notes) : {};
   const kept = monthState(c, month, s);
   let sync = { state: kept.state, lastOk: kept.lastOk, lastTry: kept.lastTry, error: kept.error, complete: kept.state === "ok", refreshing: false };
-  if (isSelf(c.provider)) {
+  if (!brokerOpen(c.broker)) sync = { ...sync, state: "error", complete: false, error: "broker-unsupported" };
+  else if (isSelf(c.provider)) {
     const job = jobState(c.id, month);
     const now = statusOf(c);
     // The stored copy is shown at once; "refreshing" says that a newer one is on its way.
@@ -355,7 +368,7 @@ export function monthDeals(c: Conn, month: string) {
     else if (!isLive(c.id, c.user)) sync = { ...sync, state: "error", complete: false, error: now.error || c.ended || "session-expired" };
   }
   return {
-    live: isSelf(c.provider) ? isLive(c.id, c.user) : true,
+    live: isOpen(c),
     simulated: c.provider === SELF_SIM,
     // Not part of the total, shown so the member can judge it: other ledger rows, unknown adjustments, missing costs.
     ledger: {

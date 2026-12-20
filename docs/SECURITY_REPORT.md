@@ -13,6 +13,14 @@ the developer's own review. An independent review (Codex) is still PENDING.
 - A master password is refused, but the terminal on the VPS would hold trading rights for the moments before that. This is
   why the form asks for the investor password only. Delegated sign-in on the broker's own page: no documented way was found.
 
+## Guests and the native chart (2026-12-20)
+
+- Off by default. With it, only the market data ticket is open to guests. All personal data still needs a session. Tested: 401, or an empty account list.
+- The market data server knows no member, login or balance, so it cannot send one. Tested on every message a guest gets.
+- Symbols and timeframes are checked against fixed lists; a page has at most 1,500 candles; viewers, messages, pages, tickets and waiting connections are limited. Tested.
+- `test` is tied to the site's configured address, not to a header. Do not turn on Tailscale Funnel with it: that would make a `*.ts.net` address public.
+- The limits for one address trust the last address in `X-Forwarded-For`. Check this again for the proxy of a public site.
+
 ## MT5 passwords
 
 - Sealed in the browser with a one-time key of one slot. The website relays the sealed text in memory and cannot open it.
@@ -61,4 +69,4 @@ no email address, password, full login, balance or deal. Tested.
 5. No two-step sign-in, also not for admins.
 6. Real-money accounts are LOCKED on the pilot (the owner's newest instruction, 2026-12-19). They need a demo account that matched its MT5
    report and then `node scripts/mt5-pilot.mjs real approve`. No member is named at the moment, so nobody sees real servers.
-7. `npm audit --omit=dev` reported 0 known vulnerabilities on 2026-12-19. No dependency was added.
+7. `npm audit --omit=dev` reported 0 known vulnerabilities on 2026-12-20. No dependency was added.

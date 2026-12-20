@@ -1,0 +1,6 @@
+{
+  "site_url": "",
+  "broker_match": "Lirunex",
+  "read_every_seconds": 0.1,
+  "symbols": [{ "symbol": "XAUUSD", "broker_symbol": "" }]
+}

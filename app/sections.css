@@ -616,68 +616,6 @@
   gap: 4px;
   display: grid;
 }
-.welcome {
-  grid-template-columns: 1.35fr 1fr;
-  gap: 48px;
-  margin-bottom: 16px;
-  padding: 40px;
-  display: grid;
-}
-.welcome h2 {
-  font-size: var(--t30);
-  letter-spacing: -0.025em;
-  line-height: 1.35;
-}
-.kh .welcome h2 {
-  letter-spacing: 0;
-  line-height: 1.55;
-}
-.welcome p {
-  max-width: 52ch;
-  margin-top: 12px;
-}
-.welcomebuttons {
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 24px 0 8px;
-  display: flex;
-}
-.welcome ol {
-  counter-reset: step;
-  border-left: 1px solid var(--line);
-  align-content: center;
-  gap: 20px;
-  padding: 0 0 0 40px;
-  list-style: none;
-  display: grid;
-}
-.welcome li {
-  counter-increment: step;
-  grid-template-columns: 32px 1fr;
-  gap: 0 14px;
-  margin: 0;
-  display: grid;
-}
-.welcome li:before {
-  content: counter(step);
-  background: var(--tint);
-  color: var(--focus);
-  border-radius: 50%;
-  grid-row: 1 / 3;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  font-size: var(--t14);
-  font-weight: 600;
-  display: grid;
-}
-.welcome li b {
-  color: var(--text);
-}
-.welcome li span {
-  color: var(--muted);
-  font-size: var(--t14);
-}
 .chartlinks {
   flex-wrap: wrap;
   gap: 4px 24px;
@@ -694,49 +632,333 @@
 .chartlinks a:hover {
   text-decoration: underline;
 }
-.dashgrid {
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
-  margin-top: 16px;
+.inner:has(> .dash) {
+  max-width: 1640px;
+  padding-top: 20px;
 }
-.dashgrid, .dashgrid > div {
-  gap: 16px;
+.dash {
+  container-type: inline-size;
+  gap: 18px;
+  display: grid;
+}
+.dash > * {
   min-width: 0;
-  display: grid;
+  margin: 0;
 }
-.quicklist {
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 8px;
-  padding: 4px 16px 20px;
-  display: grid;
+.app[data-theme="light"] .dash {
+  --muted: #64748b;
 }
-.quicklist button {
-  box-shadow: inset 0 0 0 1px var(--line);
-  border-radius: var(--rc);
-  justify-content: flex-start;
-  min-height: 52px;
-  padding: 0 12px;
-  font-size: var(--t14);
-  font-weight: 500;
+.dash h2 {
+  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 700;
 }
-.quicklist button:hover {
-  background: var(--hover);
-  color: var(--focus);
+.kh .dash h2 {
+  letter-spacing: 0;
 }
-.lessonline {
-  color: var(--text);
+/* the banner: dark in every theme, the drawing fades into its left side */
+.mt5hero {
+  background: linear-gradient(100deg, #0a2152, #061640 46%);
+  color: #fff;
+  border-radius: var(--r);
   align-items: center;
-  gap: 16px;
-  padding: 4px 20px 20px;
+  min-height: 172px;
+  padding: 22px 36px 24px;
+  display: grid;
+  position: relative;
+  overflow: hidden;
+}
+.app:not([data-theme="light"]) .mt5hero {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mt5hero.blank {
+  background: var(--hover);
+  animation: atc-wait 1.2s ease-in-out infinite alternate;
+}
+.mt5hero > div {
+  justify-items: start;
+  max-width: 60%;
+  display: grid;
+  position: relative;
+}
+.mt5hero > img {
+  object-fit: cover;
+  object-position: 88% 50%;
+  width: min(60%, 700px);
+  height: 100%;
+  position: absolute;
+  top: 0;
+  right: 0;
+  -webkit-mask: linear-gradient(90deg, #0000, #000 26%);
+  mask: linear-gradient(90deg, #0000, #000 26%);
+}
+.dash .mt5hero h2 {
+  font-size: var(--t30);
+  line-height: 1.3;
+}
+.kh .dash .mt5hero h2 {
+  font-size: 1.625rem;
+  line-height: 1.6;
+}
+.mt5hero p {
+  color: #d5e0f8;
+  font-size: 1.0625rem;
+}
+.herobuttons {
+  align-items: center;
+  margin-top: 16px;
   display: flex;
 }
-.lessonline > span:last-child {
+.herobuttons .primary {
+  background: #1854ff;
+  color: #fff;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 24px;
+  font-size: var(--t16);
+}
+.herobuttons .primary:hover {
+  background: #3a6dff;
+}
+.herobuttons .primary:focus-visible {
+  outline-color: #fff;
+}
+.herobuttons > span {
+  color: #e6edfc;
+  white-space: nowrap;
+  border-left: 1px solid #ffffff4d;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin-left: 20px;
+  padding-left: 22px;
+  font-size: var(--t15);
+  display: inline-flex;
+}
+/* five symbols, one press from their chart */
+.instruments {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+  display: grid;
+}
+.instruments button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  justify-content: flex-start;
+  gap: 16px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 16px 8px 18px;
+}
+.instruments b {
+  font-size: var(--t16);
+  font-weight: 700;
+}
+.instruments button > svg:last-child {
+  margin-left: auto;
+  transition: transform var(--fast);
+}
+.instruments button:hover {
+  border-color: var(--stroke);
+  box-shadow: var(--lift);
+  transform: translateY(-1px);
+}
+.instruments button:hover > svg:last-child {
+  color: var(--focus);
+  transform: translate(2px, -2px);
+}
+.round {
+  object-fit: cover;
+  border-radius: 50%;
+  flex: none;
+}
+img.round {
+  box-shadow: 0 0 0 1px var(--line);
+}
+.instruments .round {
+  width: 38px;
+  height: 38px;
+}
+.goldbars {
+  flex: none;
+  width: 52px;
+  height: 39px;
+  margin: 0 -4px 0 -6px;
+}
+/* events and news */
+.dashgrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  display: grid;
+}
+.dashgrid > .block {
+  flex-direction: column;
+  padding: 8px 20px 10px;
+  display: flex;
+}
+.dashgrid .dashrow {
+  flex: 1 0 auto;
+}
+.dashhead {
+  border-bottom: 1px solid var(--subline);
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  display: flex;
+}
+.dashhead .seeall {
+  margin-right: -10px;
+  font-size: var(--t15);
+}
+.dashrow {
+  color: var(--text);
+  text-align: left;
+  border-radius: 0;
+  justify-content: flex-start;
+  align-items: center;
+  width: calc(100% + 24px);
+  margin: 0 -12px;
+  padding: 10px 12px;
+  display: flex;
+  position: relative;
+}
+.dashrow + .dashrow:before {
+  content: "";
+  border-top: 1px solid var(--subline);
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+}
+.dashrow:hover {
+  background: var(--hover);
+  border-radius: 12px;
+}
+.dashrow:focus-visible {
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+.dashrow .what {
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t15);
+  text-wrap: balance;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.kh .dashrow .what {
+  line-height: 1.6;
+}
+.dashrow:hover .what {
+  color: var(--focus);
+}
+.dashrow:hover .what small {
+  color: var(--muted);
+}
+.eventline {
+  gap: 16px;
+  min-height: 84px;
+}
+.when {
+  border-right: 1px solid var(--line);
+  flex: none;
+  width: 100px;
+  display: grid;
+}
+.when b {
+  font-size: var(--t14);
+}
+.when small {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--t14);
+}
+.badge {
+  text-align: center;
+  background: var(--soft);
+  color: var(--icon);
+  white-space: nowrap;
+  border-radius: var(--rs);
+  flex: none;
+  min-width: 56px;
+  padding: 4px 11px;
+  font-size: var(--t14);
+  font-style: normal;
+  font-weight: 500;
+}
+.badge.high {
+  background: var(--fall);
+  color: var(--down);
+}
+.badge.medium {
+  background: var(--warnbg);
+  color: var(--warn);
+}
+.newsline {
+  gap: 16px;
+}
+.newsline > img {
+  object-fit: cover;
+  aspect-ratio: 2;
+  border-radius: 10px;
+  flex: none;
+  width: 148px;
+  height: auto;
+}
+.newsline .what {
   gap: 4px;
+  display: grid;
+}
+.newsline time {
+  white-space: nowrap;
+}
+.newsline .what > span {
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  overflow: hidden;
+}
+/* one lesson across the page */
+.academyline {
+  align-items: center;
+  padding: 12px 22px;
+  display: flex;
+}
+.academyline > a {
+  color: var(--text);
+  border-left: 1px solid var(--line);
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  margin-left: 36px;
+  padding-left: 36px;
+  display: flex;
+}
+.academyline a > span:last-child {
+  gap: 2px;
   min-width: 0;
   display: grid;
 }
-.lessonline:hover b {
+.academyline b {
+  font-size: 1.0625rem;
+}
+.watchlesson {
   color: var(--focus);
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  display: inline-flex;
+}
+.watchlesson svg {
+  transition: transform var(--fast);
+}
+.academyline a:hover .watchlesson svg {
+  transform: translate(2px, -2px);
 }
 .lessonpic {
   aspect-ratio: 16/9;
@@ -745,7 +967,7 @@
   border-radius: var(--rc);
   flex: none;
   place-items: center;
-  width: 148px;
+  width: 168px;
   display: grid;
   position: relative;
   overflow: hidden;
@@ -893,18 +1115,46 @@
   .stats.five > :nth-child(-n + 2) {
     grid-column: span 3;
   }
-  .welcome {
-    grid-template-columns: 1fr;
-    gap: 28px;
-    padding: 28px;
+  .mt5hero > div {
+    max-width: 64%;
   }
-  .welcome ol {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    padding: 28px 0 0;
+  .mt5hero > img {
+    width: 48%;
   }
+  .dash .mt5hero h2, .kh .dash .mt5hero h2 {
+    font-size: 1.5rem;
+  }
+  .herobuttons > span {
+    margin-left: 12px;
+    padding-left: 14px;
+  }
+}
+/* These follow the room beside the menu, which is open or folded, not the size of the window. */
+@media (min-width: 761px) {
+  @container (max-width: 1060px) {
+    .instruments button {
+      gap: 10px;
+      padding-inline: 14px 12px;
+    }
+  }
+  @container (max-width: 920px) {
+    .instruments button {
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+    }
+    .instruments b {
+      text-align: left;
+      order: 3;
+      flex: 0 0 100%;
+      font-size: var(--t15);
+    }
+  }
+}
+@container (max-width: 920px) {
   .dashgrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 760px) {
@@ -938,11 +1188,128 @@
   .stats.five > :nth-child(3):nth-last-child(odd) {
     grid-column: 1 / -1;
   }
-  .dashgrid, .dashgrid > div {
-    gap: 12px;
+  .inner:has(> .dash) {
+    padding-top: 12px;
   }
-  .dashgrid {
-    margin-top: 12px;
+  .dash, .dashgrid {
+    gap: 14px;
+  }
+  .dash h2 {
+    font-size: var(--t18);
+  }
+  .mt5hero {
+    min-height: 0;
+    padding: 18px 18px 20px;
+  }
+  .mt5hero > div {
+    max-width: none;
+  }
+  .mt5hero > img {
+    object-position: 80% 50%;
+    width: 52%;
+    height: 122px;
+    top: auto;
+    bottom: 0;
+    -webkit-mask: linear-gradient(90deg, #0000, #000 30%) intersect, linear-gradient(#0000, #000 24%);
+    mask: linear-gradient(90deg, #0000, #000 30%) intersect, linear-gradient(#0000, #000 24%);
+  }
+  .dash .mt5hero h2, .kh .dash .mt5hero h2 {
+    font-size: var(--t22);
+  }
+  .mt5hero p {
+    font-size: var(--t15);
+  }
+  .herobuttons {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .herobuttons .primary {
+    padding-inline: 18px;
+  }
+  .herobuttons > span {
+    border-left: 0;
+    gap: 8px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    font-size: var(--t14);
+  }
+  /* gold first on its own line, then two by two */
+  .instruments {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .instruments button {
+    gap: 10px;
+    min-height: 60px;
+    padding: 8px 12px;
+  }
+  .instruments button:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .instruments .round {
+    width: 34px;
+    height: 34px;
+  }
+  .instruments button > svg:last-child {
+    width: 18px;
+  }
+  .dashgrid > .block {
+    padding: 4px 16px 8px;
+  }
+  .eventline {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-height: 0;
+    padding-block: 14px;
+  }
+  .eventline .when {
+    border: 0;
+    flex: 1;
+    align-items: baseline;
+    gap: 8px;
+    width: auto;
+    display: flex;
+  }
+  .eventline .round, .eventline > i {
+    order: -1;
+    width: 26px;
+    height: 26px;
+  }
+  .eventline > i {
+    display: none;
+  }
+  .eventline .badge {
+    order: 1;
+    padding-block: 2px;
+    font-size: var(--t13);
+  }
+  .eventline .what {
+    order: 2;
+    flex: 0 0 100%;
+  }
+  .newsline {
+    align-items: flex-start;
+    gap: 12px;
+    padding-block: 12px;
+  }
+  .newsline > img {
+    aspect-ratio: 1.45;
+    width: 104px;
+  }
+  .academyline {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 16px 16px;
+  }
+  .academyline > a {
+    border: 0;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
   }
   .dashaccount {
     gap: 4px 12px;
@@ -960,21 +1327,6 @@
     width: 100%;
     padding-left: 52px;
     display: flex;
-  }
-  .welcome {
-    gap: 24px;
-    margin-bottom: 12px;
-    padding: 20px 16px;
-  }
-  .welcome h2 {
-    font-size: var(--t22);
-  }
-  .welcome ol {
-    gap: 16px;
-    padding-top: 20px;
-  }
-  .welcomebuttons > * {
-    flex: 1 1 100%;
   }
   .segments button, .subtabs a, .mode button {
     min-height: 40px;
@@ -999,15 +1351,8 @@
   .xaxis {
     margin-left: 42px;
   }
-  .lessonline {
-    padding: 4px 16px 16px;
-  }
   .lessonpic {
-    width: 120px;
-  }
-  .quicklist {
-    grid-template-columns: 1fr 1fr;
-    padding: 4px 12px 16px;
+    width: 128px;
   }
   .fold summary {
     padding-inline: 16px 12px;

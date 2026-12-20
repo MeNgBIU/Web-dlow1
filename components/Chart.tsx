@@ -4,9 +4,11 @@ import {
   Camera,
   ChartArea,
   ChartCandlestick,
+  ChartColumn,
   ChartNoAxesCombined,
   Check,
   ChevronDown,
+  Clock3,
   Eye,
   EyeOff,
   Lock,
@@ -23,17 +25,25 @@ import {
   Square,
   Star,
   Trash2,
+  TriangleAlert,
   Type,
   Undo2,
   WifiOff,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BRAND } from "@/lib/brand";
 import { createEngine, DEFAULT_TOOLS, type ChartOptions, type Engine, type ToolState } from "@/lib/chartEngine";
 import { demoBars, fmt, INTERVALS, inkOn, load, mergeBars, mt5Get, save, signed, SYMBOLS, type Bar, type Quote, type Session } from "@/lib/data";
+import { lengthOf, STUDIES, type StudyId } from "@/lib/indicators";
+import { isTf, MAIN_TIMEFRAMES, ordered, STEP, type Tf } from "@/lib/market/candles";
+import type { Tick } from "@/lib/market/protocol";
+import { warningOf } from "@/lib/feedWarning";
+import { closesIn, MarketFeed, stateOf, type Candles, type Feed } from "@/lib/marketFeed";
 import type { ChartTheme } from "@/lib/themes";
+import { frameName, TimeframeList, useFavorites, useFit } from "./Timeframes";
 import { Asset, DrawIcon, Modal, type T } from "./ui";
 
-const TOOLS = ["cross", "trend", "level", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear"];
+const TOOLS = ["cross", "trend", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear"];
 const DEFAULT_OPTIONS: ChartOptions = { style: "candle", grid: true, zone: 7, volume: true, sma: false, ema: false };
 // Range button, timeframe, bars to show
 const RANGES: [string, string, number][] = [
@@ -46,7 +56,11 @@ const RANGES: [string, string, number][] = [
   ["All", "1W", 5e3],
 ];
 
-function Clock({ zone, onClick }: { zone: number; onClick: () => void }) {
+// The app's names of the timeframes that the range buttons use, and MT5's own names.
+const MT5_TF: Record<string, Tf> = { "15m": "M15", "1h": "H1", "4h": "H4", "1D": "D1", "1W": "W1" };
+const khTime = (ms: number) => new Date(ms + 252e5).toISOString().slice(11, 19);
+
+function Clock({ zone, label, onClick }: { zone: number; label?: string; onClick: () => void }) {
   const [now, setNow] = useState("");
   useEffect(() => {
     const tick = () => setNow(new Date(Date.now() + zone * 36e5).toISOString().slice(11, 19));
@@ -56,7 +70,7 @@ function Clock({ zone, onClick }: { zone: number; onClick: () => void }) {
   }, [zone]);
   return (
     <button onClick={onClick} className="clock" title="Change timezone">
-      {now} <span>UTC{zone ? "+7" : ""}</span>
+      {now} <span>{label ?? "UTC" + (zone ? "+7" : "")}</span>
     </button>
   );
 }
@@ -75,14 +89,70 @@ type Props = {
   setTF: (tf: string) => void;
   full: boolean;
   expand: () => void;
-  watch: () => void;
+  watch?: () => void;
+  /** The native chart: the owner's broker feed over a WebSocket, never mixed with another source. */
+  native?: boolean;
+  select?: (sym: string) => void;
 };
 
-export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, session, choose, setTF, full, expand, watch }: Props) {
+const since = (t: T, priced?: number) => (priced ? " · " + t("តម្លៃចុងក្រោយម៉ោង", "last new price") + " " + khTime(priced) + " (UTC+7)" : "");
+/** The reason behind old prices, when MT5 or the bridge gave one. */
+const reason = (t: T, problem?: string | null) =>
+  ({
+    "not-connected": t("MT5 បាត់ការភ្ជាប់ទៅ Broker", "MT5 lost its broker"),
+    "terminal-unavailable": t("កម្មវិធី MT5 មិនឆ្លើយតប", "The MT5 terminal does not answer"),
+    "symbol-missing": t("Broker មិនមានគូនេះ", "The broker does not have this symbol"),
+  })[problem ?? ""] ?? t("ទិន្នន័យចាស់ · កំពុងភ្ជាប់ឡើងវិញ", "Stale data · reconnecting");
+
+/** What stands in the way of live prices, in words. With candles on screen the small warning above the chart says it instead. The candles on screen are always the broker's last verified ones. */
+function NativeNotice({ t, feed, state, sym, tf, bars, loading, priced, select, source }: { source: () => void; tf: Tf; t: T; feed: Feed; state: ReturnType<typeof stateOf>; sym: string; bars: boolean; loading: boolean; priced?: number; select?: (s: string) => void }) {
+  const offered = feed.status?.symbols ?? [];
+  const box = (text: ReactNode, extra?: ReactNode) => (
+    <div className={"loading " + (bars ? "stale" : "notice")} role="status">
+      <span>{text}</span>
+      {extra}
+    </div>
+  );
+  const other = (
+    <button className="btn-flat" onClick={source}>
+      {t("ប្រភពផ្សេង", "Other chart source")}
+    </button>
+  );
+  if (feed.link === "signin")
+    return box(
+      t("សូមចូលគណនី ដើម្បីមើលទិន្នន័យ Broker។", "Sign in to see the broker's prices."),
+      <>
+        <a className="primary" href="/signin-with-chatgpt?return_to=%2F%23chart">{t("ចូលគណនី", "Sign in")}</a>
+        {other}
+      </>,
+    );
+  if (feed.link === "denied") return box(t("ទិន្នន័យនេះនៅឯកជន។ គណនីរបស់អ្នកមិនទាន់មានសិទ្ធិមើលទេ។", "This feed is private. Your account may not watch it yet."), other);
+  if (feed.link === "off") return box(t("ម៉ាស៊ីនទិន្នន័យទីផ្សារមិនទាន់បានដំឡើងទេ។", "The market data server is not set up yet."), other);
+  if (feed.link === "busy") return box(t("មានអ្នកមើល ឬផ្ទាំងក្រាហ្វច្រើនពេកនៅពេលនេះ។ វានឹងសាកម្ដងទៀតដោយខ្លួនឯង។", "Too many charts are open right now. It tries again by itself."));
+  if (offered.length && !offered.some((s) => s.symbol === sym))
+    return box(
+      sym + " " + t("មិនមានក្នុងទិន្នន័យ Broker នេះទេ។", "is not in this broker feed."),
+      offered.slice(0, 3).map((s) => (
+        <button key={s.symbol} className="primary" onClick={() => select?.(s.symbol)}>
+          {s.symbol}
+        </button>
+      )),
+    );
+  if (feed.status && !(feed.status.timeframes ?? MAIN_TIMEFRAMES).includes(tf))
+    return box(tf + " " + t("មិនទាន់មានទេ។ ត្រូវធ្វើបច្ចុប្បន្នភាពកម្មវិធី Market Data នៅ VPS ជាមុនសិន។", "is not available yet. The market data program on the VPS has to be updated first."));
+  if (bars) return null;
+  if (state === "disconnected") return box(t("ផ្តាច់ការភ្ជាប់ · កំពុងភ្ជាប់ឡើងវិញ", "Disconnected · reconnecting") + since(t, priced));
+  if (state === "stale") return box(reason(t, feed.status?.problem) + since(t, priced));
+  if (state === "empty") return box(t("មិនទាន់ទទួលទិន្នន័យពី MT5 Terminal នៅ VPS ទេ។", "Nothing received yet from the MT5 terminal on the VPS."));
+  return (loading || state === "connecting") ? box(t("កំពុងទាញទិន្នន័យ…", "Loading…")) : null;
+}
+
+export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, session, choose, setTF, full, expand, watch, native = false, select }: Props) {
   const names = [
     t("ទ្រនិច", "Crosshair"),
     "Trend Line",
     "Horizontal Line",
+    "Vertical Line",
     "Fibonacci Retracement",
     t("ចតុកោណ", "Rectangle"),
     t("ជក់", "Brush"),
@@ -111,6 +181,43 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const textDone = useRef<(s: string) => void>(() => {});
   const pendingFit = useRef<number | undefined>(undefined);
 
+  // ---------- native chart ----------
+  const [ntf, setNtf] = useState<Tf>("H1");
+  const [feedNow, setFeedNow] = useState<Feed>({ link: "connecting", status: null, lag: null });
+  const [ticks, setTicks] = useState<Record<string, Tick>>({});
+  const [serverZone, setServerZone] = useState(true); // the axis shows the trade server's clock, like the MT5 terminal
+  const [values, setValues] = useState<Partial<Record<StudyId, (number | null)[]>>>({});
+  const market = useRef<MarketFeed | null>(null);
+  const feedRef = useRef(feedNow);
+  const receive = useRef<(c: Candles) => void>(() => {});
+  const keyNow = useRef("");
+  const view = useRef<{ key: string; view: ReturnType<Engine["view"]> } | null>(null);
+  const [favorites, setFavorites, kept] = useFavorites(native);
+  const bar = useFit();
+  const instrument = feedNow.status?.symbols.find((s) => s.symbol === sym);
+  const offset = feedNow.status?.offset ?? null;
+  const localZone = native && !serverZone && offset !== null ? 7 - offset / 3600 : null;
+  const offered = feedNow.status?.symbols ?? [];
+  const state = native ? stateOf(feedNow, sym) : null;
+  useEffect(() => {
+    if (!native) return;
+    const saved = load("nativeTf", "H1");
+    if (isTf(saved)) setNtf(saved);
+    setServerZone(load("nativeZone", "server") === "server");
+    market.current = new MarketFeed(
+      (f) => {
+        feedRef.current = f;
+        setFeedNow(f);
+      },
+      (c) => receive.current(c),
+      (s, t) => setTicks((x) => (x[s]?.every((v, i) => v === t[i]) ? x : { ...x, [s]: t })),
+    );
+    return () => {
+      market.current?.close();
+      market.current = null;
+    };
+  }, [native]);
+
   useEffect(() => {
     themeRef.current = theme;
     engine.current?.recolor(theme);
@@ -138,27 +245,39 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     setUpdated(0);
     setChoices([]);
     // Per-account choice when several broker instruments match (for example XAUUSD and XAUUSDc).
+    const step = native ? STEP[ntf] : INTERVALS[tf];
     const choiceKey = session ? "mt5sym:" + session.kind + ":" + session.account + ":" + sym : "";
     const chosen = choiceKey ? load<string>(choiceKey, "") : "";
-    function show(next: Bar[], d: number, resolved: string) {
+    const viewKey = (resolved: string) =>
+      (native
+        ? "Native:" + (feedRef.current.status?.source?.fixture ? "FIXTURE:" : "") + feedRef.current.status?.source?.server + ":" + resolved + ":" + ntf
+        : (session ? "MT5:" + session.kind + ":" + session.account : "Demo") + ":" + resolved + ":" + tf);
+    function show(next: Bar[], d: number, resolved: string, reset = false) {
       if (dead) return;
       if (!next.length) throw Error();
-      if (engine.current) engine.current.update(next);
+      if (engine.current) engine.current.update(next, reset);
       else {
         engine.current = createEngine(
           plot.current!,
           // Drawings are scoped by source, account, resolved instrument and interval.
-          (session ? "MT5:" + session.kind + ":" + session.account : "Demo") + ":" + resolved + ":" + tf,
+          viewKey(resolved),
           d,
-          INTERVALS[tf],
+          step,
           next,
-          opts,
+          native ? { ...opts, zone: localZone ?? 0 } : opts,
           setTools,
           setHover,
           askText,
           () => setDialog("storage"),
           themeRef.current,
+          {
+            credit: native, // the Credits page and Chart settings name TradingView and link to it
+            onEdge: native ? () => market.current?.older() : undefined,
+            onValues: setValues,
+            view: view.current?.key === viewKey(resolved) ? view.current.view : null, // another setting, the same candles
+          },
         );
+        keyNow.current = viewKey(resolved);
         if (pendingFit.current) engine.current.fit(pendingFit.current);
       }
       setLast(next.at(-1)!);
@@ -201,17 +320,27 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
         timer = setTimeout(poll, 5e3);
       }
     }
-    if (session) poll();
+    if (native) {
+      receive.current = (c) => {
+        const at = feedRef.current.status?.symbols.find((s) => s.symbol === c.symbol);
+        if (c.symbol !== sym || c.tf !== ntf || !at) return;
+        if (c.bars.length) show(c.bars, at.digits, at.broker, c.reset);
+        else setStatus(c.synced ? "missing" : "loading");
+      };
+      market.current?.open(sym, ntf);
+    } else if (session) poll();
     else show(demoBars(sym, tf), SYMBOLS[sym][5], sym);
     return () => {
       dead = true;
       clearTimeout(timer);
       abort.abort();
+      receive.current = () => {};
+      if (engine.current) view.current = { key: keyNow.current, view: engine.current.view() };
       engine.current?.dispose();
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, sym, tf, opts, picked]);
+  }, [session, sym, native ? ntf : tf, opts, picked, native, localZone]);
 
   useEffect(() => {
     setRange("");
@@ -229,7 +358,13 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const goto = (nextTf: string, count?: number, label = "") => {
     pendingFit.current = count;
     setRange(label);
-    if (nextTf === tf) engine.current?.fit(count);
+    if (native) {
+      const n = MT5_TF[nextTf] ?? (nextTf as Tf);
+      view.current = null;
+      if (n === ntf) engine.current?.fit(count);
+      else setNtf(n);
+      save("nativeTf", n);
+    } else if (nextTf === tf) engine.current?.fit(count);
     else setTF(nextTf);
   };
   const glyph: Record<string, ReactNode> = {
@@ -250,8 +385,37 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     } else if (["magnet", "hidden", "locked"].includes(name)) act(name);
     else act("tool", tools.tool === name ? "cross" : name);
   }
-  const quick = ["1m", "5m", "15m", "1h", "4h", "1D"];
-  if (!quick.includes(tf)) quick.splice(3, 0, tf);
+  const now = native ? ntf : tf;
+  // Native: the starred timeframes, and the one in use. Others: a fixed choice.
+  const quick: string[] = native ? ordered([...favorites, ntf]) : ["1m", "5m", "15m", "1h", "4h", "1D"];
+  if (!quick.includes(now)) quick.splice(3, 0, now);
+  const tick = native ? ticks[sym] : undefined;
+  const shownState = {
+    live: t("ផ្ទាល់", "Live"),
+    closed: t("ទីផ្សារបិទ", "Market closed"),
+    quiet: t("រង់ចាំតម្លៃថ្មី", "Waiting for a new price"),
+    stale: t("ទិន្នន័យចាស់", "Stale data"),
+    disconnected: t("ផ្តាច់ការភ្ជាប់", "Disconnected"),
+    empty: t("មិនទាន់មានទិន្នន័យ", "No data yet"),
+    connecting: t("កំពុងភ្ជាប់", "Connecting"),
+  };
+  const priced = feedNow.status?.priced[sym];
+  const spread = tick && instrument ? Math.round((tick[2] - tick[1]) / instrument.point) : null;
+  const late = state && warningOf(feedNow, state);
+  const warning = late && {
+    text: late.kind === "delayed" ? t("យឺត", "Delayed") + " " + late.seconds + " s" : shownState[late.kind],
+    detail: {
+      delayed: t("តម្លៃមកដល់យឺត", "Prices arrive late"),
+      disconnected: t("ផ្តាច់ការភ្ជាប់ · កំពុងភ្ជាប់ឡើងវិញ", "Disconnected · reconnecting"),
+      empty: t("មិនទាន់មានទិន្នន័យពី MT5", "Nothing received yet from MT5"),
+      stale: reason(t, feedNow.status?.problem),
+    }[late.kind],
+  };
+  const chooseSource = () => {
+    closeDialog();
+    choose("feed");
+  };
+  const left = native && state === "live" && last ? closesIn(ntf, last.time, offset) : null;
   const styles: [ChartOptions["style"], string, ReactNode][] = [
     ["candle", t("ទៀនតម្លៃ", "Candles"), <ChartCandlestick key="c" />],
     ["line", t("ខ្សែបន្ទាត់", "Line"), <ChartNoAxesCombined key="l" />],
@@ -262,50 +426,56 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const change = quote?.prev && price !== undefined ? price - quote.prev : undefined;
 
   return (
-    <section className="workspace" aria-label="Chart">
+    <section className={"workspace" + (native ? " native" : "")} aria-label={native ? BRAND + " Native Chart" : "Chart"}>
       <div className="symbolbar">
-        <button className="pair" onClick={() => choose("symbol")} title="Choose symbol">
+        <button className="pair" onClick={() => (native && offered.length ? setDialog("offered") : choose("symbol"))} title="Choose symbol">
           <Asset sym={sym} large />
           <span className="pairtext" title={SYMBOLS[sym][0]}>
             <strong>
-              {brokerSym || sym}
+              {instrument?.broker || brokerSym || sym}
               <ChevronDown size={17} />
             </strong>
             <small>{SYMBOLS[sym][0]}</small>
           </span>
         </button>
-        <button
+        {!native && <button
           className={"ic pin " + (favorite ? "favorite" : "")}
           aria-pressed={favorite}
           title={favorite ? t("ដកពីបញ្ជីតាមដាន", "Remove from watchlist") : t("បន្ថែមទៅបញ្ជីតាមដាន", "Add to watchlist")}
           onClick={star}
         >
           <Star fill={favorite ? "currentColor" : "none"} />
-        </button>
-        <div className="quoteHeadline">
+        </button>}
+        {!native && <div className="quoteHeadline">
           <strong>{price == null ? "—" : fmt(price, priceDigits)}</strong>
           {change !== undefined && quote && (
             <span className={change >= 0 ? "pos" : "neg"}>
               {signed(change, priceDigits)} <b>({signed((change / quote.prev!) * 100)}%)</b>
             </span>
           )}
-        </div>
+        </div>}
         <div className="grow" />
+        {warning && last && (
+          <button className="feedwarn" role="status" onClick={() => setDialog("source")} title={warning.detail + since(t, priced)}>
+            <TriangleAlert size={16} />
+            <span>{warning.text}</span>
+          </button>
+        )}
         {feed}
-        {!full && (
+        {!full && watch && (
           <button className="ic togglewatch" title="Watchlist" onClick={watch}>
             <PanelRight />
           </button>
         )}
       </div>
-      <div className="chartbar">
+      <div className="chartbar" ref={native ? bar : undefined}>
         <div className="times">
           {quick.map((q) => (
-            <button key={q} className={q === tf ? "chosen" : "opt"} onClick={() => goto(q)}>
+            <button key={q} className={q === now ? "chosen" : "opt"} aria-pressed={q === now} title={native ? frameName(q as Tf, t) : undefined} onClick={() => goto(q)}>
               {q}
             </button>
           ))}
-          <button className="ic tiny" title="Timeframes" onClick={() => setDialog("time")}>
+          <button className="ic tiny" title="Timeframes" aria-haspopup="dialog" onClick={() => setDialog("time")}>
             <ChevronDown size={15} />
           </button>
         </div>
@@ -391,8 +561,18 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                       Vol <b className={up ? "pos" : "neg"}>{fmt(shown.volume, 0)}</b>
                     </span>
                   )}
-                  {opts.ema && <span style={{ color: theme.ema }}>EMA 20</span>}
-                  {opts.sma && <span style={{ color: theme.sma }}>SMA 50</span>}
+                  {STUDIES.filter((x) => opts[x.id]).map((x) => (
+                    <span key={x.id} style={{ color: theme[x.lines.at(-1)!.color] }}>
+                      {x.short} {x.fixed ?? lengthOf(x, opts.lengths)}
+                      {values[x.id]?.some((v) => v !== null) && <b> {values[x.id]!.map((v) => (v === null ? "—" : fmt(v, x.id === "rsi" ? 2 : digits))).join("  ")}</b>}
+                    </span>
+                  ))}
+                  {left !== null && (
+                    <span title={t("ទៀនបច្ចុប្បន្ននឹងបិទក្នុង", "The running candle closes in")}>
+                      {left >= 86400 ? Math.floor(left / 86400) + "d " : ""}
+                      {new Date((left % 86400) * 1e3).toISOString().slice(left % 86400 >= 3600 ? 11 : 14, 19)}
+                    </span>
+                  )}
                   {session && (
                     <span title={session.broker || ""}>
                       MT5 {session.account} · {status === "stale" ? t("ចាស់", "Stale") : updated ? t("ផ្ទាល់", "Live") : t("កំពុងភ្ជាប់", "Connecting")}
@@ -402,7 +582,9 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 </div>
               </div>
             )}
-            {status && (
+            {native && feedNow.status?.source?.fixture && <div className="fixture">FIXTURE · TEST DATA · NOT REAL PRICES</div>}
+            {native && <NativeNotice t={t} feed={feedNow} state={state!} sym={sym} tf={ntf} bars={!!last} loading={status === "loading"} priced={priced} select={select} source={chooseSource} />}
+            {!native && status && (
               <div className={"loading " + status}>
                 {status === "loading" ? (
                   t("កំពុងទាញទិន្នន័យ…", "Loading…")
@@ -434,11 +616,19 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 {label}
               </button>
             ))}
-            <button title="Reset scale" className="ic" onClick={() => goto(tf)}>
+            <button title="Reset scale" className="ic" onClick={() => goto(now)}>
               <RotateCcw size={16} />
             </button>
             <div className="grow" />
-            <Clock zone={opts.zone} onClick={() => setDialog("settings")} />
+            {!native ? (
+              <Clock zone={opts.zone} onClick={() => setDialog("settings")} />
+            ) : offset === null ? (
+              <button className="clock" onClick={() => setDialog("settings")}>
+                <span>{t("ម៉ោង Server", "Server time")}</span>
+              </button>
+            ) : (
+              <Clock zone={serverZone ? offset / 3600 : 7} label={serverZone ? "Server" : "UTC+7"} onClick={() => setDialog("settings")} />
+            )}
             <button title="Settings" className="ic footset" onClick={() => setDialog("settings")}>
               <Settings2 size={17} />
             </button>
@@ -467,30 +657,108 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           ))}
         </Modal>
       )}
+      {dialog === "offered" && (
+        <Modal title={t("ជ្រើសរើសគូ", "Choose a symbol")} close={closeDialog}>
+          {offered.map((x) => (
+            <button
+              key={x.symbol}
+              className="option"
+              aria-pressed={x.symbol === sym}
+              onClick={() => {
+                select?.(x.symbol);
+                closeDialog();
+              }}
+            >
+              {SYMBOLS[x.symbol] && <Asset sym={x.symbol} />}
+              <span>
+                {x.broker}
+                <small>{x.description || SYMBOLS[x.symbol]?.[0]}</small>
+              </span>
+              <b className="num">{ticks[x.symbol] ? fmt(ticks[x.symbol][1], x.digits) : "—"}</b>
+            </button>
+          ))}
+          <p className="muted">{t("មានតែគូដែល Broker ផ្ដល់ទិន្នន័យមកក្រាហ្វនេះប៉ុណ្ណោះ។", "Only symbols that the broker feed sends to this chart.")}</p>
+        </Modal>
+      )}
+      {dialog === "source" && state && (
+        <Modal title={t("ព័ត៌មានគូ", "Symbol information")} close={closeDialog}>
+          <dl className="feedfacts">
+            {(
+              [
+                ["Bid", tick ? fmt(tick[1], instrument?.digits ?? digits) : "—"],
+                ["Ask", tick ? fmt(tick[2], instrument?.digits ?? digits) : "—"],
+                [t("គម្លាត (point របស់ Broker)", "Spread (broker points)"), spread ?? "—"],
+                [t("ស្ថានភាព", "Status"), warning?.text ?? shownState[state]],
+                ["Broker", feedNow.status?.source ? feedNow.status.source.broker + " · Demo" : "—"],
+                ["Server", feedNow.status?.source?.server ?? "—"],
+                [t("ឈ្មោះគូនៅ Broker", "Broker symbol"), instrument?.broker ?? "—"],
+                [t("តម្លៃទៀន", "Candle price"), instrument ? (instrument.basis === "last" ? "Last" : "Bid") : "—"],
+                [t("តម្លៃចុងក្រោយ (ម៉ោង Server)", "Last price (server time)"), tick ? new Date(tick[0]).toISOString().slice(0, 19).replace("T", " ") : "—"],
+                [t("តម្លៃថ្មីចុងក្រោយមកដល់ (UTC+7)", "Last new price arrived (UTC+7)"), priced ? new Date(priced + 252e5).toISOString().slice(0, 19).replace("T", " ") : "—"],
+                [t("ម៉ោង Server", "Server clock"), offset === null ? t("មិនទាន់វាស់បាន", "Not measured yet") : "UTC" + (offset < 0 ? "" : "+") + offset / 3600],
+                [t("ទៅ-មក VPS", "VPS round trip"), feedNow.status?.rtt != null ? feedNow.status.rtt + " ms" : "—"],
+                [t("ទៅ-មក Browser", "Browser round trip"), feedNow.lag !== null ? feedNow.lag + " ms" : "—"],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
+      )}
       {dialog === "ind" && (
         <Modal title={t("សូចនាករ", "Indicators")} close={closeDialog}>
-          {(
-            [
-              ["volume", "Volume"],
-              ["ema", "Exponential Moving Average · 20"],
-              ["sma", "Simple Moving Average · 50"],
-            ] as const
-          ).map(([k, label]) => (
-            <label key={k} className="check">
-              {label}
-              <input type="checkbox" checked={opts[k]} onChange={() => setOption({ [k]: !opts[k] })} />
-            </label>
+          <label className="check">
+            Volume{native && " (tick)"}
+            <input type="checkbox" checked={opts.volume} onChange={() => setOption({ volume: !opts.volume })} />
+          </label>
+          {STUDIES.map((x) => (
+            <div key={x.id} className="check study">
+              <label htmlFor={"study-" + x.id}>
+                {x.name}
+                {x.fixed && <small> {x.fixed}</small>}
+              </label>
+              {!x.fixed && opts[x.id] && (
+                <input
+                  type="number"
+                  min={2}
+                  max={400}
+                  aria-label={x.name + " · " + t("រយៈពេល", "length")}
+                  defaultValue={lengthOf(x, opts.lengths)}
+                  onChange={(e) => {
+                    const n = +e.target.value;
+                    if (Number.isInteger(n) && n >= 2 && n <= 400) setOption({ lengths: { ...opts.lengths, [x.id]: n } });
+                  }}
+                />
+              )}
+              <input id={"study-" + x.id} type="checkbox" checked={!!opts[x.id]} onChange={() => setOption({ [x.id]: !opts[x.id] })} />
+            </div>
           ))}
           <p className="muted">{t("សូចនាករផ្ទាល់ខ្លួនរបស់អ្នកនឹងបន្ថែមនៅដំណាក់កាលក្រោយ។", "Your custom indicator is planned for a later phase.")}</p>
         </Modal>
       )}
       {dialog === "time" && (
-        <Modal title="Timeframe" close={closeDialog}>
-          <div className="choices">
+        <Modal title={native ? t("Timeframe", "Timeframes") : "Timeframe"} close={closeDialog}>
+          {native ? (
+            <TimeframeList
+              t={t}
+              now={ntf}
+              favorites={favorites}
+              change={setFavorites}
+              kept={kept}
+              offered={feedNow.status ? (feedNow.status.timeframes ?? MAIN_TIMEFRAMES) : null}
+              choose={(tf) => {
+                closeDialog();
+                goto(tf);
+              }}
+            />
+          ) : <div className="choices">
             {Object.keys(INTERVALS).map((k) => (
               <button
                 key={k}
-                className={k === tf ? "chosen" : ""}
+                className={k === now ? "chosen" : ""}
                 onClick={() => {
                   closeDialog();
                   goto(k);
@@ -499,7 +767,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 {k}
               </button>
             ))}
-          </div>
+          </div>}
         </Modal>
       )}
       {dialog === "style" && (
@@ -522,45 +790,50 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
       )}
       {dialog === "settings" && (
         <Modal title={t("ការកំណត់ក្រាហ្វ", "Chart settings")} close={closeDialog}>
-          <label className="check">
-            {t("បន្ទាត់ក្រឡា", "Grid lines")}
-            <input type="checkbox" checked={opts.grid} onChange={() => setOption({ grid: !opts.grid })} />
-          </label>
-          <label className="field">
-            {t("តំបន់ពេលវេលា", "Chart timezone")}
-            <select value={opts.zone} onChange={(e) => setOption({ zone: +e.target.value })}>
-              <option value="7">Phnom Penh (UTC+7)</option>
-              <option value="0">UTC</option>
-            </select>
-          </label>
-          <button className="option" onClick={() => act("snapshot")}>
-            <Camera size={18} /> Save PNG
-          </button>
-          <button
-            className="option"
-            onClick={() => {
-              goto(tf);
-              closeDialog();
-            }}
-          >
-            <RotateCcw size={18} /> Reset view
-          </button>
-          <p className="muted">
-            {t(
-              "គំនូរត្រូវបានរក្សាទុកក្នុង Browser នេះ តាមប្រភពទិន្នន័យ គូរូបិយប័ណ្ណ និង Timeframe។",
-              "Drawings are saved on this browser by feed, symbol and timeframe.",
-            )}
-          </p>
-          <small>
-            TradingView Lightweight Charts™ © 2025–2026{" "}
-            <a target="_blank" rel="noopener" href="https://www.tradingview.com/">
-              TradingView, Inc.
-            </a>
-            {" · "}
-            <a href="/lightweight-license.txt" target="_blank">
-              Apache 2.0
-            </a>
-          </small>
+          <div className="chartset">
+            <label>
+              <ChartColumn />
+              <span>{t("បរិមាណ (Volume)", "Volume")}</span>
+              <input type="checkbox" checked={opts.volume} onChange={() => setOption({ volume: !opts.volume })} />
+            </label>
+            <label>
+              <Clock3 />
+              <span>{t("តំបន់ពេលវេលា", "Timezone")}</span>
+              {native ? (
+                <select
+                  value={serverZone || offset === null ? "server" : "local"}
+                  title={serverZone ? undefined : t("ទៀនចាស់ៗអាចខុស ១ ម៉ោង ប្រសិនបើ Broker ប្ដូរម៉ោងរដូវក្ដៅ។", "Older candles can be one hour off when the broker changes to summer time.")}
+                  onChange={(e) => {
+                    save("nativeZone", e.target.value);
+                    setServerZone(e.target.value === "server");
+                  }}
+                >
+                  <option value="server">{t("ម៉ោង Server (MT5)", "Server time (MT5)")}</option>
+                  <option value="local" disabled={offset === null}>
+                    Phnom Penh (UTC+7){offset === null ? t(" · មិនទាន់វាស់បាន", " · not measured yet") : ""}
+                  </option>
+                </select>
+              ) : (
+                <select value={opts.zone} onChange={(e) => setOption({ zone: +e.target.value })}>
+                  <option value="7">Phnom Penh (UTC+7)</option>
+                  <option value="0">UTC</option>
+                </select>
+              )}
+            </label>
+            <button onClick={() => act("snapshot")}>
+              <Camera />
+              <span>{t("រក្សាទុក PNG", "Save PNG")}</span>
+            </button>
+            <button
+              onClick={() => {
+                goto(now);
+                closeDialog();
+              }}
+            >
+              <RotateCcw />
+              <span>{t("កំណត់ទិដ្ឋភាពឡើងវិញ", "Reset view")}</span>
+            </button>
+          </div>
         </Modal>
       )}
       {dialog === "color" && (

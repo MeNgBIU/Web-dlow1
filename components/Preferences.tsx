@@ -1,5 +1,5 @@
 "use client";
-import { ChartCandlestick, ChevronRight, CircleQuestionMark, CircleUserRound, PlugZap, Star } from "lucide-react";
+import { ChartCandlestick, ChevronRight, CircleQuestionMark, CircleUserRound, Info, PlugZap, Star } from "lucide-react";
 import type { Session } from "@/lib/data";
 import type { ThemeId } from "@/lib/themes";
 import { Themes } from "./Connect";
@@ -16,6 +16,7 @@ export default function Preferences({
   source,
   session,
   open,
+  profile,
 }: {
   t: T;
   khmer: boolean;
@@ -25,6 +26,8 @@ export default function Preferences({
   source: string;
   session: Session | null;
   open: (dialog: string) => void;
+  /** A guest is asked to sign in instead of going to the account page. */
+  profile: (e: React.MouseEvent) => void;
 }) {
   return (
     <div className="scrollpage">
@@ -61,7 +64,7 @@ export default function Preferences({
           </button>
         </section>
         <section className="block">
-          <a className="option" href="/account">
+          <a className="option" href="/account" onClick={profile}>
             <CircleUserRound />
             <span>
               {t("គណនីរបស់ខ្ញុំ", "My account")}
@@ -82,6 +85,11 @@ export default function Preferences({
             <span>{t("របៀបប្រើប្រាស់", "Quick guide")}</span>
             <ChevronRight size={18} />
           </button>
+          <a className="option" href="#credits">
+            <Info />
+            <span>{t("អំពី និងអាជ្ញាបណ្ណ", "About & Licenses")}</span>
+            <ChevronRight size={18} />
+          </a>
         </section>
         <small>{t("រូបរាង ភាសា និងបញ្ជីតាមដាន ត្រូវបានរក្សាទុកក្នុង Browser នេះ។", "Appearance, language and watchlist are kept in this browser.")}</small>
       </div>

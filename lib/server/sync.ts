@@ -5,6 +5,7 @@ import { getDb } from "./db.ts";
 import { HostError, isLive, liveLeases, selfDeals, setHooks, touch } from "./mt5host.ts";
 import { normalize, type NormalDeal } from "./pnl.ts";
 import { connection, differences, isMonth, markFailed, monthsBetween, monthState, storeMonths, thisMonth, type Conn, type Manifest, type Notes } from "./store.ts";
+import { brokerOpen } from "../mt5Brokers.ts";
 import { khMonthRange, khParts } from "../time.ts";
 
 const MIN = 60e3;
@@ -54,7 +55,7 @@ export function jobState(id: string, month?: string): "running" | "queued" | nul
 
 function enqueue(c: Conn, kind: Kind, from: string, to: string) {
   const E = engine();
-  if (!isLive(c.id, c.user)) return false;
+  if (!brokerOpen(c.broker) || !isLive(c.id, c.user)) return false; // an account of a closed broker keeps its history and is not read again
   const now = E.running.get(c.id);
   if (now && covers(now, from, to)) return true;
   const db = getDb();

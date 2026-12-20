@@ -8,9 +8,13 @@ import Accounts from "./Accounts";
 import SelfConnect from "./SelfConnect";
 import { Modal, type T } from "./ui";
 
+/** The Windows bridge (same PC, 127.0.0.1:18741) reports only an account number and a currency, never the broker. This site
+ *  takes Lirunex accounts only and cannot check that there, so the bridge is not offered for new connections. */
+const BRIDGE_OFFERED: boolean = false;
+
 /**
- * Read-only MT5 connection, three separate ways: the owner's self-hosted MT5 server (no install),
- * MetaApi's hosted page, or the same-PC Windows bridge on 127.0.0.1:18741 (its code stays in this tab's memory).
+ * Read-only MT5 connection: the owner's self-hosted MT5 server (no install). MetaApi's hosted page is a second way when the
+ * owner has turned it on, and the Windows bridge a third (BRIDGE_OFFERED; its code stays in this tab's memory).
  */
 export function Connect({ t, session, reconnect, close, set }: { t: T; session: Session | null; reconnect?: boolean; close: () => void; set: (s: Session | null, keepOpen?: boolean) => void }) {
   return (
@@ -25,7 +29,14 @@ export function ConnectForm({ t, session, reconnect, set }: { t: T; session: Ses
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [method, setMethod] = useState<"self" | "cloud" | "bridge">("self");
+  const [cloud, setCloud] = useState(false);
   const self = session?.provider === "self-hosted";
+  useEffect(() => {
+    fetch("/api/broker/config", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((c) => setCloud(!!c.available))
+      .catch(() => {});
+  }, []);
   return (
     <>
       {session && self ? (
@@ -60,29 +71,27 @@ export function ConnectForm({ t, session, reconnect, set }: { t: T; session: Ses
         </>
       ) : (
         <>
-          <div className="mode ways">
-            <button className={method === "self" ? "chosen" : ""} onClick={() => setMethod("self")}>
-              <PlugZap size={16} /> {t("MT5 អនឡាញ", "Online MT5")}
-            </button>
-            <button className={method === "cloud" ? "chosen" : ""} onClick={() => setMethod("cloud")}>
-              <Cloud size={16} /> MetaApi
-            </button>
-            <button className={method === "bridge" ? "chosen" : ""} onClick={() => setMethod("bridge")}>
-              <Laptop size={16} /> Windows Bridge
-            </button>
-          </div>
-          {method === "self" ? (
-            <SelfConnect
-              t={t}
-              set={set}
-              others={
-                <button className="primary" onClick={() => setMethod("bridge")}>
-                  <Laptop size={17} /> {t("ប្រើ Windows Bridge ជំនួស", "Use the Windows bridge instead")}
+          {(cloud || BRIDGE_OFFERED) && (
+            <div className="mode ways">
+              <button className={method === "self" ? "chosen" : ""} onClick={() => setMethod("self")}>
+                <PlugZap size={16} /> {t("MT5 អនឡាញ", "Online MT5")}
+              </button>
+              {cloud && (
+                <button className={method === "cloud" ? "chosen" : ""} onClick={() => setMethod("cloud")}>
+                  <Cloud size={16} /> MetaApi
                 </button>
-              }
-            />
+              )}
+              {BRIDGE_OFFERED && (
+                <button className={method === "bridge" ? "chosen" : ""} onClick={() => setMethod("bridge")}>
+                  <Laptop size={16} /> Windows Bridge
+                </button>
+              )}
+            </div>
+          )}
+          {method === "self" ? (
+            <SelfConnect t={t} set={set} />
           ) : method === "cloud" ? (
-            <CloudConnect t={t} set={set} useBridge={() => setMethod("bridge")} />
+            <CloudConnect t={t} set={set} />
           ) : (
         <>
           <p className="hint">
@@ -167,7 +176,7 @@ const SEND = { "Content-Type": "application/json", "X-Angkor": "broker-connect" 
  * MetaApi hosted flow: choose broker and server from the provider directory, then continue on MetaApi's own page
  * to enter the MT5 login and investor password. Back here, the server verifies the connection is read-only.
  */
-function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) => void; useBridge: () => void }) {
+function CloudConnect({ t, set }: { t: T; set: (s: Session | null) => void }) {
   const [state, setState] = useState<{ available: boolean; signedIn: boolean; pending: boolean; reason?: string } | null>(null);
   const [query, setQuery] = useState("Lirunex");
   const [brokers, setBrokers] = useState<{ broker: string; servers: Server[] }[] | null>(null);
@@ -187,6 +196,7 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
   const problem = (code: string) =>
     ({
       "unknown-server": t("Server នេះមិនមានក្នុងបញ្ជីរបស់អ្នកផ្ដល់សេវា។", "This server is not in the provider's directory."),
+      "broker-unsupported": t("គេហទំព័រនេះទទួលតែគណនី Lirunex ប៉ុណ្ណោះ។", "This website takes Lirunex accounts only."),
       "already-connected": t("គណនីនេះបានភ្ជាប់រួចហើយ។", "An account is already connected."),
       "too-many-attempts": t("ព្យាយាមច្រើនពេកថ្ងៃនេះ។ សូមព្យាយាមថ្ងៃស្អែក។", "Too many attempts today. Please try again tomorrow."),
       "no-pending-connection": t("មិនមានការភ្ជាប់កំពុងរង់ចាំ។ សូមចាប់ផ្ដើមម្ដងទៀត។", "No connection is waiting. Please start again."),
@@ -247,6 +257,7 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
       if (!r.ok) throw Error(j.error);
       const c = j.connection;
       if (c.state === "verified") return set(sessionOf(c));
+      if (c.state === "blocked" && c.error === "broker-unsupported") throw Error(c.error);
       if (c.state === "blocked")
         return setError(
           t(
@@ -269,18 +280,13 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
   if (!state) return <p className="muted">…</p>;
   if (!state.available)
     return (
-      <>
-        <p className="hint">
-          <ShieldCheck size={19} />
-          {t(
-            "ការភ្ជាប់តាមអនឡាញ (MetaApi) មិនទាន់បើកនៅលើគេហទំព័រនេះទេ — ម្ចាស់ត្រូវកំណត់គណនី MetaApi ជាមុនសិន។ សូមប្រើ Windows Bridge ជំនួស។",
-            "The online connection (MetaApi) is not enabled on this site yet — the owner must set up a MetaApi account first. Use the Windows bridge instead.",
-          )}
-        </p>
-        <button className="primary" onClick={useBridge}>
-          <Laptop size={17} /> {t("ប្រើ Windows Bridge", "Use the Windows bridge")}
-        </button>
-      </>
+      <p className="hint">
+        <ShieldCheck size={19} />
+        {t(
+          "ការភ្ជាប់តាមអនឡាញ (MetaApi) មិនទាន់បើកនៅលើគេហទំព័រនេះទេ — ម្ចាស់ត្រូវកំណត់គណនី MetaApi ជាមុនសិន។",
+          "The online connection (MetaApi) is not enabled on this site yet — the owner must set up a MetaApi account first.",
+        )}
+      </p>
     );
   if (!state.signedIn)
     return (
@@ -327,7 +333,7 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
     <div className="cloudflow">
       <form className="finder" onSubmit={search}>
         <Search size={17} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("ឈ្មោះ Broker ឬ Server", "Broker or server name")} aria-label="Broker" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("ឈ្មោះ Server របស់ Lirunex", "Lirunex server name")} aria-label={t("ស្វែងរក Server", "Search servers")} />
         <button className="outline" disabled={busy || query.trim().length < 2}>
           {t("ស្វែងរក", "Search")}
         </button>

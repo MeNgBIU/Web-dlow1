@@ -6,8 +6,8 @@ import { khParts } from "@/lib/time";
 import { Countdown, dayName, Waiting } from "./Parts";
 import type { T } from "./ui";
 
-/** The next four releases from the official calendars. */
-export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => void }) {
+/** The next releases from the official calendars, read again every five minutes. Null until they are known. */
+export function useUpcoming(count: number) {
   const [events, setEvents] = useState<EconEvent[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [again, setAgain] = useState(0);
@@ -30,9 +30,16 @@ export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => v
       clearInterval(id);
     };
   }, [again]);
-  const next = events?.filter((e) => e.starts > Date.now()).slice(0, 4);
+  return { next: events?.filter((e) => e.starts > Date.now()).slice(0, count) ?? null, failed, again: () => setAgain((n) => n + 1) };
+}
+
+export const impactName = (t: T) => ({ high: t("ខ្ពស់", "High"), medium: t("មធ្យម", "Medium"), low: t("ទាប", "Low") });
+
+/** The next four releases, beside the news. */
+export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => void }) {
+  const { next, failed, again } = useUpcoming(4);
   const first = next?.find((e) => !e.tentative);
-  const level = { high: t("ខ្ពស់", "High"), medium: t("មធ្យម", "Medium"), low: t("ទាប", "Low") };
+  const level = impactName(t);
   return (
     <section className="block" aria-labelledby="upcoming">
       <div className="blockhead">
@@ -50,7 +57,7 @@ export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => v
       )}
       {first && (
         <p className="nextline">
-          {t("ចេញផ្សាយបន្ទាប់ក្នុង", "Next release in")} <Countdown t={t} to={first.starts} done={() => setAgain((n) => n + 1)} />
+          {t("ចេញផ្សាយបន្ទាប់ក្នុង", "Next release in")} <Countdown t={t} to={first.starts} done={again} />
         </p>
       )}
       {next?.map((e) => (

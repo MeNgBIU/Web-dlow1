@@ -172,11 +172,11 @@ export default function Sections({
         )}
         {failed && kind && <div className="warning">{t("មិនអាចផ្ទុកកំណត់ត្រាបាន។ សូមព្យាយាមម្ដងទៀត។", "Unable to load entries. Please try again.")}</div>}
         {route === "dashboard" ? (
-          <Dashboard t={t} session={session} checked={checked} guest={guest} signIn={signIn} entries={entries.filter((e) => e.kind === "trade")} connect={connect} openCalendar={openCalendar} symbols={symbols} select={select} />
+          <Dashboard t={t} session={session} checked={checked} entries={entries.filter((e) => e.kind === "trade")} connect={connect} openCalendar={openCalendar} symbols={symbols} select={select} />
         ) : route === "economy" ? (
           <EconCalendar t={t} start={event} />
         ) : kind === "lesson" ? (
-          <Lessons t={t} legacy={mine} intro={introLesson} playLegacy={setPlaying} editLegacy={setEditing} deleteLegacy={setDeleting} />
+          <Lessons t={t} open={detail} legacy={mine} intro={introLesson} playLegacy={setPlaying} editLegacy={setEditing} deleteLegacy={setDeleting} />
         ) : kind === "trade" ? (
           <Calendar
             t={t}

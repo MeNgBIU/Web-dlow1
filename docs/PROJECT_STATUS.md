@@ -1,6 +1,6 @@
 # Project status
 
-Last checked: 2026-12-20 11:05, after the frontend redesign V2 (`FRONTEND_REDESIGN_V2.md`; on the pilot and the simulated site since 11:11) (one page: `PROJECT_HANDOVER.md`). Version `4.0.0-repro.1` with Phase 02 and the
+Last checked: 2026-12-20 15:50, audit before the Lirunex change on the VPS (`HANDOVER.md`, first entry). Before that: 2026-12-20 11:05, after the frontend redesign V2 (`FRONTEND_REDESIGN_V2.md`; on the pilot and the simulated site since 11:11) (one page: `PROJECT_HANDOVER.md`). Version `4.0.0-repro.1` with Phase 02 and the
 self-hosted MT5 pilot (connector 1.3.1, also on the VPS). Results: `TEST_REPORT.md`.
 The project is a git repository on this PC only (branch `main`, no remote). There is no public deployment. A private
 pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale only).
@@ -13,9 +13,11 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 |---|---|---|
 | Eleven pages, Khmer and English, three themes (redesign V2) | COMPLETE AND VERIFIED | `npm run test:ui` 15/15 with simulated accounts; no sideways scrolling at six widths. Physical phones: NOT TESTED |
 | Public chart (TradingView widget) | COMPLETE AND VERIFIED | Loads XAUUSD 1h |
+| Native chart for guests | ON 3010, PRIVATE NETWORK | 2026-12-20 16:18: on 3010 since 2026-12-20 16:41, real history PASS. Live ticks PENDING. Public address: BLOCKED until Lirunex gives written permission |
+| Native real-time chart | PARTLY VERIFIED | 2026-12-20: the whole way from the VPS program to the browser passed with invented prices. The same day real Lirunex demo history reached the website in nine timeframes. All 21 MT5 timeframes: real history PASS after the VPS update to bridge 1.1.0. Live ticks PENDING |
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |
 | Manual P&L calendar | COMPLETE AND VERIFIED | Record added in the browser, totals correct |
-| Broker page and owner editing | COMPLETE AND VERIFIED | Page opened; writes covered by API tests |
+| Broker page and owner editing | COMPLETE AND VERIFIED | Lirunex only since 2026-12-20; another broker is refused by the API |
 | Lessons: upload, drafts, playback, progress | COMPLETE AND VERIFIED | API tests. Upload through the browser: NOT TESTED in the audit. No lessons exist yet |
 | Market news | COMPLETE AND VERIFIED | 12 live items. New layout checked in a browser, 2026-12-19 23:42 |
 | P&L Calendar layout (account header, four figures, list view, day panel) | VERIFIED on the simulated site | 2026-12-19 23:42. With a real account: NOT TESTED |
@@ -25,7 +27,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Hybrid sync, several MT5 accounts, analytics | PARTLY VERIFIED | First sync and Refresh worked with one real Exness demo account. Scheduled sync, backfill and several accounts: FIXTURE-ONLY |
 | Self-hosted MT5 | PARTLY VERIFIED | One real Exness demo account signed in and synced on 2026-12-19. P&L against an MT5 report: NOT TESTED. Parts: table below |
 | MetaApi connection | IMPLEMENTED BUT UNVERIFIED | Tested only with a fake service. Paid, off |
-| Windows bridge chart | IMPLEMENTED BUT UNVERIFIED | Never tested with a real account. The original bridge accepts only the reference site |
+| Windows bridge chart | IMPLEMENTED, NOT OFFERED | Not offered for new connections since 2026-12-20: it reports no broker name, and the site takes Lirunex only. Never tested with a real account |
 | Pilot sign-in | IMPLEMENTED BUT UNVERIFIED | Covered by tests, never used by real members |
 | Lesson ordering | PARTIALLY IMPLEMENTED | The API exists; the UI uses a number field |
 | Public launch of member accounts | NOT STARTED | Needs a domain, a mail provider, security headers and the owner's approval |
@@ -39,13 +41,13 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Browser workflow | FIXTURE-ONLY | Two independent browser sessions at once (393x852 and desktop), simulated accounts |
 | Windows connector | VERIFIED: the VPS connector reached the pilot site again at 21:38. The owner then updated the VPS to 1.3.1 (Setup PASS) and it came back online. FIXTURE-ONLY for sign-in and history | The pilot site reported a live connector with one free Exness slot. The slot lock, crash cleanup and `--clean` also passed with a separate copy of the real terminal, without an account |
 | VPS scripts | Setup PASS on Windows Server 2022, reported by the owner | `Control` Stop and Remove, and the diagnostic, are UNTESTED on the VPS |
-| Real Lirunex demo | BLOCKED | No Lirunex demo account yet; the server stays unverified in `config.json` |
+| Real Lirunex demo | NOT TESTED | Since 2026-12-20 15:45 the P&L connector offers `LirunexLimited-Demo` with a free slot. No Lirunex login is approved and nobody has signed in yet |
 | Real-money account, owner only | FIXTURE-ONLY | Off by default. Refusals, the owner-only gate and the Live labels passed with invented accounts |
-| Second broker (Exness demo) | VERIFIED for sign-in, sync and balance with one real demo account on 2026-12-19 (`TEST_REPORT.md`); comparison with a report NOT TESTED | One slot, so one open Exness account at a time |
+| Other brokers (Exness demo and all others) | CLOSED by the owner on 2026-12-20 | Refused for new accounts and never synced; stored history is kept. Earlier evidence: one real Exness demo sign-in and sync on 2026-12-19 |
 | Broker logos, Real/Demo selection, server search | VERIFIED on the simulated site and by tests, 2026-12-19 | Logo permission from the brokers NOT CONFIRMED |
 | Real-money accounts | LOCKED until the owner approves; no real account has connected | Needs a demo report that matches first |
 | User isolation | FIXTURE-ONLY | Same login and tickets on two brokers, same login on one broker, late answers, disconnects |
-| P&L reconciliation | FIXTURE-ONLY | The compare tool passed on a synthetic report. No real MT5 report has been compared |
+| P&L reconciliation | FIXTURE-ONLY | The compare tool passed on a synthetic report, since 2026-12-20 also weeks, months, gross figures, costs, balance and currency. No real MT5 report has been compared |
 
 ## Checks on 2026-12-19, after the V3.0 work
 

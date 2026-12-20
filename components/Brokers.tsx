@@ -2,7 +2,7 @@
 import { Building2, Check, Clock3, Copy, Earth, Eye, EyeOff, Info, Link2, LockKeyhole, MousePointerClick, BookUser, Plus, RefreshCw, SquarePen, Trash2, UserRoundPlus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
-import { ACCENTS, blankBroker, brokerLogo, httpsHost, initials, PLATFORMS, type Broker } from "@/lib/brokers";
+import { ACCENTS, blankBroker, brokerLogo, httpsHost, initials, LIRUNEX_URL, PLATFORMS, type Broker } from "@/lib/brokers";
 import BrokerArt from "./BrokerArt";
 import { Modal, type T } from "./ui";
 
@@ -73,18 +73,18 @@ function Steps({ t }: { t: T }) {
   const steps: [typeof Building2, string, string][] = [
     [
       Building2,
-      t("ជ្រើសរើស Broker", "Choose a broker"),
-      t("ពិនិត្យអាជ្ញាបណ្ណ ថ្លៃសេវា និងលក្ខខណ្ឌរបស់ Broker។", "Review the broker’s license, fees and account terms."),
+      t("ពិនិត្យ Lirunex", "Review Lirunex"),
+      t("ពិនិត្យអាជ្ញាបណ្ណ ថ្លៃសេវា និងលក្ខខណ្ឌរបស់ Lirunex។", "Review Lirunex’s license, fees and account terms."),
     ],
     [
       MousePointerClick,
       t("ចុច «បង្កើតគណនី»", "Select “Create account”"),
-      t("តំណណែនាំនឹងបើកគេហទំព័ររបស់ Broker ក្នុងផ្ទាំងថ្មី។", "The referral link opens the broker’s website in a new tab."),
+      t("តំណណែនាំនឹងបើកគេហទំព័ររបស់ Lirunex ក្នុងផ្ទាំងថ្មី។", "The referral link opens the Lirunex website in a new tab."),
     ],
     [
       BookUser,
       t("បំពេញព័ត៌មាន", "Complete registration"),
-      t("បំពេញបែបបទ និងផ្ទៀងផ្ទាត់អត្តសញ្ញាណនៅលើគេហទំព័ររបស់ Broker។", "Complete the form and verify your identity on the broker’s website."),
+      t("បំពេញបែបបទ និងផ្ទៀងផ្ទាត់អត្តសញ្ញាណនៅលើគេហទំព័ររបស់ Lirunex។", "Complete the form and verify your identity on the Lirunex website."),
     ],
   ];
   return (
@@ -107,7 +107,7 @@ function Steps({ t }: { t: T }) {
   );
 }
 
-/** Public broker recommendations; the configured owner also gets the editor. */
+/** The Lirunex page: the only broker this site works with. The configured owner also gets the editor. */
 export default function Brokers({ t, children }: { t: T; children: ReactNode }) {
   const [data, setData] = useState<Listing | null>(null);
   const [failed, setFailed] = useState(false);
@@ -129,7 +129,7 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
     setConfirm(null);
     setError("");
   };
-  const addLabel = t("បន្ថែម Broker", "Add broker");
+  const addLabel = t("បន្ថែម Lirunex", "Add Lirunex");
   const publishLabel = t("ផ្សាយ", "Publish");
   const retry = () => {
     setFailed(false);
@@ -203,6 +203,7 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
         return setError(t("កាតនេះបានផ្លាស់ប្តូរ។ សូមបិទ ហើយជ្រើសកាតម្តងទៀត។", "This card changed. Close and reopen the latest card."));
       }
       if (r.status === 401 || r.status === 403) return setError(t("សូមចូលគណនីម្ចាស់គេហទំព័រម្តងទៀត។", "Please sign in again as the site owner."));
+      if (r.status === 400 && (await r.json()).error === "broker-unsupported") return setError(t("ទំព័រនេះសម្រាប់ Lirunex តែប៉ុណ្ណោះ។ សូមទុកឈ្មោះជា Lirunex។", "This page is for Lirunex only. Keep the name Lirunex."));
       if (!r.ok) throw Error();
       const saved: Broker = await r.json();
       setData((d) => {
@@ -290,19 +291,19 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
       <div className="brokers">
         <header className="br-banner">
           <div className="br-intro">
-            <h2>{t("Broker ដែលយើងណែនាំ", "Recommended brokers")}</h2>
+            <h2>{t("Lirunex — Broker របស់យើង", "Lirunex — our broker")}</h2>
             {anyPublished ? (
               <p>
                 {t(
-                  "ជ្រើសរើស Broker ហើយចុច «បង្កើតគណនី» ដើម្បីចុះឈ្មោះតាមតំណណែនាំរបស់យើង។",
-                  "Choose a broker and select “Create account” to register through our referral link.",
+                  "ចុច «បង្កើតគណនី» ដើម្បីចុះឈ្មោះជាមួយ Lirunex តាមតំណណែនាំរបស់យើង។ គណនី MT5 របស់ Lirunex អាចភ្ជាប់មើល P&L នៅគេហទំព័រនេះបាន។",
+                  "Select “Create account” to register with Lirunex through our referral link. Lirunex MT5 accounts are the ones this website can show P&L for.",
                 )}
               </p>
             ) : manage ? (
               <p>
                 {t(
-                  "បន្ថែមឈ្មោះ Broker និងតំណចុះឈ្មោះរបស់អ្នក។ អ្នកអាចរក្សាទុកជាព្រាង រួចផ្សាយនៅពេលរួចរាល់។",
-                  "Add a broker and your registration link. Save a draft or publish it when you’re ready.",
+                  "បន្ថែម Lirunex និងតំណចុះឈ្មោះរបស់អ្នក។ អ្នកអាចរក្សាទុកជាព្រាង រួចផ្សាយនៅពេលរួចរាល់។",
+                  "Add Lirunex and your registration link. Save a draft or publish it when you’re ready.",
                 )}
               </p>
             ) : !failed && data ? (
@@ -328,8 +329,8 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
               {visitorView ? <SquarePen size={17} /> : <Eye size={18} />}
               {visitorView ? t("ត្រឡប់ទៅកែប្រែ", "Back to editor") : t("មើលជាភ្ញៀវ", "View as visitor")}
             </button>
-            {manage && (
-              <button className="primary" onClick={() => setEditing(blankBroker())}>
+            {manage && !!data && !cards.length && (
+              <button className="primary" onClick={() => setEditing({ ...blankBroker(), name: "Lirunex", url: LIRUNEX_URL })}>
                 <Plus size={19} />
                 {addLabel}
               </button>
@@ -368,8 +369,8 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
           <div className="br-referral">
             <Link2 size={18} />
             {t(
-              BRAND + " អាចទទួលបានកម្រៃ ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណណែនាំទាំងនេះ។",
-              BRAND + " may receive a commission if you register through these links.",
+              BRAND + " អាចទទួលបានកម្រៃ ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណណែនាំនេះ។",
+              BRAND + " may receive a commission if you register through this link.",
             )}
           </div>
         )}
@@ -379,8 +380,8 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
             <Info size={18} />
             <span>
               {t(
-                "ការជួញដូរ Forex និង CFD មានហានិភ័យខាតបង់។ សូមពិនិត្យលក្ខខណ្ឌរបស់ Broker មុនបង្កើតគណនី។",
-                "Forex and CFD trading involves risk of loss. Check the broker’s terms before opening an account.",
+                "ការជួញដូរ Forex និង CFD មានហានិភ័យខាតបង់។ សូមពិនិត្យលក្ខខណ្ឌរបស់ Lirunex មុនបង្កើតគណនី។",
+                "Forex and CFD trading involves risk of loss. Check Lirunex’s terms before opening an account.",
               )}
             </span>
           </div>

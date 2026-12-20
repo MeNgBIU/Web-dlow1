@@ -3,6 +3,229 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 17:01: simpler Chart settings, native chart first for everyone (owner's request)
+
+- **Chart settings** has four rows and the close button: Volume, Timezone, Save PNG, Reset view. Gone from it: symbol information with bid, ask and spread, chart source, the storage note, the licence line and
+  the grid lines switch (not in the owner's list; the grid stays on, an earlier choice is kept, and nothing on screen changes it now).
+- **Native chart first** for guests and members. An earlier choice of Public widget or Demo in a browser is kept. The source is chosen in Settings > Chart source. Symbol information opens from the feed warning only.
+- **Licences:** the notice, the link to TradingView and the Apache licence are on Settings > **About & Licenses** (`#credits`) and in Help. The notice text is the same as the NOTICE file of v5.4.0.
+- **On 3010 since 16:58** (owner approved build and restart): backup 16:56 checked, build PASS, only 3010 restarted, records unchanged.
+- **Guests are on again since 2026-12-20 17:02** (owner asked): `market public`, only 3010 restarted. Seen as a guest with real candles: 21 of 21 timeframes, the four controls at 1440 and 390 pixels, personal data closed, tailnet only.
+- Before that, guests were off on 3010: `market private` was run by hand at 16:41, after the release; it was left like that. A guest sees "Sign in to see the broker's prices." `market public` and a restart turn it on.
+- Files: `components/{Chart,App,Preferences}.tsx`, `app/native.css`, `tests/{market-ui,ui}.test.mjs`. No server code. Tests on a copy: see `TEST_REPORT.md`. Pictures: `docs/screenshots/chart-settings/` (FIXTURE).
+- **NOT TESTED:** real phones, live ticks (market closed). With the real feed, Phnom Penh time can be chosen only after the server clock is measured (market open).
+
+## 2026-12-20 16:18: the native chart for guests (owner's request)
+
+- **On 3010 since 2026-12-20 16:41** (owner approved): backup 16:39 checked, build PASS, `market public`, only 3010 and 3020 restarted. Seen there as a guest: `XAUUSD.std`, 21 of 21 timeframes equal to the stored
+  candles, 1440 and 390 pixels, personal data 401 or empty, P&L connector and market bridge online, records unchanged, address tailnet only, Funnel off. Going back: `market private` and a restart.
+- **Switched off by default in the code.** `ATC_MARKET_PUBLIC` (`lib/server/market/access.ts`): empty = as before; `test` = everyone, but only while the site's
+  own address is this PC or a private `*.ts.net` name; `confirmed` = everyone on any address. **Set `confirmed` only with Lirunex's written permission to show its prices.**
+  Pilot: `node scripts/mt5-pilot.mjs market public` (writes `test`), `market private` goes back. Both need a restart.
+- **One pipeline as before:** one terminal, one bridge, one market data server; a guest is one more WebSocket. Nothing on the VPS changes. A guest gets the one-minute ticket too; the name in it is a
+  keyed hash of the address, not stored.
+- **New limits in the market data server:** guests at most 80 % of all places (1,200 of 1,500), 40 charts behind one address, 10 for one member; 40 candle pages at once and 4 a second for one
+  connection; 60 messages at once and 10 a second; 300 connections without a ticket, 20 from one address; 120 tickets a minute for one address. The newest page of a chart is made once for all viewers.
+  A bridge message without a signature is refused before it is read.
+- **Guests and personal pages:** P&L calendar, Trade history, Analytics, MT5 accounts, Connect MT5 and My account open `components/SignIn.tsx` and return there after signing in. All other pages are open.
+  Stars for timeframes stay in a guest's browser. No other part of the design changed.
+- **Seen with real Lirunex candles** (new build on port 3124, reading from 3020): a guest got `XAUUSD.std`, 21 of 21 timeframes, 29,926 closed candles equal to the stored ones. Pictures:
+  `docs/screenshots/guest-chart/`.
+- Files: `lib/server/market/{access,hub,tickets}.ts`, `app/api/market/ticket/route.ts`, `app/api/broker/[action]/route.ts` (says whether accounts can be made), `lib/marketFeed.ts`, `lib/market/protocol.ts`,
+  `components/{App,SignIn,Chart,Timeframes,Preferences,SelfConnect}.tsx`, `scripts/{market-server,mt5-pilot}.mjs`, `.env.example`, tests.
+- Tests on a copy: see `TEST_REPORT.md`. **PENDING:** live ticks and the "Market closed" label with the real feed (the server clock can only be measured when the market is open). **NOT TESTED:** real phones, many viewers over the internet.
+- Only gold is offered: the bridge's `config.json` on the VPS names one symbol. More symbols are a setting there, not code.
+
+### Codex review prompt
+
+> Review `lib/server/market/access.ts`, `hub.ts`, `app/api/market/ticket/route.ts` and `components/App.tsx`. Look for a way for a guest to reach personal data, to get past the limits or to take every place,
+> for a public address on which `test` would still let guests in, and for a personal page without the sign-in question. Do not edit code.
+
+## 2026-12-20 15:50: Lirunex on the VPS prepared, audit of the whole project (owner's request)
+
+- **The VPS now serves Lirunex.** Not done from here (no access). Seen on 3010: until 15:38 `lirunex-demo` was not verified and no server was offered; since 15:45 the connector
+  reports `LirunexLimited-Demo` as verified, with a free slot, and is online (2026-12-20 15:51). The output of the script was not received. It was most likely the version of 15:23, without the
+  changes below; it does not have to run again. Still to confirm on the VPS: the new `-CheckOnly` must say "Lirunex is the only broker already".
+- **`Use-Lirunex.ps1` audited and changed:** it now waits until the connector has reached the website again (FAIL if not, 90 s); a failed stop no longer leaves
+  the connector off; `-Undo` checks the earlier file before using it; `-CheckOnly` also checks the signature of the MT5 program and the free disk space; a second run
+  changes nothing. It never reads `worker.secret`, deletes no history and no slot folder, and switches real-money servers of other brokers off.
+- **New `vps/Measure-AngkorMT5.ps1`** (looks only): CPU, RAM and disk by number of open terminals, P&L and market data apart. **New `mt5-pilot.mjs timings`:** sign-in, waiting
+  and sync times from what the website stores. Guide: `mt5-connector/RUNBOOK-KH.md`, parts I and J.
+- **`mt5-reconcile.mjs` compares much more:** profit, commission, swap, fee, volume and direction of each deal; gross profit, gross loss, costs and net by day, week, month and in
+  total against the totals the calendar shows; account type, currency, balance. No calculation of the website was changed; no real report exists yet.
+- **Master password:** refused on purpose, as before (`not-read-only`). A master password can trade, so accepting it needs a decision of the owner.
+- **Server names:** `LirunexLimited-Demo` was reported by MT5 itself. `LirunexLimited-Live-MT5` is named on public MQL5 signal pages. For `LirunexLimited-Live-MT5-2` nothing was found.
+  Neither live name is in the settings. Real accounts stay locked.
+- **Connect form:** all states seen at 390 and 1440 pixels (SIMULATED): `docs/screenshots/lirunex-only/states-*.jpg`. It has **no button to show the password** and **no search
+  box** for servers (taken out with the broker list, because there is one server). Not added: design changes need the owner's approval.
+- Files: `mt5-connector/vps/{Use-Lirunex,Measure-AngkorMT5}.ps1`, `scripts/{mt5-reconcile,mt5-timings,mt5-pilot}.mjs`, `tests/{use-lirunex,mt5-timings,mt5-reconcile}.test.mjs`, `package.json`, docs. The website's own code
+  is unchanged, so 3010 needs no build. The package `mt5-connector/dist/angkor-mt5-vps.zip` was made again and equals the source.
+- Tests on a copy: type check, build PASS; `npm test` 103/103; `test:api` 28/28; `test:mt5` 29/29 + 26/26 and `test:ui` 18/18 (SIMULATED); `test:market` 24/24 + 17/17, `test:market-ui` 15/15
+  (FIXTURE). `npm audit` 0. No trading call found. Unsigned requests to 3010 refused (401).
+- **NOT TESTED, next step of the owner:** approve a Lirunex demo login (none is approved yet) and sign in: balance, equity, history, Refresh, scheduled sync. Then the comparison with an MT5 report and the load measurements.
+- **PENDING until the market opens:** live ticks, new candles, delay, the server's clock. **NOT TESTED:** iPhone Safari, physical phones.
+
+### Proposed commit (made on 2026-12-20 with the guest chart and Chart settings added; see `git log`)
+
+Everything since `df351d3` on `main`, in one commit, because the same files carry several of these steps:
+
+> Lirunex-only MT5, native real-time chart, Dashboard V5
+>
+> - Lirunex is the only broker for new accounts, enforced on the server; older accounts keep their history
+> - Native chart with 21 timeframes, market data bridge for the VPS, WebSocket server; private to named viewers
+> - Dashboard V5, own illustrations
+> - VPS: Use-Lirunex.ps1, Measure-AngkorMT5.ps1; fuller P&L comparison with an MT5 report; timings
+
+### Codex review prompt
+
+> Review `mt5-connector/vps/Use-Lirunex.ps1`, `Measure-AngkorMT5.ps1`, `scripts/mt5-reconcile.mjs` and `scripts/mt5-timings.mjs`. Look for a way to lose settings or history, a PASS without proof,
+> and a difference between an MT5 report and the website that would not be reported. Do not edit code.
+
+## 2026-12-20 15:29: Lirunex is the only broker for new accounts (owner's request)
+
+- **One rule:** `OPEN_BROKERS` in `lib/mt5Brokers.ts` holds only `lirunex`. `brokerOpen(name)` is asked by the server and the pages. Another broker can be opened later by adding its id.
+- **Server:** the connector's servers of other brokers are dropped on arrival (not listed, not stored in `broker_servers`; older rows there stay, unused and not shown); asking for one gives 403 `broker-unsupported`, also when the
+  connector and the owner had approved it. Unverified servers are no longer sent to the page. MetaApi (off): other brokers are hidden, refused at the start, and refused again when the provider names the real broker.
+- **Accounts linked earlier with another broker:** nothing is deleted or rewritten in the database. They show "Unsupported Broker", cannot be reconnected and are never queued for a sync. Calendar, trades and totals
+  stay; the member can delete the account as before. They do not count towards the 10 accounts.
+- **Connect form:** fixed Lirunex logo, Real/Demo, servers of that type, login, investor password, Connect Account. No Broker list. The only server of a type is chosen by itself. Real accounts stay locked.
+- **Windows bridge:** not offered for new connections (`BRIDGE_OFFERED` in `components/Connect.tsx`), because it reports no broker name and so cannot be limited to Lirunex. Its code and zip are unchanged.
+- **Brokers page:** Lirunex only, for visitors and the owner; the API refuses to save another name. Stored cards of others would be kept, unseen. The referral link is unchanged.
+- **VPS:** new `mt5-connector/vps/Use-Lirunex.ps1` (`-CheckOnly`, `-Undo`): takes other brokers out of `config.json`, marks `LirunexLimited-Demo` as verified and makes its slot. Khmer steps: `mt5-connector/RUNBOOK-KH.md`, part I.
+- Files: `lib/{mt5Brokers,status}.ts`, `lib/server/{mt5host,sync,broker}.ts`, `app/api/{brokers,broker/mt5/[route]}/route.ts`, `app/admin/route.ts`, `components/{SelfConnect,Connect,Accounts,Calendar,Brokers}.tsx`,
+  `app/phase2.css`, `mt5-connector/{config.example.json,vps/Use-Lirunex.ps1,angkor_mt5/simulator.py}`, `scripts/mt5-simulated.mjs`, tests. No database migration. Pictures: `docs/screenshots/lirunex-only/`.
+- Tests on a copy: type check, build PASS; `npm test` 101/101; `test:ui` 18/18, `test:mt5` 29/29 + 20/20 (SIMULATED); `test:api` 28/28; `test:market` 24/24 + 17/17, `test:market-ui` 14/14 (FIXTURE, without the speed
+  measurement). The VPS script: 5 cases in temporary folders on this PC, with a stand-in for the MT5 copy step. A copy of the older simulated database with an Exness account: 4 deals and +16.50 USD unchanged.
+- **On 3010 since 2026-12-20 15:32** (owner approved): backup 15:31 checked, build PASS, only 3010 restarted. Seen there: Lirunex form, one broker card with the exact link, real accounts locked, native chart still shows the stored Lirunex candles, P&L connector ready, record counts unchanged. It offers no server yet.
+- **BLOCKED:** P&L with a real Lirunex account. The P&L connector has no verified Lirunex server and no Lirunex slot, so the form will say that no server is open until `Use-Lirunex.ps1` has run on the VPS.
+  No real-money Lirunex server name has been verified; none was invented.
+
+### Codex review prompt
+
+> Review the uncommitted change "Lirunex is the only broker" (files above) against `AGENTS.md`. Look for a way to link, refresh or price an account of another broker (reserve, connect, MetaApi, scheduled sync,
+> `/api/broker/mt5/*`), for stored history that could be lost, and for a broken real-account gate. Do not edit code.
+
+## 2026-12-20 15:14: all 21 timeframes with real Lirunex candles
+
+- The owner updated the VPS to bridge 1.1.0 (`INSTALL`, `TEST`, `START`, `STATUS` sent). All 21 timeframes arrived: 5,000 candles for M1 to D1, 1,176 W1, 271 MN1; none refused.
+- **PASS:** the last closed candle of each of the 21 equals `TEST.cmd` (time, open, high, low, close, tick volume). 42,237 larger candles (M2 to W1) equal the sum of the smaller
+  ones of the same broker, without a difference or a missing one. On 3000, each timeframe opened from the list shows the stored last candle and the right SMA 50 (21 of 21).
+- No code changed. `STOP.cmd` needs a Command Prompt as administrator ("Access is denied" otherwise; it then stops the task but does not disable it).
+- Pictures with real candles: `docs/screenshots/timeframes/real-*.jpg`. (`real-desktop-timeframes`, `real-phone-km-timeframes` and `real-m2-en` are from before the VPS update.)
+- PENDING: live ticks, server clock (market closed). NOT TESTED: bars exported from the terminal, VPS load while prices move, physical phones.
+
+## 2026-12-20 14:50: all 21 MT5 timeframes, starred timeframes on the toolbar
+
+- **Timeframes:** M1 M2 M3 M4 M5 M6 M10 M12 M15 M20 M30, H1 H2 H3 H4 H6 H8 H12, D1 W1 MN1. Each is read from MT5 with its own constant
+  (`mt5.TIMEFRAME_*`, compared with the real package by a test). None is built from another one.
+- **Bridge 1.1.0:** names its timeframes in `hello`. The server answers with the charts that are open (`watch`): they get every price, the other timeframes follow
+  once a second. A history shorter than 5,000 bars is read twice, because MT5 may still be loading it.
+- **The bridge on the VPS is still 1.0.0.** The new server works with it and offers its nine timeframes; the other twelve are grey, with the reason. Checked with
+  the old package and an invented MT5, and with a copy of the real stored candles (all kept).
+- **Chart:** the list has the groups Minutes, Hours, Days, Weeks, Months; a star puts a timeframe on the toolbar; Reset brings back the nine defaults. The toolbar shows as many
+  as fit, and always the one in use. Saved for each signed-in person: `GET/PUT /api/market/timeframes`, table `user_settings` (**database version 6**, additive). The browser keeps a copy.
+- Files: `market-data/dlow_market/{__init__,source,service}.py`, `lib/market/{candles,protocol}.ts`, `lib/server/{db,settings}.ts`, `lib/server/market/hub.ts`,
+  `app/api/market/timeframes/route.ts`, `components/{Timeframes,Chart}.tsx`, `app/native.css`, `scripts/market-server.mjs`, tests. Pictures: `docs/screenshots/timeframes/`.
+- Tests on a copy: type check, build PASS; `npm test` 98/98; `test:market` 24/24 + 17/17, `test:market-ui` 15/15 (FIXTURE); `test:ui` 17/17, `test:mt5` 29/29 + 19/19
+  (SIMULATED); `test:api` 27/27. After that one CSS correction: build and 14 of the 15 chart tests again, PASS.
+- **On 3010 since 2026-12-20 14:50** (owner approved): backup 14:49 checked, build PASS, 3010 and 3020 restarted. Seen there with real Lirunex history: nine timeframes open, twelve
+  grey; the old bridge reconnected; candles still equal `TEST.cmd`; pilot tables unchanged apart from the new empty `user_settings`; P&L connector ready; real accounts off.
+- **Next:** the owner updates the VPS to bridge 1.1.0 (`market-data/RUNBOOK-KH.md`, part ច).
+- BLOCKED until then: the twelve new timeframes against the real terminal. PENDING: live ticks (market closed), CPU and RAM of bridge 1.1.0 on the VPS, physical phones.
+
+## 2026-12-20 14:23: native chart interface cleaned up (owner's reference picture)
+
+- **Gone from the chart:** bid/ask/spread cards, "Waiting for a new price", the Native/Widget switch, the broker line and the TradingView line at the bottom.
+- **Where it is now:** Chart settings → Symbol information (bid, ask, spread, status, broker, server, delays) and Chart source (Native, Public Widget, MT5, Demo).
+  The TradingView notice and link are on the new page `#credits` (About and credits; from Settings, Help and Chart settings) and still in Chart settings.
+- **Warning:** a small label beside the symbol, only for stale, disconnected, missing or delayed (3 s or more on the way) prices: `lib/feedWarning.ts`.
+  "Quiet" and "closed" are not faults and are shown in Symbol information only.
+- **First chart (owner's decision):** native for who may watch the feed, the Public Widget for everyone else. A choice made in the browser is kept.
+- **Not changed:** the market data server, bridge, protocol, ticket rules and MT5 connection.
+- Files: `components/{App,Chart,Credits,Preferences}.tsx`, `app/native.css`, `lib/{feedWarning,data,chartEngine}.ts` (in the last only a comment), `public/lucide-license.txt`,
+  `tests/{market-ui.test.mjs,ui.test.mjs,market.unit.test.ts}`. Pictures: `docs/screenshots/native-chart-clean/` (`real-*` = Lirunex demo history).
+- Tests on a copy: type check, build PASS; `npm test` 97/97; `test:ui` 17/17 (SIMULATED); `test:market-ui` 13/13 (FIXTURE); `test:api` 27/27,
+  `test:mt5` 29/29 + 19/19, `test:market` 19/19 + 16/16 (these three before the last CSS correction).
+- On 3010 and 3105 since 2026-12-20 14:24 (owner approved; backup 14:23 checked; build PASS; seen on 3010 with real history). The warning "Stale data" was seen there
+  while the bridge reconnected after the restart, and went away by itself. PENDING: live ticks, the "Delayed" label with real delay, physical phones.
+
+## 2026-12-20 14:04: first real Lirunex candles on the website
+
+- The bridge runs on the VPS. 3010 shows `XAUUSD.std` from `LirunexLimited-Demo` in the native chart (seen in the owner's session).
+- Received: 5,000 candles for each of M1 to D1, 1,176 W1, 271 MN1; none refused. The last closed candle of each timeframe equals the output of `TEST.cmd`.
+  Larger candles built from the smaller ones equal the broker's own (9,814 compared, M5 to D1, prices and tick volume).
+- **Bug found and fixed in the code:** the state "Waiting for a new price" was invisible, because an older style named `.quiet` hides text. The state classes are now
+  `is-<state>`, and a test checks that every state is visible. Files: `components/Chart.tsx`, `app/native.css`, `tests/market-ui.test.mjs`.
+- Tests on a copy: type check and build PASS, `npm test` 96/96, `test:market-ui` 11/11 (FIXTURE), `test:ui` 17/17 (SIMULATED).
+- The fix is on 3010 and 3105 since 2026-12-20 14:05 (owner approved; backup 14:04 checked; build PASS). The label was seen on 3010, and the bridge
+  connected again by itself after the restart.
+- At 14:01 the member on 3010 deleted the linked Exness demo account on the page MT5 accounts (audit record `mt5-account-deleted`), and with it its 165 stored deals. The backup of
+  13:50 still has them. The step "prove the P&L" needs a new sign-in.
+- PENDING: live ticks, the server clock and "Market closed" (Sunday). NOT TESTED: comparison with an export from the MT5 terminal.
+
+## 2026-12-20 13:52: 3010 and 3105 rebuilt with the native chart and Dashboard V5
+
+- Owner approved. Pilot data backed up and the backup checked (`backups/`, 2026-12-20 13:50). Build in the project folder: PASS.
+- Now running from this PC: 3000, 3010, 3105 and the market data server (`npm run market`, 3020). None starts with Windows by itself.
+- Checked: the private HTTPS address answers and is tailnet only; `/market/health` passes through it; an unsigned `/market/ingest` is refused (401);
+  pilot tables unchanged; the P&L connector on the VPS is back online; real-money accounts are off.
+- `bridge.secret` is in `data/market/`. **The bridge on the VPS is not started, so the website still has no Lirunex price.**
+- Who may watch the native chart on 3010: only the owner's member `pilot-XXXXXXXX` (owner approved the same day; 3010 restarted).
+
+## 2026-12-20 13:49: market data bridge installed on the VPS by the owner
+
+- `TEST.cmd` read real Lirunex demo data: server `LirunexLimited-Demo`, read-only, gold `XAUUSD.std`, all nine timeframes. No code changed.
+- The bridge is not started. Still needed: `bridge.secret` in `data/market/`, and the owner's approval to build and restart 3010 and 3105.
+
+## 2026-12-20 13:11: native real-time chart (owner's request)
+
+- **State:** built and tested with **invented prices only (FIXTURE)**. No Lirunex price has been received: there is no Lirunex demo account yet and the
+  VPS part is not installed. Today is Sunday, so live ticks are PENDING in any case.
+- **Way of a price:** own MT5 terminal on the VPS → Python bridge → signed HTTPS → `npm run market` (127.0.0.1:3020) → WebSocket `/market/ws` through the
+  website → chart. Separate from the P&L sync. Design and rules: `NATIVE_CHART_ARCHITECTURE.md`. Steps: `MARKET_DATA_SETUP.md`.
+- **Chart page:** a switch "Native Chart | Public Widget"; the arrow beside it has the other sources. The widget stays the default. On a computer the
+  chart page no longer repeats the title "Chart" (screen readers still get it).
+- **Who may watch:** admins; others only by `node scripts/mt5-pilot.mjs market <member-id>`.
+- **No new npm package.** Python on the VPS: the official `MetaTrader5` package, as in the connector.
+- **New:** `market-data/`, `lib/market/`, `lib/server/market/`, `lib/{marketFeed,indicators}.ts`, `app/api/market/ticket/`, `app/native.css`,
+  `scripts/{market-server,market-compare}.mjs`, `tests/market*`, `docs/{NATIVE_CHART_ARCHITECTURE,MARKET_DATA_SETUP}.md`.
+- **Changed:** `components/{App,Chart,ui}.tsx`, `lib/{chartEngine,data}.ts`, `app/layout.tsx`, `next.config.ts`, `package.json`, `scripts/mt5-pilot.mjs`,
+  `.claude/launch.json`, `.gitignore`. Also 4 px in `app/sections.css`: the buttons of the Dashboard banner were 2 px too wide at 768 px.
+- **Tests (on a copy):** type check and build PASS; `npm test` 96/96; `test:api` 27/27; connector 29/29 and website 19/19 (SIMULATED); `test:ui` 17/17
+  (SIMULATED); `test:market` 16/16 and 19/19, `test:market-ui` 11/11 (FIXTURE-ONLY). `npm audit` 0. Load: `TEST_REPORT.md`.
+- **Seen on 3000:** the native mode says "Disconnected" (no market data server runs there); the TradingView widget loads in its mode.
+- **Not committed, and not on 3010 or 3105** (they need a build and a restart, after the owner's approval).
+- **NOT TESTED:** the VPS scripts on a VPS, Lirunex data, the way over Tailscale, physical phones, a real MT5 export in the compare tool.
+- **Codex review prompt:** review the uncommitted diff of the files above. Look for: a way to show a price that the broker did not send; "Live" or
+  "Market closed" without proof; a viewer without permission getting a ticket or candles; a replayed or changed bridge request that is accepted; a
+  trading call or a password in `market-data/`; a WebSocket frame that crashes `lib/server/market/ws.ts`; anything that could stop or change
+  `C:\AngkorMT5` in `market-data/vps/`; a change of the other chart sources.
+
+## 2026-12-20 12:15: dashboard redesign V5 (owner's request, after the owner's reference picture)
+
+- **Scope:** the Dashboard, and the parts it shares with the other pages: header, side menu, light colours. Backend, sync and P&L
+  calculation unchanged. No new dependency.
+- **Dashboard:** dark banner with one Connect button; five symbols; three events with date, flag and impact; three headlines with a
+  picture; one lesson across the page. With an account: the same account card, figures and P&L chart as before, then the rest.
+- **Header on the Dashboard:** no visible heading (screen readers still get it), no second Connect button, no account chip. On a phone it
+  now has search and the profile. The other pages keep their header.
+- **Side menu:** folds with the small round button on its edge.
+- **`#lessons/<id>`** opens the player of that lesson; `#lessons/intro` the introduction.
+- **Colours of the light theme (all pages):** blue `#1854ff`, page `#f2f5fa`, text `#0f172a`, lines `#e2e8f0`. The sign-in and admin pages
+  (`lib/server/html.ts`) still have the earlier blue.
+- **Pictures in `public/art/` (113 KB)** were drawn by our own program. They are not photographs: the news feeds bring none. `artOf` in
+  `lib/newsView.ts` chooses one by the kind of news.
+- **Files:** `components/{App,Dashboard,Upcoming,Lessons,Sections}.tsx`, `app/{globals,shell,sections}.css`, `lib/newsView.ts`,
+  `public/art/`, `tests/{ui.test.mjs,views.unit.test.ts}`. Screenshots: `screenshots/dashboard-v5/`.
+- **Tests (on a copy):** type check and build PASS; `npm test` 81/81; `test:api` 27/27; connector 29/29 and website 19/19 (SIMULATED);
+  `test:ui` 17/17 (SIMULATED). Contrast on 42 page and theme combinations: none too low; the text on the banner was calculated by hand.
+- **Speed, start page, slowed phone, median of 7:** layout shift 0.268 to 0.001; largest content 1024 to 1248 ms (the banner picture).
+- **Known:** when the ECB feed does not answer, the server keeps the list without it for five minutes (as before).
+- **Not committed, and not on 3010 or 3105.** 3000 shows it.
+- **NOT TESTED:** physical phones, iPhone Safari, a screen reader, a real MT5 account.
+- **Codex review prompt:** review the uncommitted diff. Look for: a figure on the Dashboard that changed; an action of the old Dashboard or
+  header that cannot be reached any more; the effect in `Lessons.tsx` that opens a lesson; a page broken by the new colours.
+
 ## 2026-12-20 11:11: pilot and simulated site restarted with the redesign V2
 
 - Owner approved. Pilot database backed up first (`backups/angkor-backup-2026-12-20_111024-342`). Build in the project folder: PASS.

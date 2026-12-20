@@ -6,24 +6,26 @@
 }
 :root {
   --font: "Inter Variable", "Noto Sans Khmer Variable", system-ui, sans-serif;
-  --shell: #f3f5f8;
+  --shell: #f2f5fa;
   --panel: #fff;
   --soft: #f6f8fa;
   --hover: #eef2f7;
   --tint: #eaf1fe;
-  --text: #111827;
+  --text: #0f172a;
   --muted: #5b687d;
   --icon: #475569;
-  --line: #e2e7ee;
+  --line: #e2e8f0;
   --subline: #ebeff4;
   --stroke: #bcd0f7;
-  --focus: #1d55d0;
-  --accent: #2563eb;
+  --focus: #1854ff;
+  --accent: #1854ff;
   --on: #fff;
   --up: #047857;
   --down: #c22740;
   --rise: #e6f5ee;
   --fall: #fdecef;
+  --warn: #9a4b00;
+  --warnbg: #fff0d6;
   --t12: 0.75rem;
   --t13: 0.8125rem;
   --t14: 0.875rem;
@@ -63,6 +65,8 @@
   --down: #ff8799;
   --rise: #11342f;
   --fall: #3d2130;
+  --warn: #ffc680;
+  --warnbg: #3a2c1a;
   --shadow: none;
   --lift: 0 16px 40px #00000073;
   color-scheme: dark;
@@ -86,6 +90,8 @@
   --down: #ff8799;
   --rise: #12362c;
   --fall: #3a2228;
+  --warn: #ffc680;
+  --warnbg: #37301c;
   --shadow: none;
   --lift: 0 16px 40px #00000073;
   color-scheme: dark;
