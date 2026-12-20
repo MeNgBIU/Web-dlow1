@@ -1,0 +1,330 @@
+/* Movement that all pages share: pressing, the sliding mark of a choice, things that open and close, waiting.
+   Durations and curves: the tokens in globals.css. How to use them: docs/MOTION_SYSTEM.md.
+   Only opacity, translate, scale and transform move, except where a comment says otherwise. The last lines of globals.css
+   switch everything off for people who ask their device for less motion. */
+
+/* ---------- pressing ---------- */
+:is(.primary, .outline, .btn-flat, .segments button, .subtabs a, .mode button, .pills button, .chips button, .choices button, .framechips button, .instruments button, .themeChoice, .searchbox, .lang, .mt5chip, .seeall, .today, .feed, .feedwarn, .unseen, .toolhint, .pickerbutton, .times button, .tabbar > *):not(:disabled):active {
+  scale: 0.98;
+}
+:is(.ic, .swatch, .colordot, .collapse, .starframe, .speeds button):not(:disabled):active {
+  scale: 0.94;
+}
+/* Rows that run from edge to edge get a tint instead: a row that shrinks would show the page behind it. */
+:is(.option, .pickrow, .sidebar a, .sidebar button, .newscard, .dashrow, .dayrow, .day, .leadstory, .ticker, .frame button, .serverlist button, .shapes button, .chartset > *, [role="option"], button.eventrow, summary, .more):not(:disabled):active {
+  background-image: linear-gradient(color-mix(in srgb, var(--focus) 9%, transparent) 0 0);
+}
+/* A button that is at work is not a button that is switched off. */
+button[aria-busy="true"]:disabled {
+  opacity: 0.75;
+  cursor: progress;
+}
+button:disabled {
+  transition: opacity var(--motion-normal);
+}
+/* Not the password of MT5: the form empties it by itself as soon as it was sent. */
+input:user-invalid:not([type="password"]) {
+  border-color: var(--down);
+}
+
+/* ---------- the mark of the chosen one: a layer behind the text, moved by useSlide() ---------- */
+.segments, .subtabs, .mode, .sidebar, .tabbar, .times {
+  isolation: isolate;
+}
+:is(.segments button, .subtabs a, .mode button, .sidebar a, .tabbar > *, .times button) {
+  position: relative;
+}
+:is(.segments button[aria-pressed="true"], .subtabs a[aria-current], .mode button.chosen, .sidebar a.active, .tabbar .active, .times .chosen):before {
+  content: "";
+  border-radius: inherit;
+  transform-origin: 0 0;
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+}
+:is(.mode button.chosen, .sidebar a.active, .tabbar .active, .times .chosen):before {
+  background: var(--tint);
+}
+:is(.mode, .times) button.chosen {
+  background: none !important;
+}
+@media (hover: hover) {
+  .sidebar a.active:hover {
+    background: none;
+    color: var(--focus);
+  }
+}
+/* On the phone's bar the mark is the pill behind the icon. */
+.app .tabbar .active:before {
+  border-radius: 99px;
+  width: 46px;
+  height: 26px;
+  inset: calc(50% - 23px) auto auto calc(50% - 23px);
+}
+@media (max-height: 520px) and (max-width: 950px) {
+  .app .tabbar .active:before {
+    top: calc(50% - 13px);
+  }
+}
+/* Bold text is wider. Each button keeps that room from the start, so its neighbours stay where they are. */
+.segments button[data-text], .subtabs a[data-text] {
+  flex-direction: column;
+  gap: 0;
+}
+:is(.segments button, .subtabs a)[data-text]:after {
+  content: attr(data-text);
+  visibility: hidden;
+  height: 0;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+/* ---------- the side menu folds ---------- */
+@media (min-width: 1101px) {
+  .sidebar, .brand {
+    width: var(--nav);
+  }
+  .sidebar {
+    contain: layout paint;
+    z-index: 2;
+  }
+  .brand {
+    z-index: 2;
+    overflow: hidden;
+  }
+  /* Width and left are layout, but of these three boxes only: the page beside them has its final size from the first frame. */
+  .moved :is(.sidebar, .brand) {
+    transition: width var(--motion-sidebar) var(--ease-in-out);
+  }
+  .moved .collapse {
+    transition:
+      left var(--motion-sidebar) var(--ease-in-out),
+      border-color var(--motion-normal),
+      color var(--motion-normal),
+      scale var(--motion-fast);
+  }
+  .moved .sidebar span {
+    transition: opacity var(--motion-normal) var(--ease-out);
+  }
+  .moved .sidebar small {
+    transition:
+      height var(--motion-sidebar) var(--ease-in-out),
+      margin var(--motion-sidebar) var(--ease-in-out),
+      padding var(--motion-sidebar) var(--ease-in-out),
+      color var(--motion-normal),
+      border-color var(--motion-normal);
+  }
+  /* The header continues under the growing menu, or a gap would show beside it. */
+  .moved .topbar {
+    box-shadow: -170px 0 0 var(--panel);
+  }
+  .moved .brand b {
+    animation: atc-name var(--motion-sidebar) var(--ease-out);
+  }
+  .moved.fold .brand b {
+    animation-name: atc-letter;
+  }
+}
+@keyframes atc-name {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes atc-letter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- things that open over the page ---------- */
+@keyframes atc-drop {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.98;
+  }
+}
+.pickermenu, .shapes {
+  transform-origin: top;
+}
+.shapes {
+  animation: atc-drop var(--motion-dropdown) var(--ease-out);
+  transform-origin: top left;
+}
+:is(.drawbar, .unseen, .toolhint) {
+  animation: atc-pop var(--motion-normal) var(--ease-out);
+}
+.colorpanel, .barpick {
+  animation: atc-fade var(--motion-normal) var(--ease-out);
+}
+@keyframes atc-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+dialog.side {
+  animation-name: atc-right;
+}
+dialog.side.left {
+  animation-name: atc-left;
+}
+@keyframes atc-right {
+  from {
+    opacity: 0;
+    translate: 24px;
+  }
+}
+@keyframes atc-left {
+  from {
+    opacity: 0;
+    translate: -24px;
+  }
+}
+/* Going away: a copy without function, see components/motion.ts. The page below it already works. */
+.leaving, .leaving * {
+  pointer-events: none !important;
+}
+.leaving {
+  animation: atc-out var(--motion-normal) var(--ease-in) forwards !important;
+}
+.leaving * {
+  transition: none !important;
+  animation: none !important;
+}
+/* Chrome counts the touch-action of a button even when nothing can press it, and then loses the next quick tap on the chart. */
+.leaving:is(.drawbar, .shapes, .pickermenu), .leaving:is(.drawbar, .shapes, .pickermenu) * {
+  touch-action: none !important;
+}
+.leaving:is(.drawbar, .shapes, .pickermenu) {
+  animation-duration: var(--motion-fast) !important;
+}
+@keyframes atc-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+.veilcopy {
+  z-index: 59;
+  position: fixed;
+  inset: 0;
+  animation-name: atc-gone !important;
+}
+@keyframes atc-gone {
+  to {
+    opacity: 0;
+  }
+}
+dialog.leaving {
+  contain: strict;
+  z-index: 60;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  display: block;
+  position: fixed;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  dialog.side, dialog.side.left {
+    animation-name: atc-sheet;
+  }
+  dialog.leaving {
+    animation-name: atc-sheet-out !important;
+  }
+  /* The head can be pulled down (usePull). The content below it scrolls as always. */
+  .modalhead {
+    touch-action: none;
+  }
+}
+@keyframes atc-sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
+
+/* ---------- parts of a page that open: here the height itself moves, or the rest of the page would jump ---------- */
+.fold:not(.app), .filters {
+  interpolate-size: allow-keywords;
+}
+.fold:not(.app)::details-content {
+  height: 0;
+  transition:
+    height var(--motion-dropdown) var(--ease-in-out),
+    content-visibility var(--motion-dropdown) allow-discrete;
+  overflow: clip;
+}
+.fold[open]:not(.app)::details-content {
+  height: auto;
+}
+.filters {
+  transition:
+    height var(--motion-dropdown) var(--ease-in-out),
+    padding-block var(--motion-dropdown) var(--ease-in-out),
+    opacity var(--motion-normal),
+    display var(--motion-dropdown) allow-discrete;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+.filters[hidden] {
+  opacity: 0;
+  height: 0;
+  padding-block: 0;
+}
+@starting-style {
+  .filters:not([hidden]) {
+    opacity: 0;
+    height: 0;
+    padding-block: 0;
+  }
+}
+
+/* ---------- what appears in a page ---------- */
+:is(.notice, .warning, .step, [role="alert"], .pnlbody, .figuregrid, .trades) {
+  animation: atc-fade var(--motion-normal) var(--ease-out);
+}
+.statuspill {
+  transition:
+    background-color var(--motion-normal),
+    color var(--motion-normal);
+}
+/* Grey rows and the "loading" box of the chart wait a moment: a quick answer shows neither. */
+.waiting {
+  animation: atc-fade var(--motion-normal) 0.15s both;
+}
+.loading:not(.notice, .stale) {
+  animation: atc-fade var(--motion-normal) 0.25s both;
+}
+/* The steps of a connection: each bar fills when the server has really finished that step. */
+.steps {
+  gap: 4px;
+  display: flex;
+}
+.steps i {
+  background: var(--line);
+  border-radius: 9px;
+  flex: 1;
+  height: 4px;
+  position: relative;
+  overflow: hidden;
+}
+.steps i:before {
+  content: "";
+  background: var(--accent);
+  border-radius: inherit;
+  transform-origin: left;
+  transition: transform var(--motion-modal) var(--ease-out);
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+}
+.steps i.done:before {
+  transform: none;
+}
+.steps i.now:before {
+  opacity: 0.35;
+  transition: none;
+  animation: atc-wait 1s ease-in-out infinite alternate;
+  transform: none;
+}

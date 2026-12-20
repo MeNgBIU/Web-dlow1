@@ -3,6 +3,7 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { khParts } from "@/lib/time";
+import { useSlide } from "./motion";
 import type { T } from "./ui";
 
 /** Whether a CSS media query matches now. */
@@ -20,10 +21,12 @@ export function useMedia(query: string) {
 
 /** One choice out of a few, always visible. */
 export function Segments<V extends string>({ label, value, change, choices }: { label: string; value: V; change: (v: V) => void; choices: readonly (readonly [V, ReactNode])[] }) {
+  const box = useSlide<HTMLDivElement>('[aria-pressed="true"]', value);
   return (
-    <div className="segments" role="group" aria-label={label}>
+    <div className="segments" role="group" aria-label={label} ref={box}>
       {choices.map(([v, text]) => (
-        <button key={v} type="button" aria-pressed={value === v} onClick={() => change(v)}>
+        // data-text keeps room for the bold text, so choosing one does not push the others aside.
+        <button key={v} type="button" aria-pressed={value === v} data-text={typeof text === "string" ? text : undefined} onClick={() => change(v)}>
           {text}
         </button>
       ))}

@@ -4,6 +4,7 @@ import { BrokerLogo, Picker, TypeBadge, type Choice } from "./BrokerParts";
 import History, { DealRow, type Deal } from "./History";
 import { MetricCard, MetricCards, metricState } from "./MetricCard";
 import { dayName, Fold, MONTHS_KM, Segments, useMedia } from "./Parts";
+import { useSlide, useTurn } from "./motion";
 import { selfProblem } from "./SelfConnect";
 import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight, List, NotebookPen, Plus, PlugZap, RefreshCw, Scale, Target, TrendingDown, TrendingUp, TrendingUpDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -76,6 +77,9 @@ export default function Calendar({
   const narrow = useMedia("(max-width: 590px)"); // phones: short amounts and a choice of calendar or list
   const wide = useMedia("(min-width: 1180px)"); // room for the day's details beside the calendar
   const shown = useRef({ deals: "", pnl: "" });
+  const tabs = useSlide<HTMLElement>("[aria-current]", part);
+  const grid = useTurn<HTMLDivElement>(month);
+  const [asked, setAsked] = useState(false); // Refresh was pressed and the server has not answered yet
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [mode, setMode] = useState(session ? "mt5" : "manual");
   const mt5 = !!session && mode === "mt5";
@@ -211,8 +215,11 @@ export default function Calendar({
   }, []);
 
   async function pull() {
+    if (asked) return;
+    setAsked(true);
     const r = await mt5Post("refresh", { account: session!.id, month: period === "month" ? month : monthOf(today) }).catch(() => null);
-    const j = r?.ok ? await r.json() : null;
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    setAsked(false);
     if (!j) return setOffline(true);
     setCool(Date.now() + (j.started ? 30 : j.wait) * 1e3);
     setAccount(j.account);
@@ -435,13 +442,13 @@ export default function Calendar({
             {t("ភ្ជាប់ម្ដងទៀត", "Reconnect")}
           </button>
         ) : (
-          <RefreshButton t={t} busy={busy || !account} until={cool} refresh={pull} />
+          <RefreshButton t={t} busy={asked || busy || !account} until={cool} refresh={pull} />
         )}
       </section>
       {online && problem && <p className={"notice" + ((account?.status === "disconnected" || account?.status === "unsupported-broker") && !offline ? " calm" : "")}>{problem}</p>}
 
       <div className="pnlbar">
-        <nav className="subtabs" aria-label="P&L">
+        <nav className="subtabs" aria-label="P&L" ref={tabs}>
           {(
             [
               ["calendar", t("ប្រតិទិន", "Calendar")],
@@ -449,7 +456,7 @@ export default function Calendar({
               ["analytics", t("ស្ថិតិ", "Analytics")],
             ] as const
           ).map(([id, text]) => (
-            <a key={id} href={"#" + id} aria-current={part === id ? "page" : undefined}>
+            <a key={id} href={"#" + id} aria-current={part === id ? "page" : undefined} data-text={text}>
               {text}
             </a>
           ))}
@@ -635,7 +642,7 @@ export default function Calendar({
             </div>
           )}
           {period === "month" && !(narrow && layout === "list") && (
-            <div className="monthgrid" onKeyDown={arrows}>
+            <div className="monthgrid" onKeyDown={arrows} ref={grid}>
               {t("ចន្ទ អង្គារ ពុធ ព្រហ. សុក្រ សៅរ៍ អាទិត្យ", "Mon Tue Wed Thu Fri Sat Sun")
                 .split(" ")
                 .map((d) => (

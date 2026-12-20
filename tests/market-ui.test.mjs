@@ -1186,6 +1186,7 @@ test("angle alignment: eight directions, new and existing lines, Shift, and off 
   await angle(p, true);
   assert.deepEqual(await drawings(p), [free]);
   await shot(p, "a1-angle-on");
+  await p.still(".drawbar .angle"); // the colour changes softly
   const color = await p.ev(`getComputedStyle(document.querySelector('.drawbar .angle')).backgroundColor`);
   assert.equal(color, "rgb(24, 84, 255)", "filled while it is on");
   // Eight directions, with the hand 12 degrees beside each.

@@ -36,8 +36,10 @@
   font-weight: 500;
   display: inline-flex;
 }
-.seeall:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .seeall:hover {
+    background: var(--hover);
+  }
 }
 .outline.icon {
   width: 44px;
@@ -105,16 +107,20 @@
   font-weight: 500;
   display: inline-flex;
 }
-:is(.segments, .mode) button:hover, .subtabs a:hover {
-  color: var(--focus);
+@media (hover: hover) {
+  :is(.segments, .mode) button:where(:not(:disabled)):hover, .subtabs a:hover {
+    color: var(--focus);
+  }
 }
 .segments button[aria-pressed="true"], .subtabs a[aria-current] {
-  background: var(--panel);
   color: var(--focus);
-  box-shadow: 0 1px 3px #1118271f;
   font-weight: 600;
 }
-.app:not([data-theme="light"]) :is(.segments button[aria-pressed="true"], .subtabs a[aria-current]) {
+.segments button[aria-pressed="true"]:before, .subtabs a[aria-current]:before {
+  background: var(--panel);
+  box-shadow: 0 1px 3px #1118271f;
+}
+.app:not([data-theme="light"]) :is(.segments button[aria-pressed="true"], .subtabs a[aria-current]):before {
   background: var(--tint);
   box-shadow: none;
 }
@@ -147,9 +153,11 @@
   font-size: var(--t14);
   font-weight: 500;
 }
-:is(.pills, .chips) button:hover {
-  border-color: var(--stroke);
-  color: var(--focus);
+@media (hover: hover) {
+  :is(.pills, .chips) button:hover {
+    border-color: var(--stroke);
+    color: var(--focus);
+  }
 }
 :is(.pills, .chips) button[aria-pressed="true"] {
   background: var(--tint);
@@ -221,8 +229,10 @@
 .fold summary::-webkit-details-marker {
   display: none;
 }
-.fold summary:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .fold summary:hover {
+    background: var(--hover);
+  }
 }
 .fold summary:focus-visible {
   outline-offset: -3px;
@@ -237,7 +247,7 @@
 }
 .fold summary svg, .event > .eventrow > svg {
   color: var(--muted);
-  transition: transform var(--slow) var(--ease);
+  transition: transform var(--motion-normal) var(--ease-out);
 }
 .fold[open] summary svg, .event.open > .eventrow > svg {
   transform: rotate(180deg);
@@ -245,7 +255,7 @@
 .foldbody {
   border-top: 1px solid var(--line);
   padding: 16px 20px 20px;
-  animation: atc-fade var(--slow);
+  animation: atc-fade var(--motion-normal);
 }
 .foldbody p {
   color: var(--muted);
@@ -312,8 +322,10 @@
 .signin a {
   font-weight: 600;
 }
-.signin a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .signin a:hover {
+    text-decoration: underline;
+  }
 }
 .nothing {
   color: var(--muted);
@@ -423,10 +435,10 @@
 }
 .metric, .metricicon, .metric > b {
   transition:
-    background-color var(--slow) var(--ease),
-    border-color var(--slow) var(--ease),
-    box-shadow var(--slow) var(--ease),
-    color var(--slow) var(--ease);
+    background-color var(--motion-normal) var(--ease-out),
+    border-color var(--motion-normal) var(--ease-out),
+    box-shadow var(--motion-normal) var(--ease-out),
+    color var(--motion-normal) var(--ease-out);
 }
 .metricicon {
   background: var(--m-tile);
@@ -468,7 +480,7 @@
 .metric > b > span {
   overflow-wrap: anywhere;
   min-width: 0;
-  animation: atc-fade var(--slow) var(--ease);
+  animation: atc-fade var(--motion-normal) var(--ease-out);
 }
 .metric > b > small {
   color: var(--icon);
@@ -482,7 +494,7 @@
   align-items: center;
   width: min(120px, 80%);
   height: 1.3em;
-  animation: atc-fade var(--slow) 0.15s both;
+  animation: atc-fade var(--motion-normal) 0.15s both;
   display: flex;
 }
 .metricwait:before {
@@ -492,12 +504,6 @@
   width: 100%;
   height: 0.7em;
   animation: atc-wait 1.2s ease-in-out infinite alternate;
-}
-@media (hover: hover) {
-  .metric:hover {
-    border-color: color-mix(in srgb, var(--m-icon) 45%, var(--m-line));
-    box-shadow: 0 4px 12px #1118270f;
-  }
 }
 /* Background, icon square, border, icon, value. A dark theme makes all five from --m-glow. */
 .metric {
@@ -730,8 +736,10 @@
 * + .newscard {
   border-top: 1px solid var(--subline);
 }
-.newscard:hover, button.eventrow:hover, .dayrow:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .newscard:hover, button.eventrow:hover, .dayrow:hover {
+    background: var(--hover);
+  }
 }
 :is(.newscard, button.eventrow, .dayrow, .day):focus-visible {
   outline-offset: -3px;
@@ -891,8 +899,10 @@
   padding: 8px 24px;
   font-size: var(--t16);
 }
-.mt5hero .primary:hover {
-  background: #3a6dff;
+@media (hover: hover) {
+  .mt5hero .primary:hover {
+    background: #3a6dff;
+  }
 }
 .mt5hero .primary:focus-visible {
   outline-color: #fff;
@@ -921,16 +931,20 @@
 }
 .instruments button > svg:last-child {
   margin-left: auto;
-  transition: transform var(--fast);
+  transition: transform var(--motion-normal);
 }
-.instruments button:hover {
-  border-color: var(--stroke);
-  box-shadow: var(--lift);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .instruments button:hover {
+    border-color: var(--stroke);
+    box-shadow: var(--lift);
+    transform: translateY(-1px);
+  }
 }
-.instruments button:hover > svg:last-child {
-  color: var(--focus);
-  transform: translate(2px, -2px);
+@media (hover: hover) {
+  .instruments button:hover > svg:last-child {
+    color: var(--focus);
+    transform: translate(2px, -2px);
+  }
 }
 .round {
   object-fit: cover;
@@ -996,9 +1010,11 @@ img.round {
   left: 12px;
   right: 12px;
 }
-.dashrow:hover {
-  background: var(--hover);
-  border-radius: 12px;
+@media (hover: hover) {
+  .dashrow:hover {
+    background: var(--hover);
+    border-radius: 12px;
+  }
 }
 .dashrow:focus-visible {
   outline-offset: -3px;
@@ -1016,11 +1032,15 @@ img.round {
 .kh .dashrow .what {
   line-height: 1.6;
 }
-.dashrow:hover .what {
-  color: var(--focus);
+@media (hover: hover) {
+  .dashrow:hover .what {
+    color: var(--focus);
+  }
 }
-.dashrow:hover .what small {
-  color: var(--muted);
+@media (hover: hover) {
+  .dashrow:hover .what small {
+    color: var(--muted);
+  }
 }
 .eventline {
   gap: 16px;
@@ -1117,10 +1137,12 @@ img.round {
   display: inline-flex;
 }
 .watchlesson svg {
-  transition: transform var(--fast);
+  transition: transform var(--motion-normal);
 }
-.academyline a:hover .watchlesson svg {
-  transform: translate(2px, -2px);
+@media (hover: hover) {
+  .academyline a:hover .watchlesson svg {
+    transform: translate(2px, -2px);
+  }
 }
 .lessonpic {
   aspect-ratio: 16/9;
@@ -1202,8 +1224,10 @@ img.round {
   background: var(--down);
   border-radius: 0 0 4px 4px;
 }
-.marks:hover > i:not(.on) {
-  opacity: 0.55;
+@media (hover: hover) {
+  .marks:hover > i:not(.on) {
+    opacity: 0.55;
+  }
 }
 .marks svg {
   width: 100%;

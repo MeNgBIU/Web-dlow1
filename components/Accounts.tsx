@@ -6,7 +6,8 @@ import type { AccountView } from "@/lib/status";
 import { clock, StatusPill } from "./Analytics";
 import { BrokerLogo, TypeBadge } from "./BrokerParts";
 import SelfConnect from "./SelfConnect";
-import type { T } from "./ui";
+import { Waiting } from "./Parts";
+import { Spinner, type T } from "./ui";
 
 /** The member's linked MT5 accounts: switch, reconnect, disconnect, delete, add another. */
 export default function Accounts({ t, session, set, start }: { t: T; session: Session; set: (s: Session | null, keepOpen?: boolean) => void; start?: string }) {
@@ -14,6 +15,7 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
   const [form, setForm] = useState<AccountView | "new" | null>(null);
   const [asking, setAsking] = useState("");
   const [error, setError] = useState("");
+  const [doing, setDoing] = useState(""); // "delete <id>": the server has not answered yet, so nothing can be pressed twice
 
   async function load() {
     const j = await fetch("/api/mt5/accounts", { cache: "no-store" })
@@ -29,8 +31,11 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
   }, [start]);
 
   async function act(action: string, a: AccountView) {
+    if (doing) return;
     setError("");
+    setDoing(action + " " + a.id);
     const r = await mt5Post(action, { account: a.id }).catch(() => null);
+    setDoing("");
     if (!r?.ok) return setError(t("មិនអាចធ្វើបាន។ សូមព្យាយាមម្ដងទៀត។", "That did not work. Please try again."));
     setAsking("");
     window.dispatchEvent(new Event("atc:accounts")); // the calendar behind this dialog shows the new status at once
@@ -42,10 +47,10 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
   if (form) return <SelfConnect t={t} set={set} again={form === "new" ? undefined : form} />;
   return (
     <>
-      {!list && <p className="muted">…</p>}
+      {!list && <Waiting t={t} rows={2} />}
       {list?.map((a) => (
         <div className="linkedaccount" key={a.id}>
-          <button className="option" aria-pressed={a.id === session.id} onClick={() => act("choose", a)}>
+          <button className="option" aria-pressed={a.id === session.id} aria-busy={doing === "choose " + a.id} onClick={() => act("choose", a)}>
             <BrokerLogo name={a.broker} />
             <span>
               <b className="accountname">
@@ -60,16 +65,17 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
               </small>
               <StatusPill t={t} account={a} />
             </span>
-            {a.id === session.id && <Check size={18} />}
+            {doing === "choose " + a.id ? <Spinner /> : a.id === session.id && <Check size={18} />}
           </button>
           {asking === a.id ? (
             <p className="warning flat">
               {t("លុបគណនីនេះ និងប្រវត្តិដែលបានរក្សាទុកទាំងអស់ពីគេហទំព័រ? គណនីនៅ Broker មិនប៉ះពាល់ទេ។", "Delete this account and all of its stored history from the website? The account at the broker is not affected.")}
               <span className="actions">
-                <button className="outline neg" onClick={() => act("delete", a)}>
+                <button className="outline neg" disabled={!!doing} aria-busy={doing === "delete " + a.id} onClick={() => act("delete", a)}>
+                  {doing === "delete " + a.id && <Spinner />}
                   {t("លុប", "Delete")}
                 </button>
-                <button className="outline" onClick={() => setAsking("")}>
+                <button className="outline" disabled={!!doing} onClick={() => setAsking("")}>
                   {t("ទេ", "Keep")}
                 </button>
               </span>
@@ -78,7 +84,8 @@ export default function Accounts({ t, session, set, start }: { t: T; session: Se
             <div className="actions">
               {a.live
                 ? a.provider === "self-hosted" && (
-                    <button className="outline" onClick={() => act("disconnect", a)}>
+                    <button className="outline" disabled={!!doing} aria-busy={doing === "disconnect " + a.id} onClick={() => act("disconnect", a)}>
+                      {doing === "disconnect " + a.id && <Spinner />}
                       {t("ផ្ដាច់", "Disconnect")}
                     </button>
                   )

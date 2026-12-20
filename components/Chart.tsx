@@ -46,7 +46,8 @@ import type { ChartTheme } from "@/lib/themes";
 import { AngleButton, AppearanceSettings, DrawingBar, DrawingSettings, SymbolSettings } from "./ChartStyle";
 import { Segments } from "./Parts";
 import { frameName, TimeframeList, useFavorites, useFit } from "./Timeframes";
-import { Asset, DrawIcon, Modal, type T } from "./ui";
+import { Asset, DrawIcon, Modal, Pop, type T } from "./ui";
+import { useSlide } from "./motion";
 import { useLook } from "./useLook";
 
 const TOOLS = ["cross", "trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear", "ellipse", "circle", "channel"];
@@ -469,6 +470,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     else act("tool", tools.tool === name ? "cross" : name);
   }
   const now = native ? ntf : tf;
+  const times = useSlide<HTMLDivElement>(".chosen", now);
   // Native: the starred timeframes, and the one in use. Others: a fixed choice.
   const quick: string[] = native ? ordered([...favorites, ntf]) : ["1m", "5m", "15m", "1h", "4h", "1D"];
   if (!quick.includes(now)) quick.splice(3, 0, now);
@@ -558,7 +560,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
         )}
       </div>
       <div className="chartbar" ref={native ? bar : undefined}>
-        <div className="times">
+        <div className="times" ref={times}>
           {quick.map((q) => (
             <button key={q} className={q === now ? "chosen" : "opt"} aria-pressed={q === now} title={native ? frameName(q as Tf, t) : undefined} onClick={() => goto(q)}>
               {q}
@@ -698,7 +700,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
               </div>
             )}
             {shapes !== null && (
-              <div className="shapes" role="menu" aria-label={t("រាង", "Shapes")} style={{ top: `clamp(4px, ${Math.round(shapes)}px, calc(100% - 172px))` }}>
+              <Pop className="shapes" role="menu" aria-label={t("រាង", "Shapes")} style={{ top: `clamp(4px, ${Math.round(shapes)}px, calc(100% - 172px))` }}>
                 {SHAPES.map((name) => (
                   <button
                     key={name}
@@ -716,12 +718,12 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                     {names[TOOLS.indexOf(name)]}
                   </button>
                 ))}
-              </div>
+              </Pop>
             )}
             {!selected && CAN[tools.tool]?.align && (
-              <div className="drawbar ready" role="toolbar" aria-label={names[TOOLS.indexOf(tools.tool)]}>
+              <Pop className="drawbar ready" role="toolbar" aria-label={names[TOOLS.indexOf(tools.tool)]}>
                 <div className="barrow">{angle}</div>
-              </div>
+              </Pop>
             )}
             {selected && dialog !== "drawing" && (
               <DrawingBar angle={angle} key={selected.id} t={t} who={who} d={selected} put={(d) => engine.current?.put(d)} remove={() => act("delete")} settings={() => setDialog("drawing")} />

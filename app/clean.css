@@ -42,11 +42,15 @@
   padding: 24px 28px 28px;
   display: grid;
 }
-.leadstory:hover {
-  border-color: var(--stroke);
+@media (hover: hover) {
+  .leadstory:hover {
+    border-color: var(--stroke);
+  }
 }
-.leadstory:hover b {
-  color: var(--focus);
+@media (hover: hover) {
+  .leadstory:hover b {
+    color: var(--focus);
+  }
 }
 .leadstory small {
   align-items: center;
@@ -202,7 +206,7 @@
   align-items: flex-start;
   gap: 16px;
   padding: 18px 20px 20px;
-  animation: atc-fade var(--slow);
+  animation: atc-fade var(--motion-normal);
   display: flex;
 }
 .eventmore .facts {
@@ -349,8 +353,10 @@
   font-size: var(--t16);
   font-weight: 600;
 }
-.monthnav .pick select:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .monthnav .pick select:hover {
+    background: var(--hover);
+  }
 }
 .monthnav .pick select:focus-visible {
   outline: 2px solid var(--focus);
@@ -363,8 +369,10 @@
   font-size: var(--t14);
   font-weight: 500;
 }
-.today:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .today:hover {
+    background: var(--hover);
+  }
 }
 .rangepick {
   align-items: center;
@@ -447,8 +455,10 @@
 .day.loss {
   background: color-mix(in srgb, var(--fall) 60%, var(--panel));
 }
-.day:hover {
-  box-shadow: inset 0 0 0 1px var(--stroke);
+@media (hover: hover) {
+  .day:hover {
+    box-shadow: inset 0 0 0 1px var(--stroke);
+  }
 }
 .day.current span {
   background: var(--accent);
@@ -465,7 +475,8 @@
   position: absolute;
   bottom: 0;
   left: 0;
-  animation: atc-size 0.4s var(--ease);
+  transform-origin: left;
+  animation: atc-size var(--motion-sidebar) var(--ease-out);
 }
 .day.win .size {
   background: var(--up);
@@ -475,7 +486,7 @@
 }
 @keyframes atc-size {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
 }
 .periodgrid {
@@ -508,7 +519,7 @@
   flex-direction: column;
   gap: 16px;
   padding: 16px 20px 20px;
-  animation: atc-fade var(--slow);
+  animation: atc-fade var(--motion-normal);
   display: flex;
 }
 .daynet {
@@ -643,8 +654,10 @@ th, td {
 td {
   border-top: 1px solid var(--subline);
 }
-tr:hover td {
-  background: var(--hover);
+@media (hover: hover) {
+  tr:hover td {
+    background: var(--hover);
+  }
 }
 :is(th, td).num {
   text-align: right;

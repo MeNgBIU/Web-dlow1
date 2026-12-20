@@ -194,8 +194,13 @@ test("connect a simulated MT5 account in the form, then read its P&L", { skip },
   await p.click('[role="option"]', "SIM-Lirunex-Demo2");
   await p.type('input[name="login"]', "5550001");
   await p.type('input[type="password"]', "sim-investor-B");
+  // While it connects: bars for the steps of the server, and no field that looks wrong (the password is emptied on purpose).
+  await p.ev(`(() => { window.steps = new Set(); window.reds = 0; const e = document.createElement("i"); e.style.color = "var(--down)"; document.querySelector(".app").append(e); const red = getComputedStyle(e).color; e.remove(); (function look() { const b = document.querySelectorAll(".steps i"); if (b.length) steps.add([...b].map((x) => x.className || "-").join(" ")); document.querySelectorAll(".cloudflow input").forEach((x) => getComputedStyle(x).borderTopColor === red && reds++); requestAnimationFrame(look) })() })()`);
   await p.click("button", "Connect Account");
   await at(p, "calendar");
+  const steps = await p.ev("[...steps]");
+  assert.ok(steps.length && steps.every((x) => ["now - -", "done now -", "done done done"].includes(x)), "" + steps);
+  assert.equal(await p.ev("reds"), 0);
   await p.until(`!!document.querySelector(".mt5chip")`);
   assert.match(await p.ev(`document.querySelector(".topbar").innerText`), /001[\s\S]*DEMO/);
 
@@ -530,5 +535,151 @@ test("with reduced motion nothing animates for longer than a blink", { skip }, a
   await p.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   const slow = await p.ev(`[...document.querySelectorAll("*")].filter((e) => { const s = getComputedStyle(e); return Math.max(...(s.transitionDuration + "," + s.animationDuration).split(",").map(parseFloat)) > 0.05 }).length`);
   assert.equal(slow, 0);
+  await p.close();
+});
+
+// ---------- movement (docs/MOTION_SYSTEM.md) ----------
+test("a dialog that closes leaves a picture without function, and the page works at once", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "settings" });
+  await p.click(".settings .option", "Chart source");
+  await p.until(`!!document.querySelector("dialog[open]")`);
+  await p.still("dialog[open]");
+  await p.key("Escape");
+  // Right after the key: the dialog is closed, its copy cannot be pressed, focused or read out, and the focus is back.
+  const r = await p.ev(`(() => { const c = document.querySelector("dialog.leaving"), x = innerWidth / 2, y = innerHeight / 2; return { open: !!document.querySelector("dialog[open]"), copy: !!c, inert: c?.inert, hidden: c?.getAttribute("aria-hidden"), ids: c?.querySelectorAll("[id], [name], iframe, video").length, below: !document.elementFromPoint(x, y).closest(".leaving"), focus: document.activeElement.textContent.includes("Chart source") } })()`);
+  assert.deepEqual(r, { open: false, copy: true, inert: true, hidden: "true", ids: 0, below: true, focus: true });
+  await p.until(`!document.querySelector(".leaving")`, 2000);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("with less motion asked for, nothing moves and nothing is left behind", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "settings" });
+  await p.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const moving = `document.getAnimations().length + document.querySelectorAll(".leaving").length`;
+  await p.click(".settings .option", "Chart source");
+  await p.until(`!!document.querySelector("dialog[open]")`);
+  assert.equal(await p.ev(moving), 0);
+  await p.key("Escape");
+  assert.equal(await p.ev(moving), 0);
+  await p.click(".collapse");
+  assert.equal(await p.ev(moving), 0);
+  assert.equal(await p.ev(`document.querySelector(".sidebar").offsetWidth`), 68);
+  await p.close();
+});
+
+test("the menu folds without moving its icons sideways, and the page takes its size at once", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "news" });
+  const icons = `JSON.stringify([...document.querySelectorAll(".sidebar svg")].map((e) => Math.round(e.getBoundingClientRect().x)))`;
+  const before = await p.ev(icons);
+  const [first, next] = await p.ev(`(async () => { document.querySelector(".collapse").click(); await new Promise(requestAnimationFrame); const w = () => document.querySelector(".content").offsetWidth; const a = w(); await new Promise((r) => setTimeout(r, 120)); return [a, w()] })()`);
+  assert.equal(first, next, "no new layout of the page on every frame");
+  assert.equal(await p.ev(icons), before, "half way");
+  await p.still(".sidebar");
+  assert.equal(await p.ev(icons), before, "folded");
+  // Half way open: the page is not cut off at the left.
+  const cut = await p.ev(`(async () => { document.querySelector(".collapse").click(); await new Promise((r) => setTimeout(r, 90)); const l = (s) => document.querySelector(s).getBoundingClientRect().left; return l(".inner") - l(".scrollpage") })()`);
+  assert.ok(cut >= 0, "cut off by " + cut);
+  await p.close();
+});
+
+test("on a phone the mark lies behind the icon of the open page", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "news", width: 390, height: 800 });
+  await p.still(".tabbar");
+  const off = await p.ev(`(() => { const a = document.querySelector(".tabbar .active"), s = getComputedStyle(a, "::before"), r = a.getBoundingClientRect(), i = a.querySelector("svg").getBoundingClientRect(); return [r.x + parseFloat(s.left) - i.x, r.y + parseFloat(s.top) - i.y, parseFloat(s.width) - i.width, parseFloat(s.height) - i.height].map(Math.abs) })()`);
+  assert.ok(Math.max(...off) <= 1.5, "off by " + off);
+  await p.close();
+});
+
+test("a press shows on buttons; figures do not react to the pointer; a choice does not push its neighbours", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "settings" });
+  const mouse = (type, at) => p.s("Input.dispatchMouseEvent", { type, ...at, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
+  const middle = (sel) => p.ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`);
+  await p.until(`!!document.querySelector(".topbar .primary")`);
+  const at = await middle(".topbar .primary");
+  await mouse("mouseMoved", at);
+  await mouse("mousePressed", at);
+  await p.until(`getComputedStyle(document.querySelector(".topbar .primary")).scale === "0.98"`, 2000);
+  await mouse("mouseMoved", { x: 5, y: 500 });
+  await mouse("mouseReleased", { x: 5, y: 500 });
+  const lefts = `[...document.querySelectorAll(".segments button")].map((e) => { const r = e.getBoundingClientRect(); return r.x.toFixed(1) + " " + r.width.toFixed(1) }).join()`;
+  await p.still(".segments");
+  const before = await p.ev(lefts);
+  await p.click(".segments button:not([aria-pressed=true])");
+  await p.still(".segments");
+  assert.equal(await p.ev(lefts), before);
+  await p.close();
+  const q = await browser.page(BASE, { cookie: owner, hash: "calendar" });
+  await q.until(`!!document.querySelector(".metric") && !document.querySelector(".metricwait")`, 60000); // the colour follows the figure
+  await q.still(".metric");
+  const look = `(() => { const s = getComputedStyle(document.querySelector(".metric")); return s.boxShadow + s.borderColor + s.scale + s.transform })()`;
+  await sleep(400);
+  const calm = await q.ev(look);
+  const card = await q.ev(`(() => { const r = document.querySelector(".metric").getBoundingClientRect(); return { x: r.x + 20, y: r.y + 20 } })()`);
+  await q.s("Input.dispatchMouseEvent", { type: "mouseMoved", ...card });
+  await sleep(250);
+  assert.equal(await q.ev(look), calm);
+  await q.close();
+});
+
+test("Refresh shows that it works, and two quick presses ask the server once", { skip }, async () => {
+  const p = await browser.page(BASE, { cookie: owner, hash: "calendar" });
+  await p.until(`!!document.querySelector(".refresh:not(:disabled)")`, 60000);
+  await p.ev(`(() => { const real = fetch; window.asked = 0; window.fetch = (u, o) => (String(u).includes("/api/mt5/refresh") ? (asked++, new Promise((r) => (window.answer = () => r(real(u, o))))) : real(u, o)) })()`);
+  await p.ev(`(async () => { const b = document.querySelector(".refresh"); b.click(); await 0; await 0; b.click() })()`);
+  await p.until(`document.querySelector(".refresh").disabled && !!document.querySelector(".refresh .spin")`);
+  assert.equal(await p.ev("asked"), 1);
+  assert.match(await p.ev(`document.querySelector(".stats").innerText`), /\d/, "the figures stay while it asks");
+  await p.ev("answer()");
+  await p.until(`!document.querySelector(".refresh .spin")`, 30000);
+  await p.close();
+});
+
+test("on a phone a sheet can be pulled down, and a short pull brings it back", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "settings", width: 390, height: 800 });
+  await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const pull = async (by) => {
+    await p.still("dialog[open]");
+    const r = await p.ev(`(() => { const r = document.querySelector("dialog[open] h2").getBoundingClientRect(); return { x: r.x + 20, y: r.y + r.height / 2 } })()`);
+    await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [r] });
+    for (let i = 1; i <= 8; i++) {
+      await p.s("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: r.x, y: r.y + (by * i) / 8 }] });
+      await sleep(30);
+    }
+    await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await p.click(".settings .option", "Chart source");
+  await p.until(`!!document.querySelector("dialog[open]")`);
+  await pull(40);
+  await sleep(300);
+  assert.equal(await p.ev(`document.querySelector("dialog[open]")?.style.translate`), "", "a short pull is not a close");
+  await pull(160);
+  await p.until(`!document.querySelector("dialog[open]")`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("a quick tap right after a dialog closed is not lost", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "settings", width: 390, height: 800 });
+  await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const middle = (e) => p.ev(`(() => { const r = ${e}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`);
+  const tap = async (at) => {
+    await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  for (const wait of [0, 60, 150, 230]) {
+    await p.ev(`document.querySelector(".scrollpage").scrollTo({ top: 0, behavior: "instant" })`);
+    const target = await middle(`document.querySelector('.tabbar a[href="#news"]')`);
+    await p.click(".settings .option", "Chart source");
+    await p.until(`!!document.querySelector("dialog[open]")`);
+    await p.still("dialog[open]");
+    await tap(await middle(`document.querySelector("dialog[open] .modalhead .ic")`));
+    await p.until(`!document.querySelector("dialog[open]")`);
+    await sleep(wait);
+    await tap(target);
+    await at(p, "news");
+    await p.ev(`location.hash = "settings"`);
+    await p.until(`!!document.querySelector(".settings")`);
+  }
   await p.close();
 });

@@ -118,12 +118,14 @@ article {
   width: 48px;
   height: 48px;
   padding-left: 3px;
-  transition: background-color var(--fast);
+  transition: background-color var(--motion-normal);
   display: grid;
 }
-.thumb:hover .play {
-  background: var(--accent);
-  color: var(--on);
+@media (hover: hover) {
+  .thumb:hover .play {
+    background: var(--accent);
+    color: var(--on);
+  }
 }
 .thumb .nofile {
   color: var(--icon);
@@ -185,8 +187,10 @@ article {
   font-size: var(--t14);
   font-weight: 600;
 }
-.cardfoot .gold:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .cardfoot .gold:hover {
+    text-decoration: underline;
+  }
 }
 .lessonform, .lessonfields {
   flex-direction: column;
@@ -234,7 +238,7 @@ article {
 .uploadstate .bar i {
   background: var(--accent);
   height: 100%;
-  transition: width 0.25s;
+  transition: width var(--motion-normal) linear;
   display: block;
 }
 .uploadstate:is(.failed, .cancelled) .bar i {
@@ -259,8 +263,10 @@ article {
   padding: 0 10px;
   font-size: var(--t14);
 }
-.speeds button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .speeds button:hover {
+    background: var(--hover);
+  }
 }
 .speeds button[aria-pressed="true"] {
   background: var(--accent);
@@ -319,8 +325,10 @@ article {
 .serverlist button + button {
   border-top: 1px solid var(--subline);
 }
-.serverlist button:not(:disabled):hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .serverlist button:not(:disabled):hover {
+    background: var(--hover);
+  }
 }
 .serverlist button > span {
   overflow-wrap: anywhere;
@@ -360,8 +368,10 @@ article {
 .linkedaccount .option {
   align-items: flex-start;
 }
-.linkedaccount .option:hover {
-  background: var(--soft);
+@media (hover: hover) {
+  .linkedaccount .option:hover {
+    background: var(--soft);
+  }
 }
 .linkedaccount .option > span {
   flex: 1;
@@ -489,8 +499,10 @@ i.brokerlogo {
   min-height: 48px;
   padding: 6px 12px;
 }
-.pickerbutton:hover {
-  border-color: var(--stroke);
+@media (hover: hover) {
+  .pickerbutton:hover {
+    border-color: var(--stroke);
+  }
 }
 .pickerbutton[aria-expanded="true"] {
   border-color: var(--focus);
@@ -516,7 +528,7 @@ i.brokerlogo {
   border: 1px solid var(--line);
   border-radius: var(--rc);
   margin-top: 6px;
-  animation: atc-rise var(--fast) ease-out;
+  animation: atc-drop var(--motion-dropdown) var(--ease-out);
   overflow: hidden;
 }
 .pickermenu .finder {
@@ -536,9 +548,15 @@ i.brokerlogo {
   min-height: 48px;
   padding: 7px 12px;
 }
-.pickermenu [role="option"]:is(:hover, :focus-visible) {
+.pickermenu [role="option"]:focus-visible {
   background: var(--hover);
   outline-offset: -2px;
+}
+@media (hover: hover) {
+  .pickermenu [role="option"]:hover {
+    background: var(--hover);
+    outline-offset: -2px;
+  }
 }
 .pickermenu [role="option"].chosen {
   background: var(--tint);

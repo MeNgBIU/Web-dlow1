@@ -3,6 +3,28 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-21 00:46: motion and small interactions on all pages (owner's request)
+
+**In the project folder since 2026-12-21 00:46 (owner approved), committed on `main` (local, owner approved), not pushed, not on 3010.** Made and tested on a copy; the files here are the tested ones. Type check and unit tests ran here again, and 3000 (development) shows it without page errors. No layout, colour, figure, server rule or translation was redesigned. No new library.
+
+- **Audit** with 20 points, what the request names but the website does not have, before and after numbers, and limits: `MOTION_AUDIT.md`. **Rules and parts** for later work: `MOTION_SYSTEM.md`.
+- **New:** `components/motion.ts`, `app/motion.css`. Five durations and three curves in `app/globals.css`, used by every style sheet.
+- **Things leave softly:** dialogs, sheets, lists and the drawing bar. A copy without function fades; the real one is gone at once, so nobody waits.
+- **The mark of the chosen item slides:** tabs, periods, account type, timeframes, side menu, phone bar. The side menu folds in 280 ms.
+- **A press shows** on every button and row. Hover is only for devices with a pointer. The four figures no longer react to it.
+- **Work in progress shows** on Connect, Refresh, Choose, Disconnect, Delete, Save and Publish, and they cannot be pressed twice. Connecting has one bar for each of the three steps the server reports, no percentage.
+- **Phone:** a sheet can be pulled down by its head.
+- **Sign-in and Admin pages:** CSS only, because their security policy allows no script. So no spinner there.
+- Changed: `app/*.css`, `app/layout.tsx`, `components/{Accounts,App,BrokerParts,Brokers,Calendar,Chart,ChartStyle,Lessons,Parts,Sections,SelfConnect,ui}.tsx`, `lib/server/html.ts` (styles only), `tests/{ui,market-ui}.test.mjs`.
+- Films and pictures, SIMULATED and FIXTURE: `docs/screenshots/motion/`. Tests: `TEST_REPORT.md`.
+
+### Codex review prompt
+
+> Review the commit "Motion and small interactions on all pages" against `AGENTS.md`, `docs/MOTION_SYSTEM.md` and `docs/MOTION_AUDIT.md`. Files: see the list above.
+> Look for: a copy (`.leaving`) that stays, can be pressed, focused or read out, holds a password or id, or swallows a tap on the chart; a button that stays busy after an error or a lost connection; a step bar that says more than
+> the server reported; movement with "reduce motion" on; a hover rule outside `@media (hover: hover)`; a chart that is built again, loses its view or shows a price later; a sheet that closes while its content is scrolled; text that
+> jumps in Khmer. Report file, line and a way to reproduce. Do not edit code.
+
 ## 2026-12-20 22:30: drawings in steps of 45 degrees (owner's request)
 
 Committed as `280130c` on `main` (local, owner approved), not pushed.

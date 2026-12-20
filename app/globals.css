@@ -39,9 +39,15 @@
   --rs: 8px;
   --shadow: 0 1px 2px #1118270a;
   --lift: 0 12px 32px #11182724, 0 2px 6px #1118270f;
-  --fast: 0.12s;
-  --slow: 0.2s;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Movement. In: ease-out. Away: ease-in, and shorter. From place to place: ease-in-out. docs/MOTION_SYSTEM.md */
+  --motion-fast: 100ms;
+  --motion-normal: 180ms;
+  --motion-dropdown: 220ms;
+  --motion-modal: 250ms;
+  --motion-sidebar: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.5);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   color-scheme: light;
   background: var(--shell);
   font: 1rem/1.5 var(--font);
@@ -122,11 +128,13 @@ input,
 textarea,
 summary {
   transition:
-    background-color var(--fast),
-    color var(--fast),
-    box-shadow var(--fast),
-    border-color var(--fast),
-    transform var(--fast);
+    background-color var(--motion-normal),
+    color var(--motion-normal),
+    box-shadow var(--motion-normal),
+    border-color var(--motion-normal),
+    opacity var(--motion-normal),
+    transform var(--motion-normal) var(--ease-out),
+    scale var(--motion-fast);
 }
 a {
   color: var(--focus);
@@ -254,9 +262,11 @@ svg {
   width: 20px;
   height: 20px;
 }
-:is(.ic, .btn-flat):not(:disabled):hover {
-  background: var(--hover);
-  color: var(--focus);
+@media (hover: hover) {
+  :is(.ic, .btn-flat):not(:disabled):hover {
+    background: var(--hover);
+    color: var(--focus);
+  }
 }
 .primary,
 .outline {
@@ -276,8 +286,10 @@ svg {
   background: var(--accent);
   color: var(--on);
 }
-.primary:not(:disabled):hover {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
+@media (hover: hover) {
+  .primary:not(:disabled):hover {
+    background: color-mix(in srgb, var(--accent) 88%, #000);
+  }
 }
 .outline {
   background: var(--panel);
@@ -285,13 +297,12 @@ svg {
   color: var(--text);
   font-weight: 500;
 }
-.outline:not(:disabled):hover {
-  box-shadow: inset 0 0 0 1px var(--stroke);
-  background: var(--hover);
-  color: var(--focus);
-}
-:is(.primary, .outline, .segments button, .tabbar > *):not(:disabled):active {
-  transform: scale(0.98);
+@media (hover: hover) {
+  .outline:not(:disabled):hover {
+    box-shadow: inset 0 0 0 1px var(--stroke);
+    background: var(--hover);
+    color: var(--focus);
+  }
 }
 .sep {
   background: var(--line);
@@ -336,8 +347,10 @@ textarea::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-:is(input, select, textarea):hover {
-  border-color: var(--stroke);
+@media (hover: hover) {
+  :is(input, select, textarea):hover {
+    border-color: var(--stroke);
+  }
 }
 :is(input, textarea, select):focus {
   border-color: var(--focus);
@@ -435,8 +448,10 @@ option {
 .option + .option {
   margin-top: -12px;
 }
-:is(.option, .pickrow, .choices button):hover {
-  background: var(--hover);
+@media (hover: hover) {
+  :is(.option, .pickrow, .choices button):where(:not(:disabled)):hover {
+    background: var(--hover);
+  }
 }
 .option > span,
 .pickasset span:not(.asset, .metal) {
@@ -508,8 +523,10 @@ option {
   width: 78px;
   height: auto;
 }
-.themeChoice:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .themeChoice:hover {
+    background: var(--hover);
+  }
 }
 .themeChoice[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -613,11 +630,11 @@ dialog {
   max-height: 88dvh;
   padding: 0;
   overflow: auto;
-  animation: atc-rise var(--slow) var(--ease);
+  animation: atc-rise var(--motion-modal) var(--ease-out);
 }
 dialog::backdrop {
   background: #0b122080;
-  animation: atc-fade var(--slow) ease-out;
+  animation: atc-fade var(--motion-modal) ease-out;
 }
 dialog.wide {
   width: min(820px, 100vw - 32px);
@@ -658,7 +675,8 @@ dialog.wide {
 @keyframes atc-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    translate: 0 8px;
+    scale: 0.98;
   }
 }
 @keyframes atc-fade {
@@ -668,7 +686,7 @@ dialog.wide {
 }
 @keyframes atc-sheet {
   from {
-    transform: translateY(100%);
+    translate: 0 100%;
   }
 }
 @media (max-width: 760px) {
@@ -680,7 +698,7 @@ dialog.wide {
     max-width: 100%;
     max-height: 90dvh;
     margin: auto 0 0;
-    animation: atc-sheet 0.24s var(--ease);
+    animation: atc-sheet var(--motion-modal) var(--ease-out);
   }
   .modalbody {
     padding: 0 16px max(20px, env(safe-area-inset-bottom));

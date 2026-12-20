@@ -9,7 +9,7 @@ import { ALONG, BOXES, CAN, cleanLooks, FILL, LINE, labelOf, MAX_TEXT, SIZES, WI
 import { carry, handlesOf, type Drawing } from "@/lib/drawings";
 import type { ChartTheme } from "@/lib/themes";
 import { Segments } from "./Parts";
-import { DrawIcon, Modal, type T } from "./ui";
+import { DrawIcon, Modal, Pop, type T } from "./ui";
 
 const PALETTE = [
   "#ffffff", "#e2e8f0", "#b4bfcd", "#8593a6", "#5b6b80", "#37465a", "#1b2738", "#000000",
@@ -130,7 +130,7 @@ export function DrawingBar({ t, who, d, put, remove, settings, angle }: { t: T; 
   const toggle = (name: typeof open) => setOpen(open === name ? "" : name);
   const [lock, hide] = [d.locked ? t("ដោះសោ", "Unlock") : t("ចាក់សោ", "Lock"), d.hidden ? t("បង្ហាញ", "Show") : t("លាក់", "Hide")];
   return (
-    <div className="drawbar" role="toolbar" aria-label={t("គំនូរដែលបានជ្រើស", "Selected drawing")}>
+    <Pop className="drawbar" role="toolbar" aria-label={t("គំនូរដែលបានជ្រើស", "Selected drawing")}>
       <div className="barrow">
         <button type="button" className="ic barcolor" title={t("ពណ៌", "Color")} aria-label={t("ពណ៌", "Color")} aria-expanded={open === "color"} onClick={() => toggle("color")}>
           <i style={{ background: d.color }} />
@@ -178,7 +178,7 @@ export function DrawingBar({ t, who, d, put, remove, settings, angle }: { t: T; 
           ))}
         </div>
       )}
-    </div>
+    </Pop>
   );
 }
 

@@ -2,6 +2,13 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Motion and small interactions (2026-12-21)
+
+1. Done: audit, code, tests, films, pictures, commit on `main`, local (`MOTION_AUDIT.md`, `MOTION_SYSTEM.md`).
+2. **Owner:** approve the build and restart of 3010.
+3. **Owner, on the iPhone (Safari) and the iPad:** open and close a few dialogs, pull a sheet down, switch tabs, fold the menu, draw a line right after a list closed.
+4. Codex review: prompt in `HANDOVER.md`.
+
 ## Drawings in steps of 45 degrees (2026-12-20 22:30)
 
 1. Done: code, tests, films and commit (local, `main`).

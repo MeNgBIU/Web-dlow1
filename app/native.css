@@ -117,8 +117,10 @@
   font-weight: 500;
   display: flex;
 }
-.chartset > :hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .chartset > :hover {
+    background: var(--hover);
+  }
 }
 .chartset svg {
   color: var(--icon);
@@ -182,8 +184,10 @@
   border-radius: 0;
   min-height: 42px;
 }
-.frame button:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .frame button:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .frame button:focus-visible {
   outline-offset: -3px;
@@ -377,8 +381,13 @@ dialog.side::backdrop {
   width: 28px;
   height: 28px;
 }
-.swatch:hover:not(:disabled), .swatch[aria-expanded="true"] {
+.swatch[aria-expanded="true"] {
   background: var(--tint);
+}
+@media (hover: hover) {
+  .swatch:hover:not(:disabled) {
+    background: var(--tint);
+  }
 }
 .colorpanel {
   background: var(--soft);
@@ -610,8 +619,10 @@ dialog.side::backdrop {
   font-size: var(--t14);
   display: flex;
 }
-.shapes button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .shapes button:hover {
+    background: var(--hover);
+  }
 }
 .shapes svg {
   width: 20px;

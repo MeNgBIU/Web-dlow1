@@ -1,13 +1,51 @@
 "use client";
-import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { LoaderCircle, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { SYMBOLS } from "@/lib/data";
+import { leaveDialog, useLeave } from "./motion";
 
 export type T = (km: string, en: string) => string;
+
+/** Turns while something is really going on. Beside the text of the button that started it. */
+export const Spinner = () => <LoaderCircle size={17} className="spin" aria-hidden="true" />;
+
+/** Something that floats over the page while it is open. It fades out when React takes it away. */
+export function Pop(props: ComponentProps<"div">) {
+  return <div ref={useLeave<HTMLDivElement>()} {...props} />;
+}
+
+/** On a phone a dialog can be pulled down by its head, as its handle promises. Further than 90 px, or fast, closes it. */
+function usePull(close: () => void) {
+  const from = useRef<{ y: number; at: number } | null>(null);
+  const move = (e: PointerEvent<HTMLElement>, by: number) => {
+    e.currentTarget.closest("dialog")!.style.translate = by > 0 ? `0 ${by}px` : "";
+  };
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (!e.isPrimary || e.pointerType === "mouse" || (e.target as Element).closest("button") || !matchMedia("(max-width: 760px)").matches) return;
+      from.current = { y: e.clientY, at: e.timeStamp };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => from.current && move(e, e.clientY - from.current.y),
+    onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      const start = from.current;
+      from.current = null;
+      if (!start) return;
+      const by = e.clientY - start.y;
+      if (by > 90 || (by > 24 && by / (e.timeStamp - start.at) > 0.6)) close();
+      else move(e, 0);
+    },
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      from.current = null;
+      move(e, 0);
+    },
+  };
+}
 
 /** Native modal dialog: close button, Escape and backdrop click all close it. `sheet` rises from the bottom on a phone. */
 export function Modal({ title, close, children, wide = false, sheet = false, side }: { title: string; close: () => void; children: ReactNode; wide?: boolean; sheet?: boolean; side?: "left" | "right" }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pull = usePull(close);
   useEffect(() => {
     const d = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
@@ -17,6 +55,11 @@ export function Modal({ title, close, children, wide = false, sheet = false, sid
       // Give focus back to the control that opened the dialog when it is still on the page.
       if (opener && opener.isConnected && !document.querySelector("dialog[open]")) opener.focus({ preventScroll: true });
     };
+  }, []);
+  // Runs while the dialog is still on the page: afterwards there would be nothing left to copy.
+  useLayoutEffect(() => {
+    const d = ref.current!;
+    return () => leaveDialog(d);
   }, []);
   return (
     <dialog
@@ -32,7 +75,7 @@ export function Modal({ title, close, children, wide = false, sheet = false, sid
       }}
     >
       <div className="modalbody">
-        <div className="modalhead">
+        <div className="modalhead" {...pull}>
           <h2>{title}</h2>
           <button type="button" aria-label="Close" className="ic" onClick={close}>
             <X size={20} />

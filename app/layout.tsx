@@ -8,6 +8,7 @@ import "./brokers.css";
 import "./phase2.css";
 import "./clean.css";
 import "./native.css";
+import "./motion.css";
 import type { Metadata, Viewport } from "next";
 import { BRAND } from "@/lib/brand";
 
