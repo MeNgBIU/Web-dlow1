@@ -7,8 +7,8 @@ import datetime as dt
 import time
 from types import SimpleNamespace as NS
 
-A, B = "SIM-Lirunex-Demo", "SIM-Exness-Demo"
-CLOCK = {A: 2, B: 0}  # server clock in winter, hours ahead of UTC (A: "NY+7", B: "UTC")
+A, B, R = "SIM-Lirunex-Demo", "SIM-Exness-Demo", "SIM-Exness-Real"
+CLOCK = {A: 2, B: 0, R: 0}  # server clock in winter, hours ahead of UTC (A: "NY+7", B and R: "UTC")
 
 
 def _t(server, text):
@@ -16,8 +16,8 @@ def _t(server, text):
     return int(dt.datetime.fromisoformat(text + "+00:00").timestamp()) + CLOCK[server] * 3600
 
 
-def _deal(server, ticket, when, kind, profit, commission=0.0, swap=0.0, fee=0.0, symbol="XAUUSD", volume=0.1, entry=1):
-    d = NS(ticket=ticket, time=_t(server, when), type=kind, entry=entry, symbol=symbol, volume=volume)
+def _deal(server, ticket, when, kind, profit, commission=0.0, swap=0.0, fee=0.0, symbol="XAUUSD", volume=0.1, entry=1, position=0):
+    d = NS(ticket=ticket, time=_t(server, when), type=kind, entry=entry, symbol=symbol, volume=volume, position_id=position)
     d.profit, d.commission, d.swap = float(profit), float(commission), float(swap)
     if fee is not None:
         d.fee = float(fee)
@@ -39,6 +39,14 @@ DEALS_B = [
     _deal(B, 1004, "2026-12-08T08:30:00", 8, -0.25, symbol="", volume=0),  # daily commission posting
     _deal(B, 1005, "2026-12-09T08:30:00", 5, 7, symbol="", volume=0),  # correction: must be flagged
 ]
+# One position opened with a cost of 1.00 and closed in two parts, one of them a loss only because of that cost.
+DEALS_P = [
+    _deal(A, 2001, "2026-11-30T16:00:00", 0, 0, -1.0, entry=0, volume=0.4, position=2001),  # 30 November in Cambodia
+    _deal(A, 2002, "2026-12-01T03:00:00", 1, 10, volume=0.1, position=2001),
+    _deal(A, 2003, "2026-12-02T03:00:00", 1, 0.5, swap=-0.1, volume=0.3, position=2001),
+    _deal(A, 2004, "2026-12-02T04:00:00", 2, 1000, symbol="", volume=0),
+]
+DEALS_R = [_deal(R, 1001, "2026-12-03T02:00:00", 1, 7.5, -0.25)]  # same ticket number as A and B
 
 # (server, login): investor password, main password, extra behaviour
 ACCOUNTS = {
@@ -51,6 +59,14 @@ ACCOUNTS = {
     (A, 5550006): dict(investor="sim-nohistory", deals=None),
     (A, 5550007): dict(investor="sim-slow", deals=DEALS_A, delay=1.5),
     (A, 5550008): dict(investor="sim-changes", deals=DEALS_A, changes=True),
+    (A, 5550009): dict(investor="sim-loading", deals=DEALS_A, loading=4),  # empty answers right after the sign-in
+    (B, 5550009): dict(investor="sim-archived", deals=DEALS_B, balance=1234.56),  # the broker keeps only newer deals
+    (A, 5550010): dict(investor="sim-partial", deals=DEALS_P, floating=-4.25),
+    # Invented accounts of the "real" kind: no money and no broker.
+    (R, 5550001): dict(investor="sim-investor-R", master="sim-master-R", mode=2, deals=DEALS_R),
+    (R, 5550002): dict(investor="sim-demo-on-real", deals=[]),
+    (R, 5550003): dict(investor="sim-contest", mode=1, deals=[]),
+    (R, 5550004): dict(investor="sim-unproven-real", mode=2, silent=True, deals=[]),
 }
 
 
@@ -59,6 +75,8 @@ class SimulatedMT5:
     RES_S_OK, RES_E_AUTH_FAILED, RES_E_INTERNAL_FAIL_TIMEOUT = 1, -6, -10005
     DEAL_TYPE_BUY, DEAL_TYPE_SELL, DEAL_TYPE_BALANCE, DEAL_TYPE_CREDIT, DEAL_TYPE_CHARGE, DEAL_TYPE_CORRECTION = range(6)
     DEAL_TYPE_BONUS, DEAL_TYPE_COMMISSION, DEAL_TYPE_COMMISSION_DAILY, DEAL_TYPE_COMMISSION_MONTHLY = 6, 7, 8, 9
+
+    quotes = True  # False: market closed, quote times stand still
 
     def __init__(self, folder):
         self.folder, self.account, self.error, self.up = folder, None, 1, False
@@ -102,9 +120,25 @@ class SimulatedMT5:
         if not a:
             return None
         trading = not a["investor_login"] or bool(a.get("changes") and self.reads > 2)
+        unique = {d.ticket: d for d in a["deals"] or ()}.values()
+        balance = round(sum(d.profit + d.commission + d.swap + getattr(d, "fee", 0.0) for d in unique if d.type != self.DEAL_TYPE_CREDIT), 2)
+        floating = a.get("floating", 0.0)
         return NS(
-            login=a.get("shown", a["login"]), server=a["server"], currency=a.get("currency", "USD"), trade_mode=a.get("mode", 0), trade_allowed=trading
+            equity=round(a.get("balance", balance) + floating, 2),
+            profit=floating,
+            credit=0.0,
+            login=a.get("shown", a["login"]),
+            server=a["server"],
+            currency=a.get("currency", "USD"),
+            currency_digits=2,
+            balance=a.get("balance", balance),
+            trade_mode=a.get("mode", 0),
+            trade_allowed=trading,
         )
+
+    def symbols_get(self):
+        now = time.time() if self.quotes else 1_700_000_000
+        return (NS(name="EURUSD", time=int(now) - 40 + CLOCK[self.account["server"]] * 3600), NS(name="OLD", time=0))
 
     def history_deals_get(self, start, end):
         a = self.account
@@ -112,6 +146,8 @@ class SimulatedMT5:
         time.sleep(a.get("delay", 0))
         if a["deals"] is None:
             return None
+        if self.reads <= a.get("loading", 0):
+            return ()
         return tuple(d for d in a["deals"] if start <= d.time < end)
 
     def shutdown(self):

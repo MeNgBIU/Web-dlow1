@@ -1,0 +1,90 @@
+"use client";
+import { ChartCandlestick, ChevronRight, CircleQuestionMark, CircleUserRound, PlugZap, Star } from "lucide-react";
+import type { Session } from "@/lib/data";
+import type { ThemeId } from "@/lib/themes";
+import { Themes } from "./Connect";
+import { Segments } from "./Parts";
+import type { T } from "./ui";
+
+/** Settings on one page: look, language, chart, account. Everything here is kept in this browser. */
+export default function Preferences({
+  t,
+  khmer,
+  setLanguage,
+  theme,
+  setTheme,
+  source,
+  session,
+  open,
+}: {
+  t: T;
+  khmer: boolean;
+  setLanguage: (km: boolean) => void;
+  theme: ThemeId;
+  setTheme: (id: ThemeId) => void;
+  source: string;
+  session: Session | null;
+  open: (dialog: string) => void;
+}) {
+  return (
+    <div className="scrollpage">
+      <div className="inner narrow settings">
+        <section className="block padded">
+          <h2>{t("រូបរាង", "Appearance")}</h2>
+          <Themes t={t} id={theme} choose={setTheme} />
+        </section>
+        <section className="block padded row">
+          <h2>{t("ភាសា", "Language")}</h2>
+          <Segments
+            label={t("ភាសា", "Language")}
+            value={khmer ? "km" : "en"}
+            change={(v) => setLanguage(v === "km")}
+            choices={[
+              ["km", "ខ្មែរ"],
+              ["en", "English"],
+            ]}
+          />
+        </section>
+        <section className="block">
+          <button className="option" onClick={() => open("feed")}>
+            <ChartCandlestick />
+            <span>
+              {t("ប្រភពទិន្នន័យក្រាហ្វ", "Chart source")}
+              <small>{source}</small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+          <button className="option" onClick={() => open("watch")}>
+            <Star />
+            <span>{t("កែបញ្ជីតាមដាន", "Edit watchlist")}</span>
+            <ChevronRight size={18} />
+          </button>
+        </section>
+        <section className="block">
+          <a className="option" href="/account">
+            <CircleUserRound />
+            <span>
+              {t("គណនីរបស់ខ្ញុំ", "My account")}
+              <small>{t("ឈ្មោះ លេខសម្ងាត់ និងការចាកចេញ", "Name, password and sign-out")}</small>
+            </span>
+            <ChevronRight size={18} />
+          </a>
+          <a className="option" href="#accounts">
+            <PlugZap />
+            <span>
+              {t("គណនី MT5", "MT5 accounts")}
+              <small>{session ? session.account : t("មិនទាន់ភ្ជាប់", "Not connected")}</small>
+            </span>
+            <ChevronRight size={18} />
+          </a>
+          <button className="option" onClick={() => open("help")}>
+            <CircleQuestionMark />
+            <span>{t("របៀបប្រើប្រាស់", "Quick guide")}</span>
+            <ChevronRight size={18} />
+          </button>
+        </section>
+        <small>{t("រូបរាង ភាសា និងបញ្ជីតាមដាន ត្រូវបានរក្សាទុកក្នុង Browser នេះ។", "Appearance, language and watchlist are kept in this browser.")}</small>
+      </div>
+    </div>
+  );
+}

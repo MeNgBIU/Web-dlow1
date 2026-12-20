@@ -23,6 +23,7 @@ class Slot:
         self.jobs = queue.Queue(MAX_QUEUE)
         self.dropped = set()
         self.proc = self.pipe = None
+        self.clock = None
 
     def view(self):
         return {"id": self.id, "state": self.state, "lease": self.lease, "servers": self.servers, **self.key}
@@ -107,7 +108,7 @@ class Slot:
                 r = {"ok": False, "error": "unsupported-server"}
             else:
                 self.state, self.lease, self.key = "busy", lease, {}
-                r = self.call("login", lease=lease, login=job["login"], server=server["server"], sealed=job["sealed"], zone=server["zone"])
+                r = self.call("login", lease=lease, login=job["login"], server=server["server"], sealed=job["sealed"], zone=server["zone"], kind=server["type"])
                 if r["ok"]:
                     self.state = "live"
         elif self.lease != lease:
@@ -115,20 +116,69 @@ class Slot:
         else:
             r = self.call("sync", start=job["start"], end=job["end"])
         log.info("slot %s: %s %s", self.id, kind, "ok" if r["ok"] else r["error"])
+        self.note_clock(r.pop("offset", None), r.get("clock"))
         self.service.report([{"job": job["id"], "lease": lease, "slot": self.id, **r}])
         # Any failed login, and any sync where identity or access changed, ends the session immediately.
         if not r["ok"] and self.lease == lease and r["error"] != "history-unavailable":
             self.prepare()
 
 
+    def note_clock(self, offset, clock):
+        """Tell the owner once per change what the server clock really is, to set server_timezone in config.json."""
+        if offset is None or (offset, clock) == self.clock:
+            return
+        self.clock = (offset, clock)
+        text = f"UTC{offset / 3600:+g}"
+        if clock == "ok":
+            log.info("slot %s: server clock is %s now and agrees with server_timezone", self.id, text)
+        else:
+            log.warning("slot %s: server clock is %s now but server_timezone says otherwise: fix config.json", self.id, text)
+
+
+class Monitor(threading.Thread):
+    """CPU and memory of this computer and of the slot terminals, for the owner's admin page."""
+
+    def __init__(self, folders):
+        super().__init__(name="monitor", daemon=True)
+        self.folders, self.latest = folders, None
+
+    def run(self):
+        import psutil
+
+        while True:
+            try:
+                memory, terminals = psutil.virtual_memory(), []
+                for name, folder in self.folders.items():
+                    for p in folder.processes():
+                        terminals.append({"slot": name, "cpu": round(p.cpu_percent(None), 1), "ram": p.memory_info().rss})
+                self.latest = {
+                    "cpu": psutil.cpu_percent(None),
+                    "cores": psutil.cpu_count(),
+                    "ramUsed": memory.total - memory.available,
+                    "ramTotal": memory.total,
+                    "terminals": terminals,
+                }
+            except Exception as e:  # a terminal may end while it is measured
+                log.debug("monitor: %s", type(e).__name__)
+            time.sleep(30)
+
+
 class Service:
     def __init__(self, config):
+        if not config.site:
+            raise SystemExit("site_url is not set yet. Run vps\\Setup-AngkorMT5.ps1 -SiteUrl https://your-site")
         self.config = config
         self.relay = Relay(config.site, config.secret(), config.mode)
         self.boot, self.seq, self.lock = str(uuid.uuid4()), 0, threading.Lock()
-        for s in config.slots:
-            SlotFolder(s["path"], config.root)  # stop now when a folder is not a connector slot
+        self.monitor = Monitor({s["id"]: SlotFolder(s["path"], config.root) for s in config.slots})  # stops now when a folder is not a slot
         self.slots = [Slot(self, s) for s in config.slots]
+
+    def stop(self):
+        """Ctrl+C: let every slot process forget its account before this one ends."""
+        for s in self.slots:
+            if s.proc:
+                s.pipe.close()
+                s.proc.join(20)
 
     def snapshot(self):
         with self.lock:
@@ -139,6 +189,7 @@ class Service:
                 "seq": self.seq,
                 "mode": self.config.mode,
                 "version": VERSION,
+                "resources": self.monitor.latest,
                 "slots": [s.view() for s in self.slots],
                 "servers": [{k: s[k] for k in names} for s in self.config.servers.values()],
             }
@@ -155,7 +206,8 @@ class Service:
                     time.sleep(1 + attempt)
 
     def run(self):
-        delay, reached = 1, time.monotonic()
+        delay, reached, online = 1, time.monotonic(), False
+        self.monitor.start()
         by_id = {s.id: s for s in self.slots}
         log.info("connector %s, mode %s, %d slot(s)", VERSION, self.config.mode, len(self.slots))
         for s in self.slots:
@@ -163,9 +215,14 @@ class Service:
         while True:
             try:
                 answer = self.relay.send({**self.snapshot(), "wait": 20, "results": []})
+                jobs, valid = list(answer["jobs"]), set(answer["leases"])  # a malformed answer counts as "not reached"
+                if not online:
+                    log.info("website reached (after %d s)", time.monotonic() - reached)
+                    online = True
                 delay, reached = 1, time.monotonic()
             except Exception as e:
                 log.warning("website not reached: %s %s; retry in %ss", type(e).__name__, getattr(e, "code", ""), delay)
+                online = False
                 time.sleep(delay)
                 delay = min(30, delay * 2)
                 if time.monotonic() - reached > FORGET_AFTER:  # nobody can end these sessions, so end them here
@@ -173,14 +230,13 @@ class Service:
                         if s.lease:
                             s.drop(s.lease)
                 continue
-            for job in answer.get("jobs", []):
+            for job in jobs:
                 target = by_id.get(job.get("slot"))
                 if target:
                     try:
                         target.jobs.put_nowait(job)
                     except queue.Full:
                         self.report([{"job": job["id"], "lease": job["lease"], "slot": target.id, "ok": False, "error": "worker-error"}])
-            valid = set(answer.get("leases", []))
             for s in self.slots:
                 if s.lease and s.lease not in valid:
                     s.drop(s.lease)

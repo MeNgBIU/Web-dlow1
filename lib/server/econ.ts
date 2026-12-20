@@ -281,18 +281,23 @@ export async function fetchText(url: string, init: RequestInit = {}, ua = UA): P
 
 type SourceDef = { id: string; name: string; url: string; every: number; enabled: () => boolean; reason?: string; run: () => Promise<number> };
 
-function storeEvents(source: string, events: ParsedEvent[]) {
+/** `until`: stored events from this instant on are kept, for a source page that covers only the time before it. */
+function storeEvents(source: string, events: ParsedEvent[], until = Number.MAX_SAFE_INTEGER) {
   const db = getDb();
   const now = Date.now();
+  const since = now - 120 * 864e5;
+  // A changed page format usually yields nothing instead of failing. Never let that wipe the stored calendar:
+  // the error marks the source stale and the last known events stay.
+  if (!events.some((e) => e.starts >= since)) throw new Error("no current events found (the source format may have changed)");
   tx(() => {
     // Replace this source's upcoming and recent events; stable keys keep rescheduled releases as one event.
-    db.prepare("DELETE FROM econ_events WHERE source = ? AND starts >= ?").run(source, now - 120 * 864e5);
+    db.prepare("DELETE FROM econ_events WHERE source = ? AND starts >= ? AND starts < ?").run(source, since, until);
     const ins = db.prepare(
       `INSERT OR REPLACE INTO econ_events (id, source, kind, title, currency, impact, starts, tentative, source_tz, source_local, ref_period, metric, url, seen)
        VALUES (?, ?, ?, ?, 'USD', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const e of events)
-      if (e.starts >= now - 120 * 864e5)
+      if (e.starts >= since)
         ins.run(source + "|" + e.key, source, e.kind, e.title, e.impact, e.starts, e.tentative ? 1 : 0, NY, e.sourceLocal, e.refPeriod ?? null, e.metric ?? null, e.url, now);
   });
   return events.length;
@@ -338,10 +343,13 @@ export const SOURCES: SourceDef[] = [
     enabled: () => true,
     run: async () => {
       const now = parseBeaSchedule(await fetchText(BEA_SCHEDULE));
+      if (!now.length) throw new Error("no current events found (the source format may have changed)");
       const next = await fetchText(BEA_SCHEDULE + "/next-year")
         .then(parseBeaSchedule)
         .catch(() => []);
-      return storeEvents("bea", [...now, ...next]);
+      // The next-year page is missing for part of the year; without it, next year's stored events are kept.
+      const nextYear = Number(now[0].sourceLocal.slice(0, 4)) + 1;
+      return storeEvents("bea", [...now, ...next], next.length ? undefined : zonedToUtc(nextYear, 1, 1, 0, 0, NY));
     },
   },
   {

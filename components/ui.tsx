@@ -5,8 +5,8 @@ import { SYMBOLS } from "@/lib/data";
 
 export type T = (km: string, en: string) => string;
 
-/** Native modal dialog: close button, Escape and backdrop click all close it. */
-export function Modal({ title, close, children, wide = false }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+/** Native modal dialog: close button, Escape and backdrop click all close it. `sheet` rises from the bottom on a phone. */
+export function Modal({ title, close, children, wide = false, sheet = false }: { title: string; close: () => void; children: ReactNode; wide?: boolean; sheet?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -21,7 +21,7 @@ export function Modal({ title, close, children, wide = false }: { title: string;
   return (
     <dialog
       ref={ref}
-      className={wide ? "wide" : ""}
+      className={sheet ? "sheet" : wide ? "wide" : ""}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();

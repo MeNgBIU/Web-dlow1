@@ -12,6 +12,12 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'MetaQu
 & robocopy.exe $Source $target /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XD "$Source\Bases" "$Source\logs" "$Source\Tester" "$Source\MQL5\Logs" /XF accounts.dat common.ini uninstall.exe metaeditor64.exe metatester64.exe origin.txt | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copy failed (robocopy $LASTEXITCODE)." }
 New-Item -ItemType Directory -Force "$target\config" | Out-Null
+# The list of broker servers this terminal knows is kept in its data folder, not in Program Files. It holds no accounts.
+$known = Get-ChildItem "$env:APPDATA\MetaQuotes\Terminal\*\origin.txt" -ErrorAction SilentlyContinue |
+  Where-Object { (Get-Content -LiteralPath $_.FullName -TotalCount 1).Trim().TrimEnd('\') -eq $Source.TrimEnd('\') } |
+  ForEach-Object { Join-Path $_.DirectoryName 'config\servers.dat' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($known) { Copy-Item -LiteralPath $known "$target\config\servers.dat" -Force; Write-Host 'PASS  Broker server list copied.' -ForegroundColor Green }
+else { Write-Host 'NOTE  No broker server list for this folder under your Windows user. If the sign-in times out, open that MT5 once and search for the broker.' -ForegroundColor Yellow }
 # Password saving, news and automated trading are off. The connector writes the same file before every sign-in.
 [IO.File]::WriteAllText("$target\config\common.ini", "[Common]`r`nKeepPrivate=0`r`nNewsEnable=0`r`nCertInstall=0`r`n[Experts]`r`nAllowLiveTrading=0`r`nAllowDllImport=0`r`nEnabled=0`r`n", [Text.Encoding]::Unicode)
 [IO.File]::WriteAllText("$target\ANGKOR_SLOT.txt", "This MT5 folder belongs to the Angkor connector. It is emptied after every session. Never sign in here yourself.")

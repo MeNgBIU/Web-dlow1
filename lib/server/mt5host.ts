@@ -4,13 +4,17 @@
 // The investor password is sealed in the browser to a one-time key that lives in the connector's slot process.
 // This server relays the sealed text once, in memory, and can never read it. Sessions ("leases") are memory
 // only, so a restart ends them and members sign in to MT5 again. Run ONE server process.
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { localAuthEnabled, pilotAuthEnabled, type User } from "./auth.ts";
-import { getDb, tx } from "./db.ts";
+import { account, mailEnabled } from "./accounts.ts";
+import { accountsEnabled, localAuthEnabled, memberActive, pilotAuthEnabled, type User } from "./auth.ts";
+import { audit, getDb, tx } from "./db.ts";
+import { toMicro } from "../decimal.ts";
+import { mt5Broker, type ServerRecord } from "../mt5Brokers.ts";
 import { mask } from "./mask.ts";
 import type { RawDeal } from "./pnl.ts";
+import { forget, type Manifest } from "./store.ts";
 
 export const SELF = "self-hosted";
 export const SELF_SIM = "self-hosted-sim"; // simulated connector: kept apart from real data for good
@@ -22,6 +26,7 @@ const RESERVE_MS = 2 * MIN;
 const LOGIN_MS = 230e3;
 const SYNC_MS = 90e3;
 const MAX_SESSION_MS = 8 * 60 * MIN;
+const MAX_ACCOUNTS = 10; // linked accounts per member
 const MAX_BODY = 8_000_000;
 const RELAY_PATH = "/api/mt5-relay";
 
@@ -35,16 +40,20 @@ export class HostError extends Error {
   }
 }
 
-type Server = { key: string; broker: string; server: string; type: string; verified: boolean; zoneVerified: boolean };
+type Server = { key: string; broker: string; server: string; type: "demo" | "real"; verified: boolean; zoneVerified: boolean };
 type Slot = { id: string; state: string; lease: string | null; servers: string[]; keyId?: string; publicKey?: string };
-type Worker = { boot: string; seq: number; seen: number; mode: "live" | "simulated"; slots: Slot[]; servers: Server[] };
+/** What the connector reports about the VPS itself (connector 1.3 and later). */
+export type Resources = { cpu: number; cores: number; ramUsed: number; ramTotal: number; terminals: { slot: string; cpu: number; ram: number }[] };
+type Worker = { boot: string; seq: number; seen: number; started: number; mode: "live" | "simulated"; version: string; slots: Slot[]; servers: Server[]; resources: Resources | null };
 type Lease = {
   id: string;
   user: string;
   server: Server;
   login: string;
+  account: string;
   slot: string;
   keyId: string;
+  month: string;
   state: "reserved" | "connecting" | "live";
   connection: string | null;
   created: number;
@@ -65,7 +74,10 @@ type State = {
   poll: number;
   dirty: boolean;
   wake: () => void;
+  hooks: Hooks;
 };
+/** The sync engine (sync.ts) sets these; this file does not import it. */
+type Hooks = { tick: () => void; verified: (connection: string, month: string) => void; ended: (connection: string) => void };
 
 // Route bundles may each get their own module copy; the state must exist once per process.
 const G = globalThis as unknown as Record<symbol, State>;
@@ -82,7 +94,9 @@ const S: State = (G[Symbol.for("angkor.mt5host")] ??= {
   poll: 0,
   dirty: false,
   wake: () => {},
+  hooks: { tick() {}, verified() {}, ended() {} },
 });
+export const setHooks = (h: Hooks) => void (S.hooks = h);
 
 const CODE = /^[a-z][a-z-]{2,40}$/;
 const codeOf = (v: unknown) => (typeof v === "string" && CODE.test(v) ? v : "worker-error");
@@ -96,12 +110,17 @@ function settings() {
     secret: process.env.ATC_MT5_WORKER_SECRET || "",
     origin: /^https:\/\/[^/]+$/.test(origin) ? origin : "",
     simulated: process.env.ATC_MT5_ALLOW_SIMULATED === "1",
+    realMember: process.env.ATC_MT5_REAL_MEMBER || "", // the one member who sees real-money servers
+    realApproved: process.env.ATC_MT5_REAL_APPROVED === "1", // the owner approved connecting real-money accounts (read-only)
     idle: Math.min(240, Math.max(5, Number(process.env.ATC_MT5_SESSION_MINUTES) || 30)) * MIN,
+    // An idle session goes on syncing in the background until this limit, or until another member needs its slot.
+    background: Math.min(480, Math.max(0, Number(process.env.ATC_MT5_BACKGROUND_MINUTES || 480) || 0)) * MIN,
+    perMember: Math.min(10, Math.max(1, Number(process.env.ATC_MT5_MEMBER_SESSIONS) || 2)),
   };
 }
 
 /** Why a member cannot connect right now, or null when a worker has answered and every gate is met. */
-function blocker(): string | null {
+export function blocker(): string | null {
   const c = settings();
   if (!c.on) return "disabled";
   if (c.secret.length < 32) return "misconfigured";
@@ -110,8 +129,38 @@ function blocker(): string | null {
   if (w.mode === "simulated") return c.simulated ? null : "simulated-refused";
   // Real accounts: HTTPS on a known address, and real sign-in instead of the password-free local test mode.
   if (!c.origin) return "https-required";
-  if (!pilotAuthEnabled() || localAuthEnabled()) return "sign-in-not-ready";
+  if (!(pilotAuthEnabled() || accountsEnabled()) || localAuthEnabled()) return "sign-in-not-ready";
   return null;
+}
+
+/** Demo servers are for every approved member. Real-money servers exist only for the one member the owner named. */
+const sees = (s: Server, user: string | undefined) => s.type === "demo" || (!!user && user === settings().realMember);
+/** Seeing a real-money server is not enough to connect: the owner must also have approved real accounts. */
+const mayUse = (s: Server, user: string | undefined) => sees(s, user) && (s.type === "demo" || settings().realApproved);
+export const realOpen = (user: string | undefined) => !!user && user === settings().realMember && settings().realApproved;
+
+/** Exact server names on which a member has really signed in. */
+function confirmed() {
+  const provider = S.worker?.mode === "live" ? SELF : SELF_SIM;
+  const rows = getDb().prepare("SELECT DISTINCT server, server_type FROM broker_connections WHERE provider = ? AND state = 'verified'").all(provider) as { server: string; server_type: string }[];
+  return new Set(rows.map((r) => r.server_type + "|" + r.server));
+}
+
+/** One registry record for the page. A server counts as confirmed only after a real sign-in on it. */
+function record(s: Server, user: string | undefined, proven: Set<string>): ServerRecord {
+  const b = mt5Broker(s.broker);
+  return {
+    key: s.key,
+    brokerId: b.id,
+    broker: s.broker,
+    logo: b.logo,
+    server: s.server,
+    type: s.type,
+    platform: "MT5",
+    support: !s.verified ? "unverified" : proven.has(s.type + "|" + s.server) ? "confirmed" : "untested",
+    verified: s.verified,
+    free: s.verified && mayUse(s, user) && (!!freeSlot(s.key) || !!roomFor(s.key, user)),
+  };
 }
 
 /** The page that sends a login must be the real site over HTTPS (or this PC, with the simulated worker only). */
@@ -135,8 +184,15 @@ function approved(user: string, server: string, login: string) {
 // ---------- leases ----------
 
 /** End a session. The connector sees the lease missing from the next answer and forgets the account. */
-function release(l: Lease, error: string | null) {
+function release(l: Lease, error: string | null, reason = error || "disconnected") {
   if (!S.leases.delete(l.id)) return;
+  if (l.connection) {
+    const db = getDb();
+    db.prepare("UPDATE broker_connections SET ended = ? WHERE id = ?").run(reason, l.connection);
+    db.prepare("UPDATE worker_leases SET ended = ?, reason = ? WHERE id = ?").run(Date.now(), reason, l.id);
+    audit(l.user, "mt5-session-ended", reason);
+    S.hooks.ended(l.connection);
+  } else if (error) audit(l.user, "mt5-refused", l.server.key + " " + error);
   if (error) S.outcomes.set(l.id, { user: l.user, error, at: Date.now() });
   S.jobs = S.jobs.filter((j) => j.lease !== l.id);
   for (const [id, p] of S.pending)
@@ -149,12 +205,17 @@ function release(l: Lease, error: string | null) {
   S.wake();
 }
 
+/** When an open session ends if nobody looks at it again. */
+function endsAt(l: Lease) {
+  const { idle, background } = settings();
+  return Math.min(l.used + Math.max(idle, background), l.created + MAX_SESSION_MS);
+}
+
 function sweep() {
   const t = Date.now();
-  const { idle } = settings();
   for (const l of [...S.leases.values()]) {
     if (l.state === "reserved" && t - l.created > RESERVE_MS) release(l, "reservation-expired");
-    else if (l.state === "live" && (t - l.used > idle || t - l.created > MAX_SESSION_MS)) release(l, "session-expired");
+    else if (l.state === "live" && t > endsAt(l)) release(l, "session-expired");
   }
   for (const [k, at] of S.nonces) if (at < t) S.nonces.delete(k);
   for (const [k, o] of S.outcomes) if (t - o.at > 15 * MIN) S.outcomes.delete(k);
@@ -189,19 +250,19 @@ function dispatch(l: Lease, job: Record<string, unknown>, ms: number): Promise<R
 // ---------- member API ----------
 
 /** What the Connect dialog needs. Never contains a worker address, path or secret. */
-export function hostConfig() {
+export function hostConfig(user?: string) {
   sweep();
   const reason = blocker();
   const w = S.worker;
   const show = reason === null && w;
+  const proven = show ? confirmed() : new Set<string>();
   return {
     enabled: settings().on,
     ready: reason === null,
     reason,
     simulated: !!show && w.mode === "simulated",
-    servers: show
-      ? w.servers.map((s) => ({ key: s.key, broker: s.broker, server: s.server, type: s.type, verified: s.verified, free: s.verified && !!freeSlot(s.key) }))
-      : [],
+    realOpen: realOpen(user),
+    servers: show ? w.servers.filter((s) => sees(s, user)).map((s) => record(s, user, proven)) : [],
   };
 }
 
@@ -210,29 +271,53 @@ function freeSlot(server: string) {
   return S.worker?.slots.find((s) => s.state === "free" && s.keyId && s.publicKey && !S.usedKeys.has(s.keyId) && !held.has(s.id) && s.servers.includes(server));
 }
 
+/** A session that may make room on this server: the member's own, or one nobody has looked at for the idle time. */
+function roomFor(server: string, user: string | undefined) {
+  const { idle } = settings();
+  const serves = new Set(S.worker?.slots.filter((s) => s.servers.includes(server)).map((s) => s.id));
+  return [...S.leases.values()]
+    .filter((l) => l.state === "live" && serves.has(l.slot) && (l.user === user || Date.now() - l.used > idle))
+    .sort((a, b) => a.used - b.used)[0];
+}
+
 /** Step 1: check every gate and hold one worker slot BEFORE the browser is allowed to send a secret. */
-export function reserve(req: Request, user: User, server: unknown, login: unknown) {
+export function reserve(req: Request, user: User, server: unknown, login: unknown, month: unknown = "") {
   sweep();
   const reason = blocker();
   if (reason) throw new HostError(503, reason);
   if (!originAllowed(req)) throw new HostError(403, "https-required");
   if (typeof login !== "string" || !/^\d{4,12}$/.test(login)) throw new HostError(400, "bad-login");
   const s = S.worker!.servers.find((x) => x.key === server);
-  if (!s || s.type !== "demo" || !s.verified) throw new HostError(400, "unsupported-server");
+  if (!s || !s.verified || !sees(s, user.id)) throw new HostError(400, "unsupported-server");
+  if (!mayUse(s, user.id)) throw new HostError(403, "real-locked");
+  if (mailEnabled() && user.id.startsWith("user-") && !account(user.id)?.email_verified) throw new HostError(403, "email-unverified");
   if (over(S.attempts, user.id, 8, 15 * MIN, true)) throw new HostError(429, "too-many-attempts");
   if (!approved(user.id, s.key, login)) throw new HostError(403, "not-approved");
   if (over(S.failures, pairKey(s.server, login), 3, 60 * MIN, false)) throw new HostError(429, "too-many-attempts");
-  const other = getDb()
-    .prepare("SELECT provider FROM broker_connections WHERE user = ? AND state IN ('creating', 'pending', 'verified') ORDER BY created DESC LIMIT 1")
-    .get(user.id) as { provider: string } | undefined;
-  if (other && !isSelf(other.provider)) throw new HostError(409, "already-connected");
-  for (const l of [...S.leases.values()]) {
-    if (l.user === user.id) release(l, null); // one session per member; a new sign-in replaces the old one
-  }
+  const db = getDb();
+  if (db.prepare("SELECT 1 FROM broker_connections WHERE user = ? AND state IN ('creating', 'pending', 'verified') AND provider NOT IN (?, ?)").get(user.id, SELF, SELF_SIM)) throw new HostError(409, "already-connected");
+  const id = accountKey(user.id, s.server, login);
+  const { n } = db.prepare("SELECT COUNT(*) AS n FROM broker_connections WHERE user = ? AND state = 'verified' AND provider_account <> ?").get(user.id, id) as { n: number };
+  if (n >= MAX_ACCOUNTS) throw new HostError(409, "too-many-accounts");
+  // One worker for each account: an unfinished sign-in and an open session of this same account give way.
+  const mine = () => [...S.leases.values()].filter((l) => l.user === user.id);
+  for (const l of mine()) if (l.state !== "live" || l.account === id) release(l, null, "replaced");
   const slot = freeSlot(s.key);
-  if (!slot) throw new HostError(503, "all-busy");
+  if (!slot) {
+    const room = roomFor(s.key, user.id);
+    if (room) release(room, null, room.user === user.id ? "replaced" : "reclaimed");
+    const held = new Set([...S.leases.values()].map((l) => l.slot));
+    // A slot that nobody holds is being emptied. The page asks again in a moment; that is not a new attempt.
+    if (S.worker!.slots.some((x) => x.servers.includes(s.key) && !held.has(x.id) && x.state !== "error")) {
+      S.attempts.get(user.id)?.pop();
+      throw new HostError(503, "switching");
+    }
+    throw new HostError(503, "all-busy");
+  }
+  const open = mine().sort((x, y) => x.used - y.used);
+  if (open.length >= settings().perMember) release(open[0], null, "replaced");
   const t = Date.now();
-  const lease: Lease = { id: crypto.randomUUID(), user: user.id, server: s, login, slot: slot.id, keyId: slot.keyId!, state: "reserved", connection: null, created: t, used: t };
+  const lease: Lease = { id: crypto.randomUUID(), user: user.id, server: s, login, account: id, month: String(month ?? ""), slot: slot.id, keyId: slot.keyId!, state: "reserved", connection: null, created: t, used: t };
   S.leases.set(lease.id, lease);
   return { lease: lease.id, publicKey: slot.publicKey!, expiresIn: RESERVE_MS / 1000 };
 }
@@ -259,48 +344,63 @@ function accept(l: Lease, r: Result) {
   const currency = String(r.currency || "");
   if (S.leases.get(l.id) !== l) return; // disconnected while signing in
   if (String(r.login) !== l.login || r.server !== l.server.server) return release(l, "identity-mismatch");
-  if (r.demo !== true) return release(l, "not-demo");
+  const kind = r.type ?? (r.demo === true ? "demo" : ""); // connector 1.1 sends only "demo"
+  if (kind !== l.server.type) return release(l, l.server.type === "demo" ? "not-demo" : "not-real");
   if (r.access !== "investor") return release(l, "readonly-unproven");
   if (!/^[A-Z]{3,4}$/.test(currency)) return release(l, "bad-currency");
   l.connection = saveConnection(l, currency);
   l.state = "live";
   l.used = Date.now();
+  getDb().prepare("INSERT INTO worker_leases (id, user, connection_id, slot, server_key, created) VALUES (?, ?, ?, ?, ?, ?)").run(l.id, l.user, l.connection, l.slot, l.server.key, l.created);
+  audit(l.user, "mt5-connected", l.server.key);
+  S.hooks.verified(l.connection, l.month);
 }
 
-/** One row per member and account. The account id is a keyed hash that includes the member, so two members
- *  never share cached deals, and the same login or ticket number on another server never collides. */
+/** Key of the account ids. It has its own file beside the database, so a new worker secret does not turn a linked account
+ *  into a second one. It is not in the database: with it, a short login could be guessed from its hash. */
+let idKey = "";
+function accountIdKey() {
+  if (idKey) return idKey;
+  const db = process.env.ATC_DB_FILE || path.join(process.cwd(), "data", "angkor.db");
+  const fresh = randomBytes(32).toString("hex");
+  if (db === ":memory:") return (idKey = fresh);
+  const file = db + ".account-key";
+  try {
+    writeFileSync(/*turbopackIgnore: true*/ file, fresh, { mode: 0o600, flag: "wx" });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+  }
+  return (idKey = readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim());
+}
+
+/** The account id is a keyed hash that includes the member, so two members never share cached deals, and the same
+ *  login or ticket number on another server never collides. The full login is not stored. */
+function accountKey(user: string, server: string, login: string) {
+  const provider = S.worker?.mode === "live" ? SELF : SELF_SIM;
+  return createHmac("sha256", accountIdKey()).update([provider, user, server, login].join("|")).digest("hex").slice(0, 40);
+}
+
+/** One row per member and account. Signing in again keeps its history; other accounts of the member stay as they are. */
 function saveConnection(l: Lease, currency: string) {
   const db = getDb();
   const provider = S.worker?.mode === "live" ? SELF : SELF_SIM;
-  const account = createHmac("sha256", settings().secret).update([provider, l.user, l.server.server, l.login].join("|")).digest("hex").slice(0, 40);
   const t = Date.now();
   return tx(() => {
-    const rows = db
-      .prepare("SELECT id, provider_account, currency FROM broker_connections WHERE user = ? AND state = 'verified' AND provider IN (?, ?)")
-      .all(l.user, SELF, SELF_SIM) as { id: string; provider_account: string; currency: string }[];
-    let keep = "";
-    for (const c of rows) {
-      if (!keep && c.provider_account === account && c.currency === currency) {
-        keep = c.id;
-        db.prepare("UPDATE broker_connections SET error = NULL, updated = ? WHERE id = ?").run(t, c.id);
-        db.prepare("UPDATE broker_sync SET last_try = 0 WHERE connection_id = ?").run(c.id);
-      } else forget(c.id);
+    const old = db.prepare("SELECT id, currency FROM broker_connections WHERE user = ? AND state = 'verified' AND provider = ? AND provider_account = ?").get(l.user, provider, l.account) as
+      | { id: string; currency: string }
+      | undefined;
+    if (old && old.currency === currency) {
+      db.prepare("UPDATE broker_connections SET error = NULL, ended = NULL, server_key = ?, viewed = ?, updated = ? WHERE id = ?").run(l.server.key, t, t, old.id);
+      return old.id;
     }
-    if (keep) return keep;
+    if (old) forget(old.id); // the same login in another currency is not the same history
     const id = crypto.randomUUID();
     db.prepare(
-      `INSERT INTO broker_connections (id, user, provider, provider_account, transaction_id, broker, server, server_type, state, login_masked, currency, account_type, created, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'demo', 'verified', ?, ?, 'demo', ?, ?)`,
-    ).run(id, l.user, provider, account, l.id, l.server.broker, l.server.server, mask(l.login), currency, t, t);
+      `INSERT INTO broker_connections (id, user, provider, provider_account, transaction_id, broker, server, server_type, state, login_masked, currency, account_type, created, updated, viewed, server_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, l.user, provider, l.account, l.id, l.server.broker, l.server.server, l.server.type, mask(l.login), currency, l.server.type, t, t, t, l.server.key);
     return id;
   });
-}
-
-function forget(connection: string) {
-  const db = getDb();
-  db.prepare("DELETE FROM broker_deals WHERE connection_id = ?").run(connection);
-  db.prepare("DELETE FROM broker_sync WHERE connection_id = ?").run(connection);
-  db.prepare("UPDATE broker_connections SET state = 'disconnected', error = NULL, updated = ? WHERE id = ?").run(Date.now(), connection);
 }
 
 /** Progress of the member's own sign-in attempt. */
@@ -327,10 +427,55 @@ export function touch(connection: string, user: string) {
   if (l) l.used = Date.now();
 }
 
-/** Disconnect: end every session of this member, cancel queued work and delete cached history. */
-export function disconnectSelf(user: string, connection?: string) {
-  for (const l of [...S.leases.values()]) if (l.user === user) release(l, null);
-  if (connection) tx(() => forget(connection));
+/** Disconnect one account: its session ends now, its history stays. */
+export function endSession(user: string, connection: string) {
+  for (const l of [...S.leases.values()]) if (l.user === user && l.connection === connection) release(l, null);
+  getDb().prepare("UPDATE broker_connections SET ended = 'disconnected' WHERE id = ? AND user = ?").run(connection, user);
+}
+/** Delete one account: session, waiting jobs and stored history. */
+export function removeAccount(user: string, connection: string) {
+  endSession(user, connection);
+  tx(() => forget(connection));
+  audit(user, "mt5-account-deleted");
+}
+/** Stop a sign-in that has not finished. Open sessions go on. */
+export function cancelSignIn(user: string) {
+  for (const l of [...S.leases.values()]) if (l.user === user && l.state !== "live") release(l, null);
+}
+/** End every session of a member, for example when the owner disables the account. */
+export function endAllSessions(user: string, reason: string) {
+  for (const l of [...S.leases.values()]) if (l.user === user) release(l, null, reason);
+}
+
+export const signingIn = (user: string, account: string | null) => [...S.leases.values()].some((l) => l.user === user && l.account === account && l.state !== "live");
+export const liveLeases = () =>
+  [...S.leases.values()].filter((l) => l.state === "live" && l.connection).map((l) => ({ connection: l.connection!, user: l.user, slot: l.slot, used: l.used, created: l.created, ends: endsAt(l) }));
+/** Does the connector still offer this server to this member? Null while it is offline. */
+export const offers = (key: string | null, user: string) => (blocker() ? null : !!S.worker?.servers.some((s) => s.key === key && s.verified && mayUse(s, user)));
+
+/** For the owner's admin page. No login, address, path or secret. */
+export function workerState() {
+  sweep();
+  const w = S.worker;
+  return {
+    enabled: settings().on,
+    online: !!w && Date.now() - w.seen <= ONLINE_MS,
+    reason: blocker(),
+    seen: w?.seen ?? null,
+    started: w?.started ?? null,
+    mode: w?.mode ?? null,
+    version: w?.version ?? null,
+    resources: w?.resources ?? null,
+    slots: (w?.slots || []).map((s) => ({ id: s.id, state: s.state, servers: s.servers })),
+    servers: w?.servers || [],
+    sessions: [...S.leases.values()].map((l) => ({ id: l.id, user: l.user, server: l.server.key, slot: l.slot, state: l.state, used: l.used, ends: l.state === "live" ? endsAt(l) : l.created + RESERVE_MS })),
+  };
+}
+/** Admin: end one session by its id. The member can sign in again. */
+export function endLease(id: string) {
+  const l = S.leases.get(id);
+  if (l) release(l, "ended-by-admin");
+  return !!l;
 }
 
 const NUMBER = /^-?\d{1,12}(\.\d+)?$/;
@@ -342,6 +487,14 @@ export async function selfDeals(c: { id: string; user: string; currency: string 
   if (!l) throw new HostError(409, "session-expired");
   const reason = blocker();
   if (reason) throw new HostError(503, reason);
+  if (!memberActive(l.user)) {
+    release(l, "session-expired"); // the website account was disabled or revoked
+    throw new HostError(403, "session-expired");
+  }
+  if (!approved(l.user, l.server.key, l.login)) {
+    release(l, "not-approved"); // the owner took the approval back while the session was open
+    throw new HostError(403, "not-approved");
+  }
   if ([...S.pending.values()].filter((p) => p.lease === l.id).length >= 3) throw new HostError(429, "busy");
   const r = await dispatch(l, { type: "sync", start: Math.floor(start / 1000), end: Math.floor(end / 1000) }, SYNC_MS);
   if (S.leases.get(l.id) !== l) throw new HostError(409, "cancelled");
@@ -355,12 +508,11 @@ export async function selfDeals(c: { id: string; user: string; currency: string 
     throw new HostError(502, "identity-mismatch");
   }
   if (!Array.isArray(r.deals)) throw new HostError(502, "worker-error");
-  let missing = 0;
-  const deals = r.deals.map((d: any): RawDeal => {
+  const deals = r.deals.map((d: any): RawDeal & { missing: boolean } => {
     const fields = [d?.profit, d?.commission, d?.swap, d?.fee];
     if (!/^\d{1,20}$/.test(d?.ticket) || !Number.isInteger(d.time) || typeof d.type !== "string" || !NUMBER.test(d.profit)) throw new HostError(502, "worker-error");
     if (fields.some((x) => x !== null && !NUMBER.test(x))) throw new HostError(502, "worker-error");
-    if (fields.some((x) => x === null)) missing++;
+    if (d.open_cost !== undefined && !NUMBER.test(d.open_cost)) throw new HostError(502, "worker-error");
     return {
       id: d.ticket,
       time: new Date(d.time * 1000).toISOString(),
@@ -371,9 +523,38 @@ export async function selfDeals(c: { id: string; user: string; currency: string 
       commission: d.commission ?? 0,
       swap: d.swap ?? 0,
       fee: d.fee ?? 0,
+      entry: Number.isInteger(d.entry) ? d.entry : undefined,
+      position: /^\d{1,20}$/.test(d.position) ? d.position : undefined,
+      openCost: d.open_cost,
+      missing: fields.some((x) => x === null),
     };
   });
-  return { deals, complete: r.complete === true, notes: { missingCosts: missing, zoneVerified: l.server.zoneVerified } };
+  return {
+    deals,
+    complete: r.complete === true,
+    snapshot: snapshot(r.account),
+    manifest: r.complete === true ? manifest(r.months) : null,
+    // balanced: the whole account history adds up to the balance MT5 shows (checked in the connector).
+    notes: { zoneVerified: l.server.zoneVerified && r.clock !== "mismatch", balanced: typeof r.balanced === "boolean" ? r.balanced : null },
+  };
+}
+
+/** Balance, equity, floating P&L and credit at the moment of the sync (connector 1.3 and later). */
+function snapshot(a: any) {
+  const values = [a?.balance, a?.equity, a?.profit, a?.credit];
+  if (!values.every((x) => typeof x === "string" && NUMBER.test(x))) return null;
+  const [balance, equity, floating, credit] = values.map(toMicro);
+  return { balance, equity, floating, credit };
+}
+/** Deals and sum of every month the broker has (connector 1.3 and later), in micro-units like the stored deals. */
+function manifest(m: any): Manifest | null {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  const out: Manifest = {};
+  for (const [k, v] of Object.entries(m) as [string, any][]) {
+    if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(k) || !Number.isInteger(v?.[0]) || !NUMBER.test(v[1])) return null;
+    out[k] = [v[0], String(toMicro(v[1]))];
+  }
+  return out;
 }
 
 // ---------- connector channel ----------
@@ -397,12 +578,24 @@ function parseWorker(b: any): Worker | null {
   if (b.slots.length > 50 || b.servers.length > 100) return null;
   const servers: Server[] = [];
   for (const s of b.servers)
-    if (str(s?.key) && str(s.broker) && str(s.server)) servers.push({ key: s.key, broker: s.broker, server: s.server, type: String(s.type), verified: s.verified === true, zoneVerified: s.zoneVerified === true });
+    if (str(s?.key) && str(s.broker) && str(s.server) && (s.type === "demo" || s.type === "real")) servers.push({ key: s.key, broker: s.broker, server: s.server, type: s.type, verified: s.verified === true, zoneVerified: s.zoneVerified === true });
   const slots: Slot[] = [];
   for (const s of b.slots)
     if (str(s?.id) && Array.isArray(s.servers))
       slots.push({ id: s.id, state: String(s.state), lease: str(s.lease), servers: s.servers.map(String), keyId: str(s.keyId) ?? undefined, publicKey: str(s.publicKey, 800) ?? undefined });
-  return { boot: b.boot, seq: b.seq, mode: b.mode, seen: Date.now(), slots, servers };
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const r = b.resources;
+  const resources: Resources | null = r && n(r.ramTotal) ? { cpu: n(r.cpu), cores: n(r.cores), ramUsed: n(r.ramUsed), ramTotal: n(r.ramTotal), terminals: (Array.isArray(r.terminals) ? r.terminals.slice(0, 50) : []).map((x: any) => ({ slot: String(x?.slot).slice(0, 20), cpu: n(x?.cpu), ram: n(x?.ram) })) } : null;
+  return { boot: b.boot, seq: b.seq, mode: b.mode, seen: Date.now(), started: Date.now(), version: str(b.version, 20) ?? "before 1.3", slots, servers, resources };
+}
+
+/** The verified server list, kept so the site can name a server while the connector is away. */
+function remember(w: Worker) {
+  const put = getDb().prepare(
+    `INSERT INTO broker_servers VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (mode, key) DO UPDATE SET broker = excluded.broker, server = excluded.server, type = excluded.type,
+       verified = excluded.verified, zone_verified = excluded.zone_verified, seen = excluded.seen`,
+  );
+  tx(() => w.servers.forEach((s) => put.run(w.mode, s.key, s.broker, s.server, s.type, s.verified ? 1 : 0, s.zoneVerified ? 1 : 0, w.seen)));
 }
 
 /** POST /api/mt5-relay: heartbeat, results in, jobs out (long poll up to 20 s). */
@@ -432,6 +625,8 @@ export async function relay(req: Request): Promise<Response> {
     p.done(r);
   }
   await Promise.resolve(); // let accept() mark a new session live before the snapshot is compared
+  if (!old || old.boot !== w.boot) remember(w);
+  else w.started = old.started;
   if (!old || old.boot !== w.boot || w.seq > old.seq) {
     S.worker = w;
     for (const l of [...S.leases.values()]) {
@@ -441,6 +636,7 @@ export async function relay(req: Request): Promise<Response> {
     for (const [k, at] of S.usedKeys) if (!offered.has(k) || Date.now() - at > LOGIN_MS) S.usedKeys.delete(k);
   } else old.seen = Date.now();
   sweep();
+  S.hooks.tick();
   let jobs: Record<string, unknown>[] = [];
   if (body.wait > 0) {
     const mine = ++S.poll;

@@ -1,8 +1,10 @@
 "use client";
-import { Check, Cloud, Download, ExternalLink, Laptop, Leaf, Moon, PlugZap, Search, ShieldCheck, Sun } from "lucide-react";
+import { Check, Cloud, Download, ExternalLink, Laptop, PlugZap, Search, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { bridge, type Session } from "@/lib/data";
+import { BRAND } from "@/lib/brand";
+import { bridge, sessionOf, type Session } from "@/lib/data";
 import { THEMES, type ThemeId } from "@/lib/themes";
+import Accounts from "./Accounts";
 import SelfConnect from "./SelfConnect";
 import { Modal, type T } from "./ui";
 
@@ -10,25 +12,37 @@ import { Modal, type T } from "./ui";
  * Read-only MT5 connection, three separate ways: the owner's self-hosted MT5 server (no install),
  * MetaApi's hosted page, or the same-PC Windows bridge on 127.0.0.1:18741 (its code stays in this tab's memory).
  */
-export function Connect({ t, session, reconnect, close, set }: { t: T; session: Session | null; reconnect?: boolean; close: () => void; set: (s: Session | null) => void }) {
+export function Connect({ t, session, reconnect, close, set }: { t: T; session: Session | null; reconnect?: boolean; close: () => void; set: (s: Session | null, keepOpen?: boolean) => void }) {
+  return (
+    <Modal title={t("ភ្ជាប់ MetaTrader 5", "Connect MetaTrader 5")} close={close}>
+      <ConnectForm t={t} session={session} reconnect={reconnect} set={set} />
+    </Modal>
+  );
+}
+
+/** The same contents without the dialog, for the accounts page. */
+export function ConnectForm({ t, session, reconnect, set }: { t: T; session: Session | null; reconnect?: boolean; set: (s: Session | null, keepOpen?: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [method, setMethod] = useState<"self" | "cloud" | "bridge">("self");
   const self = session?.provider === "self-hosted";
   return (
-    <Modal title={t("ភ្ជាប់ MetaTrader 5", "Connect MetaTrader 5")} close={close}>
-      {session ? (
+    <>
+      {session && self ? (
+        <Accounts t={t} session={session} set={set} start={reconnect ? session.id : undefined} />
+      ) : session ? (
         <>
           <p>
             {[session.broker, session.server].filter(Boolean).join(" · ")}
             {session.broker && <br />}
             {session.account} · {session.currency}
           </p>
+          {session.real && <p className="warning flat">LIVE — {t("គណនីលុយពិត អានតែប៉ុណ្ណោះ", "real-money account, read only")}</p>}
           {session.simulated && <p className="warning flat">SIMULATED — {t("ទិន្នន័យសាកល្បង", "test data, not a real broker")}</p>}
-          <small>{self ? t("តាមរយៈម៉ាស៊ីន MT5 របស់គេហទំព័រ · អានតែប៉ុណ្ណោះ", "Via the site's own MT5 server · read only") : session.kind === "cloud" ? t("តាមរយៈ MetaApi · អានតែប៉ុណ្ណោះ", "Via MetaApi · read only") : t("តាមរយៈ Windows Bridge · អានតែប៉ុណ្ណោះ", "Via Windows bridge · read only")}</small>
+          <small>{session.kind === "cloud" ? t("តាមរយៈ MetaApi · អានតែប៉ុណ្ណោះ", "Via MetaApi · read only") : t("តាមរយៈ Windows Bridge · អានតែប៉ុណ្ណោះ", "Via Windows bridge · read only")}</small>
           {error && <small className="neg">{error}</small>}
           <button
-            className={reconnect ? "outline" : "primary"}
+            className="primary"
             disabled={busy}
             onClick={async () => {
               if (session.kind === "cloud") {
@@ -43,7 +57,6 @@ export function Connect({ t, session, reconnect, close, set }: { t: T; session: 
           >
             {t("ផ្តាច់ការភ្ជាប់", "Disconnect")}
           </button>
-          {self && reconnect && <SelfConnect t={t} set={set} others={null} />}
         </>
       ) : (
         <>
@@ -96,7 +109,7 @@ export function Connect({ t, session, reconnect, close, set }: { t: T; session: 
               )}
             </li>
           </ol>
-          <a className="outline" href="/Angkor-MT5-Bridge.zip" download>
+          <a className="outline" href="/Angkor-MT5-Bridge.zip" download={BRAND + "-MT5-Bridge.zip"}>
             <Download size={17} /> Windows Bridge (.zip)
           </a>
           <form
@@ -143,7 +156,7 @@ export function Connect({ t, session, reconnect, close, set }: { t: T; session: 
           )}
         </>
       )}
-    </Modal>
+    </>
   );
 }
 
@@ -233,7 +246,7 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
       const j = await r.json();
       if (!r.ok) throw Error(j.error);
       const c = j.connection;
-      if (c.state === "verified") return set({ kind: "cloud", token: "", account: c.account, currency: c.currency, broker: c.broker, server: c.server });
+      if (c.state === "verified") return set(sessionOf(c));
       if (c.state === "blocked")
         return setError(
           t(
@@ -345,8 +358,8 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
       <p className="hint">
         <ShieldCheck size={19} />
         {t(
-          "អ្នកនឹងបន្តទៅ MetaApi (metaapi.cloud) ដែលជាសេវាភាគីទីបី ដើម្បីបញ្ចូល MT5 Login និង Investor Password (អានតែប៉ុណ្ណោះ)។ កុំបញ្ចូល Master Password។ Angkor ទទួលបាន៖ ឈ្មោះ Broker, Server, លេខគណនី (បិទមុខ), រូបិយប័ណ្ណ, ប្រវត្តិប្រតិបត្តិការ និងតម្លៃ។ Angkor មិនដែលជួញដូរជំនួសអ្នកទេ។",
-          "You will continue on MetaApi (metaapi.cloud), a third-party service, to enter your MT5 login and investor (read-only) password. Never enter your master password. Angkor receives: broker, server, masked account number, currency, trade history and prices. Angkor never trades for you.",
+          `អ្នកនឹងបន្តទៅ MetaApi (metaapi.cloud) ដែលជាសេវាភាគីទីបី ដើម្បីបញ្ចូល MT5 Login និង Investor Password (អានតែប៉ុណ្ណោះ)។ កុំបញ្ចូល Master Password។ ${BRAND} ទទួលបាន៖ ឈ្មោះ Broker, Server, លេខគណនី (បិទមុខ), រូបិយប័ណ្ណ, ប្រវត្តិប្រតិបត្តិការ និងតម្លៃ។ ${BRAND} មិនដែលជួញដូរជំនួសអ្នកទេ។`,
+          `You will continue on MetaApi (metaapi.cloud), a third-party service, to enter your MT5 login and investor (read-only) password. Never enter your master password. ${BRAND} receives: broker, server, masked account number, currency, trade history and prices. ${BRAND} never trades for you.`,
         )}
       </p>
       <label className="check">
@@ -362,15 +375,9 @@ function CloudConnect({ t, set, useBridge }: { t: T; set: (s: Session | null) =>
   );
 }
 
-export function ThemeIcon({ id }: { id: ThemeId }) {
-  const Icon = id === "light" ? Sun : id === "midnight" ? Moon : Leaf;
-  return <Icon size={20} />;
-}
-
 /** Theme picker with miniature charts and a selected check. */
-export function Appearance({ t, id, choose, close }: { t: T; id: ThemeId; choose: (id: ThemeId) => void; close: () => void }) {
+export function Themes({ t, id, choose }: { t: T; id: ThemeId; choose: (id: ThemeId) => void }) {
   return (
-    <Modal title={t("រូបរាង និងពណ៌", "Appearance")} close={close}>
       <div className="themes">
         {(Object.keys(THEMES) as ThemeId[]).map((k) => {
           const th = THEMES[k];
@@ -406,7 +413,5 @@ export function Appearance({ t, id, choose, close }: { t: T; id: ThemeId; choose
           );
         })}
       </div>
-      <small>{t("ជម្រើសពណ៌ត្រូវបានរក្សាទុកក្នុង Browser នេះ។", "Your browser will remember this theme.")}</small>
-    </Modal>
   );
 }

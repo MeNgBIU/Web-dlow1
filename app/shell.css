@@ -1,0 +1,383 @@
+/* The frame of every page: wordmark, top bar, side menu (computer), tab bar (phone), page area. */
+.app {
+  --nav: 236px;
+  --height: 64px;
+  --gutter: 16px;
+  --watch: 320px;
+  background: var(--shell);
+  height: 100dvh;
+  color: var(--text);
+  grid-template: var(--height) minmax(0, 1fr) / var(--nav) minmax(0, 1fr);
+  display: grid;
+  overflow: hidden;
+}
+.brand {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  color: var(--text);
+  align-items: center;
+  min-width: 0;
+  padding: 0 24px;
+  display: flex;
+}
+.brand b {
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  font-size: var(--t22);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.kh .brand b {
+  letter-spacing: -0.03em;
+}
+.brand:focus-visible {
+  outline-offset: -6px;
+  border-radius: 14px;
+}
+.topbar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 24px;
+  display: flex;
+}
+.topbar h1 {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.searchbox {
+  background: var(--soft);
+  width: 232px;
+  height: 40px;
+  color: var(--muted);
+  white-space: nowrap;
+  border-radius: var(--rc);
+  justify-content: flex-start;
+  padding: 0 10px 0 12px;
+  font-size: var(--t14);
+}
+.searchbox:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.lang {
+  color: var(--icon);
+  white-space: nowrap;
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.lang:hover {
+  background: var(--hover);
+  color: var(--focus);
+}
+.lang img {
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 50%;
+}
+.mt5chip {
+  background: var(--soft);
+  color: var(--text);
+  white-space: nowrap;
+  border-radius: var(--rc);
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--t14);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+}
+.mt5chip:hover {
+  background: var(--hover);
+  color: var(--focus);
+}
+.topbar .primary {
+  min-height: 40px;
+  font-size: var(--t14);
+}
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  scrollbar-width: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 12px;
+  display: flex;
+  overflow: hidden auto;
+}
+.sidebar small {
+  color: var(--muted);
+  white-space: nowrap;
+  padding: 16px 12px 4px;
+  font-size: var(--t12);
+  font-weight: 500;
+}
+.sidebar :is(a, button) {
+  color: var(--icon);
+  white-space: nowrap;
+  border-radius: var(--rc);
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: var(--t15);
+  font-weight: 500;
+  display: flex;
+}
+.sidebar :is(a, button):hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sidebar a.active {
+  background: var(--tint);
+  color: var(--focus);
+  font-weight: 600;
+}
+.sidebar a.active svg {
+  stroke-width: 2.2px;
+}
+.sidebar nav {
+  flex-direction: column;
+  gap: 2px;
+  display: flex;
+}
+.fold.app {
+  --nav: 68px;
+}
+.fold .brand {
+  justify-content: center;
+  padding: 0;
+}
+/* Folded: the name does not fit, so its first letter stands for it. The full name stays for screen readers. */
+.fold .brand b {
+  font-size: 0;
+}
+.fold .brand b:first-letter {
+  font-size: 1.6rem;
+}
+.fold .sidebar span {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+.fold .sidebar small {
+  border-top: 1px solid var(--line);
+  margin: 8px 10px 6px;
+  padding: 0;
+  font-size: 0;
+}
+.fold .sidebar :is(a, button) {
+  justify-content: center;
+  padding: 0;
+}
+.content,
+.workspace,
+.plotcol,
+.tv {
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.scrollpage {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  scroll-behavior: smooth;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.inner {
+  max-width: 1280px;
+  margin: auto;
+  padding: 24px 24px 48px;
+  animation: atc-page var(--slow) var(--ease);
+}
+@keyframes atc-page {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.tabbar,
+.veil,
+.short {
+  display: none;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app,
+  .fold.app {
+    --nav: 68px;
+  }
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .brand b {
+    font-size: 0;
+  }
+  .brand b:first-letter {
+    font-size: 1.6rem;
+  }
+  .sidebar span {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    position: absolute;
+    overflow: hidden;
+  }
+  .sidebar small {
+    border-top: 1px solid var(--line);
+    margin: 8px 10px 6px;
+    padding: 0;
+    font-size: 0;
+  }
+  .sidebar :is(a, button) {
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar .collapse {
+    display: none;
+  }
+  .searchbox {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .searchbox :is(span, kbd) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .app,
+  .fold.app {
+    --height: 56px;
+    --gutter: 8px;
+    --r: 14px;
+    grid-template: var(--height) minmax(0, 1fr) auto / auto minmax(0, 1fr);
+  }
+  .brand {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 0 16px;
+  }
+  .brand b {
+    font-size: 1.25rem;
+  }
+  /* The start page shows the name. The other pages show where you are, like an app. */
+  .app:not(.home) .brand {
+    display: none;
+  }
+  .app:not(.home) .topbar {
+    grid-column: 1 / -1;
+  }
+  .topbar h1 {
+    letter-spacing: -0.02em;
+    font-size: var(--t16);
+  }
+  .home .topbar h1 {
+    clip-path: inset(50%);
+    position: absolute;
+  }
+  .topbar {
+    gap: 4px;
+    padding: 0 8px 0 16px;
+  }
+  .sidebar,
+  .searchbox,
+  .topbar .wide {
+    display: none;
+  }
+  .topbar .primary {
+    min-height: 40px;
+    padding: 0 12px;
+  }
+  .mt5chip {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  .lang {
+    min-height: 44px;
+  }
+  .content {
+    grid-column: 1 / -1;
+  }
+  .inner {
+    --edge: 16px;
+    padding: 16px var(--edge) 32px;
+  }
+  .tabbar {
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    grid-column: 1 / -1;
+    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+    display: flex;
+  }
+  .tabbar > * {
+    color: var(--muted);
+    border-radius: 12px;
+    flex-direction: column;
+    flex: 1 1 0;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 54px;
+    font-size: var(--t12);
+    font-weight: 500;
+    line-height: 1.5;
+    display: flex;
+  }
+  .tabbar svg {
+    border-radius: 99px;
+    width: 46px;
+    height: 26px;
+    padding: 2px 0;
+    transition: background-color var(--slow);
+  }
+  .tabbar .active {
+    color: var(--focus);
+    font-weight: 600;
+  }
+  .tabbar .active svg {
+    background: var(--tint);
+    stroke-width: 2.2px;
+  }
+}
+@media (max-width: 374px) {
+  .topbar {
+    padding-left: 12px;
+  }
+  .brand {
+    padding-left: 12px;
+  }
+  .inner {
+    --edge: 12px;
+  }
+}
+@media (max-height: 520px) and (max-width: 950px) {
+  .app {
+    --height: 46px;
+  }
+  .tabbar > * {
+    min-height: 40px;
+  }
+  .tabbar span {
+    display: none;
+  }
+}

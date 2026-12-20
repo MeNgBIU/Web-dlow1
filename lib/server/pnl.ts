@@ -17,7 +17,7 @@ export const INCLUDED_TYPES = new Set([
 /** Ledger movements that are correctly left out of trading P&L. Anything else left out is flagged to the member. */
 export const FUNDING_TYPES = new Set(["DEAL_TYPE_BALANCE", "DEAL_TYPE_CREDIT", "DEAL_TYPE_BONUS"]);
 
-export type RawDeal = { id: string; type: string; symbol?: string; time: string; volume?: number; profit?: number | string; commission?: number | string; swap?: number | string; fee?: number | string };
+export type RawDeal = { id: string; type: string; symbol?: string; time: string; volume?: number; profit?: number | string; commission?: number | string; swap?: number | string; fee?: number | string; entry?: number; entryType?: string; position?: string; positionId?: string; openCost?: string };
 export type NormalDeal = {
   ticket: string;
   timeUtc: number;
@@ -31,7 +31,11 @@ export type NormalDeal = {
   swap: bigint;
   fee: bigint;
   net: bigint;
+  entry?: number; // 0 in, 1 out, 2 in and out, 3 closed by another position
+  position?: string;
+  openCost?: bigint; // this closing deal's share of what the position cost to open; already booked, so never added to net
 };
+const ENTRY = ["DEAL_ENTRY_IN", "DEAL_ENTRY_OUT", "DEAL_ENTRY_INOUT", "DEAL_ENTRY_OUT_BY"];
 
 export function normalize(d: RawDeal): NormalDeal | null {
   const t = Date.parse(d.time);
@@ -54,6 +58,9 @@ export function normalize(d: RawDeal): NormalDeal | null {
     swap,
     fee,
     net: included ? profit + commission + swap + fee : 0n,
+    entry: d.entry ?? (ENTRY.includes(d.entryType || "") ? ENTRY.indexOf(d.entryType!) : undefined),
+    position: d.position ?? d.positionId,
+    openCost: toMicro(d.openCost ?? 0),
   };
 }
 

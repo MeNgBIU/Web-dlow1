@@ -4,4 +4,4 @@ This package contains no order, position-modification or money-movement calls. t
 fails if a trading call is ever added.
 """
 
-VERSION = "1.0.0"
+VERSION = "1.3.1"

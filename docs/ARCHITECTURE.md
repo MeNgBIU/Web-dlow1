@@ -21,19 +21,24 @@ The audit used Node 24.16.0 and Python 3.13.17.
 
 ## Frontend
 
-- `app/page.tsx` renders `components/App.tsx`. It is one client app with hash routes: `#chart`, `#lessons`, `#news`,
-  `#calendar`, `#brokers`.
+- `app/page.tsx` renders `components/App.tsx`. It is one client app with hash routes (`ROUTES` in `lib/data.ts`):
+  `#dashboard`, `#chart`, `#news`, `#economy`, `#calendar`, `#history`, `#analytics`, `#accounts`, `#lessons`, `#brokers`, `#settings`.
 - Text is written inline as `t(km, en)`. The three themes are Light Blue, Midnight Blue and Emerald.
 - Browser preferences are in localStorage under `atc:*`.
-- `app/globals.css`, `responsive.css`, `sections.css` and `brokers.css` come from the reference. New styles go in
-  `app/phase2.css`.
+- Style sheets: map in `FRONTEND_REDESIGN_V2.md`, part 4. Colours and sizes are variables in `app/globals.css`.
+- Sign-in, account and admin pages are made by the server (`lib/server/html.ts`, own styles, no script). They read the language and the
+  theme from the cookies `atc_lang` and `atc_theme`.
 
 | Component | Role |
 |---|---|
 | `Chart.tsx`, `Watch.tsx` | Chart engine view, watchlist, symbol picker, TradingView widget |
-| `Connect.tsx`, `SelfConnect.tsx` | The three MT5 connection methods, theme dialog |
-| `Calendar.tsx` | P&L calendar, manual and MT5 |
-| `EconCalendar.tsx`, `Sections.tsx` | Economic calendar, news |
+| `Dashboard.tsx`, `PnlChart.tsx`, `Upcoming.tsx` | Start page, P&L chart, next events |
+| `History.tsx`, `Analytics.tsx` | The other two tabs of the P&L Calendar |
+| `AccountsPage.tsx`, `Preferences.tsx` | MT5 accounts page, settings page |
+| `Connect.tsx`, `SelfConnect.tsx` | The three MT5 connection methods, theme choice |
+| `Calendar.tsx`, `Analytics.tsx`, `Accounts.tsx` | P&L calendar, manual and MT5; status, analytics, weeks; linked accounts |
+| `News.tsx`, `EconCalendar.tsx`, `Sections.tsx` | News, economic calendar, and the page that switches between them |
+| `Parts.tsx` | Shared parts: segments, filter panel, folds, Khmer dates. Their logic is in `lib/pnlView.ts` and `lib/newsView.ts` |
 | `Lessons.tsx`, `Brokers.tsx` | Lessons and upload, broker page |
 
 ## API
@@ -46,17 +51,25 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `/api/lessons`, `/api/lessons/progress`, `/api/uploads`, `/api/uploads/[id]`, `/api/media/[key]` | Lessons, resumable upload, playback |
 | `/api/broker/[action]`, `/api/broker/mt5/[route]` | Broker connection and MT5 data |
 | `/api/mt5/[action]`, `/api/mt5-relay` | Self-hosted MT5, connector relay |
-| `/signin-with-chatgpt` | Local test sign-in or pilot sign-in |
+| `/account/...` | Website accounts: register, sign in, profile, password, email links (server-rendered) |
+| `/admin` | Owner's overview: members, sessions, queue, VPS (admin only, server-rendered) |
+| `/signin-with-chatgpt` | Local test sign-in, access code, or redirect to `/account/login` |
 
-Writes need the `X-Angkor` header and the same origin. The session is an HMAC-signed, HttpOnly, SameSite=Lax cookie.
+Writes need the `X-Angkor` header and the same origin. The session is an HttpOnly,
+SameSite=Lax cookie: a random token stored as a hash for accounts, HMAC-signed data for pilot and test members.
 
 ## Server code and data
 
-- `lib/server/db.ts` opens SQLite in WAL mode and runs additive migrations tracked by `PRAGMA user_version` (now 4).
+- `lib/server/db.ts` opens SQLite in WAL mode and runs additive migrations tracked by `PRAGMA user_version` (now 5).
 - Tables: `meta`, `entries`, `brokers`, `lessons`, `uploads`, `lesson_progress`, `econ_events`, `econ_sync`, `econ_obs`,
-  `broker_connections`, `broker_deals`, `broker_sync`, `pilot_users`.
+  `broker_connections`, `broker_deals`, `broker_sync`, `pilot_users`; since version 5 also `users`, `user_sessions`,
+  `user_tokens`, `broker_registry`, `broker_servers`, `daily_pnl`, `account_snapshots`, `sync_jobs`, `sync_history`,
+  `worker_leases`, `audit_events`.
+- Hybrid sync (`lib/server/sync.ts`, `store.ts`, `mt5host.ts`): see `HYBRID_SYNC_ARCHITECTURE.md`.
 - Money uses BigInt micro-units (`lib/decimal.ts`). Days follow Cambodia time, UTC+7 (`lib/time.ts`).
-- `data/` is ignored by git. A backup must include `angkor.db-wal`, because recent data can be only there.
+- `data/` is ignored by git. Recent data can be only in `angkor.db-wal`, so do not copy `angkor.db` by hand.
+  `scripts/backup.mjs` makes a consistent copy while the site is running (see `README.md`).
+- A source in `lib/server/econ.ts` that returns no current events is treated as failed, so stored events are kept.
 
 ## Limits
 

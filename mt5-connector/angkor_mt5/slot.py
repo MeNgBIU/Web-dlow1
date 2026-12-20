@@ -23,10 +23,14 @@ def run(pipe, mode, path, root, evidence_wait):
     while True:
         try:
             job = pipe.recv()
-        except (EOFError, OSError):
+        except (EOFError, OSError, KeyboardInterrupt):
+            # The supervisor is gone (stopped, crashed or killed): forget the member's account now, not at the next start.
+            if folder.locked:
+                reader.close()
             return
         try:
             if job["op"] == "prepare":
+                folder.lock()  # an older connector may still be closing this slot's terminal
                 reader.close()
                 box = Box()
                 reply = {"keyId": box.id, "publicKey": box.public}
@@ -35,7 +39,7 @@ def run(pipe, mode, path, root, evidence_wait):
                     raise Refused("sealed-invalid")
                 password, box = box.open(job["sealed"], job["lease"]), None
                 try:
-                    reply = reader.login(job["login"], job["server"], password, job["zone"])
+                    reply = reader.login(job["login"], job["server"], password, job["zone"], job["kind"])
                 finally:
                     del password  # Python cannot wipe a string; the process keeps no reference to it
             elif job["op"] == "sync":

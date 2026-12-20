@@ -1,0 +1,323 @@
+// The screens in a real browser: production build + simulated MT5 connector + headless Chrome or Edge.
+// Invented accounts, its own temporary database, no feed from outside. A pass here is NOT evidence of a broker connection.
+// Run: npm run build && npm run test:ui
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { chrome, launch, sleep } from "./browser.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const PORT = "3108";
+const BASE = "http://127.0.0.1:" + PORT;
+const PAGES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings"];
+const WIDTHS = [360, 390, 430, 768, 1024, 1440];
+const dir = mkdtempSync(path.join(tmpdir(), "atc-ui-site-"));
+const skip = chrome ? false : "Chrome or Edge is not installed (set ATC_CHROME)";
+let site;
+let browser;
+let logs = "";
+let owner = "";
+
+/** Anything wider than the window that nothing scrolls or clips (a control may not be clipped either), plus the page itself moving sideways. */
+const SIDEWAYS = `(() => {
+  const root = document.querySelector(".scrollpage") || document.documentElement;
+  const loose = [...document.querySelectorAll("body *")].filter((e) => {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || r.right <= innerWidth + 1 || e.closest("svg, iframe, .quiet")) return false;
+    for (let p = e.parentElement; p && !p.matches(".scrollpage, .app, body"); p = p.parentElement) if ((e.matches("button, a, input, select") ? /auto|scroll/ : /auto|scroll|hidden|clip/).test(getComputedStyle(p).overflowX)) return false;
+    return getComputedStyle(e).visibility !== "hidden";
+  });
+  return [root.scrollWidth > root.clientWidth ? "page " + (root.scrollWidth - root.clientWidth) : "", ...loose.slice(0, 3).map((e) => e.tagName + "." + e.className)].filter(Boolean);
+})()`;
+/** Buttons and links a thumb has to hit that are smaller than 40 px in one direction. Links inside a sentence and TradingView's own credit line do not count. */
+const SMALL = `[...document.querySelectorAll(".content button, .content a, .topbar button, .topbar a, .tabbar button, .tabbar a")].filter((e) => {
+  const r = e.getBoundingClientRect();
+  return r.width && r.height && !e.closest("p, .quiet, .tvlink") && (r.height < 40 || r.width < 24) && getComputedStyle(e).visibility !== "hidden";
+}).map((e) => (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 24) + " " + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height))`;
+
+const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+const at = (p, route) => p.until(`location.hash.startsWith("#${route}")`);
+
+before(async () => {
+  if (skip) return;
+  site = spawn(process.execPath, [path.join(ROOT, "scripts/mt5-simulated.mjs")], { cwd: ROOT, env: { ...process.env, ATC_SIM_DIR: dir, ATC_SIM_PORT: PORT, ATC_ECON_OFFLINE: "1" }, stdio: ["ignore", "pipe", "pipe", "ipc"] });
+  for (const s of [site.stdout, site.stderr]) s.on("data", (d) => (logs += d));
+  const ready = async () => (await (await fetch(BASE + "/api/mt5/config", { headers: { Cookie: owner } })).json()).ready;
+  for (const end = Date.now() + 60000; ; await sleep(200)) {
+    if (await ready().catch(() => false)) break;
+    if (Date.now() > end) throw Error("the site did not start\n" + logs);
+  }
+  owner = (await form("/signin-with-chatgpt", { as: "owner" })).headers.get("set-cookie").split(";")[0];
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  if (site) {
+    const gone = new Promise((r) => site.once("exit", r));
+    site.disconnect(); // the script stops the site and the connector, then itself
+    await Promise.race([gone, sleep(8000)]);
+  }
+  for (let i = 0; i < 20; i++) {
+    try {
+      return rmSync(dir, { recursive: true, force: true });
+    } catch {
+      await sleep(250); // Windows lets go of the database a moment after the program ends
+    }
+  }
+});
+
+test("a visitor can open every page from the menu, and the active page is marked", { skip }, async () => {
+  const p = await browser.page(BASE);
+  for (const r of PAGES.filter((r) => !["history", "analytics"].includes(r))) {
+    await p.click(`.sidebar a[href="#${r}"]`);
+    await p.until(`document.querySelector('.sidebar a[href="#${r}"]').getAttribute("aria-current") === "page"`);
+    assert.equal(await p.ev(`document.querySelectorAll('.sidebar [aria-current="page"]').length`), 1, r);
+  }
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("addresses from before the redesign still open the right page", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "tradingview" });
+  await p.until(`document.querySelector('.sidebar a[href="#chart"]').getAttribute("aria-current") === "page"`);
+  for (const [hash, title] of [["calendar", "P&L calendar"], ["news", "Market news"], ["lessons", "Academy"], ["brokers", "Brokers"], ["nothing-here", "Dashboard"]]) {
+    await p.ev(`location.hash = "${hash}"`);
+    await p.until(`document.querySelector(".topbar h1").textContent.trim() === "${title}"`);
+  }
+  await p.close();
+});
+
+test("the sidebar folds, stays folded, and its links keep a name", { skip }, async () => {
+  const p = await browser.page(BASE);
+  const wide = () => p.ev(`document.querySelector(".sidebar").offsetWidth`);
+  const open = await wide();
+  await p.click(".sidebar button", "Collapse");
+  await p.until(`document.querySelector(".sidebar").offsetWidth < ${open / 2}`);
+  assert.ok(await p.ev(`[...document.querySelectorAll(".sidebar a")].every((a) => a.title)`));
+  await p.open("/?again#news");
+  await p.until(`document.querySelector(".sidebar").offsetWidth < ${open / 2}`);
+  await p.close();
+});
+
+test("register, see the profile, sign out, sign in again", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: null });
+  const email = "ui-member@example.test";
+  const pass = "a-long-test-phrase-9";
+  await p.open("/account/register");
+  assert.deepEqual(await p.ev(SIDEWAYS), []);
+  await p.type('input[name="name"]', "UI Member");
+  await p.type('input[name="email"]', email);
+  await p.type('input[name="password"]', pass);
+  await p.click("main button");
+  await p.until(`!!document.querySelector(".app .content")`);
+  await p.open("/account");
+  await p.until(`document.querySelector("h1").textContent === "UI Member"`);
+  await p.click("main button", "Sign out");
+  await p.until(`!!document.querySelector(".app .content")`);
+  await p.open("/account/login");
+  await p.type('input[name="email"]', email);
+  await p.type('input[name="password"]', "not-the-password");
+  await p.click("main button");
+  await p.until(`!!document.querySelector('[role="alert"]')`);
+  await p.type('input[name="email"]', email);
+  await p.type('input[name="password"]', pass);
+  await p.click("main button");
+  await p.until(`!!document.querySelector(".app .content")`);
+  await p.open("/account");
+  await p.until(`document.querySelector("h1").textContent === "UI Member"`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the language and the theme are kept, also on the account pages", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "settings" });
+  await p.click(".themeChoice", "Midnight Blue");
+  await p.until(`document.querySelector(".app").dataset.theme === "midnight"`);
+  await p.click(".topbar .lang");
+  await p.until(`document.documentElement.lang === "km" || document.querySelector(".app").classList.contains("kh")`);
+  await p.until(`/atc_lang=km/.test(document.cookie) && /atc_theme=midnight/.test(document.cookie)`);
+  await p.open("/account/login");
+  assert.equal(await p.ev(`document.body.className`), "km");
+  assert.equal(await p.ev(`document.querySelector("h1").innerText.trim()`), "ចូលគណនី");
+  assert.equal(await p.ev(`getComputedStyle(document.body).colorScheme`), "dark");
+  await p.click(".top button");
+  await p.until(`document.body.className === "en"`);
+  assert.ok((await p.ev("location.href")).endsWith("/account/login"), "back on the same page");
+  await p.close();
+});
+
+test("connect a simulated MT5 account in the form, then read its P&L", { skip }, async () => {
+  const p = await browser.page(BASE, { cookie: owner, hash: "accounts" });
+  await p.click('[role="radio"]', "Demo");
+  await p.type('input[aria-label="Search servers"]', "Exness");
+  await p.click('[role="option"]', "SIM-Exness-Demo");
+  await p.type('input[name="login"]', "5550001");
+  await p.type('input[type="password"]', "sim-investor-B");
+  await p.click("button", "Connect & Sync");
+  await at(p, "calendar");
+  await p.until(`!!document.querySelector(".mt5chip")`);
+  assert.match(await p.ev(`document.querySelector(".topbar").innerText`), /001[\s\S]*DEMO/);
+
+  await p.ev(`location.hash = "calendar/2026-12-08"`);
+  await p.until(`document.querySelector(".day.picked b")?.textContent === "+19.75"`);
+  assert.match(await p.ev(`document.querySelector(".daynet").innerText`), /\+19\.75/);
+  assert.equal(await p.ev(`document.querySelectorAll(".day.win").length + "/" + document.querySelectorAll(".day.loss").length`), "1/1");
+  assert.match(await p.ev(`document.querySelector(".stats").innerText`), /\+16\.50/);
+  assert.match(await p.ev(`document.body.innerText`), /SIMULATED/, "simulated data says so");
+
+  await p.click('.subtabs a[href="#history"]');
+  await p.until(`document.querySelectorAll("tbody tr").length === 3`);
+  await p.click(".tradebar button", "Loss");
+  await p.until(`[...document.querySelectorAll("tbody tr")].every((r) => r.lastElementChild.textContent.startsWith("-"))`);
+  await p.click(".tradebar button", "All");
+  await p.type('.tradebar input[type="search"]', "sell");
+  await p.until(`document.querySelectorAll("tbody tr").length === 1 && /SELL/.test(document.querySelector("tbody tr").textContent)`);
+
+  await p.click('.subtabs a[href="#analytics"]');
+  await p.until(`document.querySelectorAll(".figuregroup").length >= 4`);
+  assert.match(await p.ev(`document.querySelector(".figuregrid").innerText`), /\+16\.50/);
+
+  await p.click(".acct button", "Refresh");
+  await p.until(`/Refresh \\(\\d+\\)/.test(document.querySelector(".acct .refresh").textContent)`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the dashboard shows the connected account and links into it", { skip }, async () => {
+  const p = await browser.page(BASE, { cookie: owner });
+  await p.until(`document.querySelectorAll(".stats > div").length === 5`);
+  const text = await p.ev(`document.querySelector(".content").innerText`);
+  assert.match(text, /SIMULATED/);
+  assert.match(text, /DEMO/);
+  await p.click("a", "Open the P&L calendar");
+  await at(p, "calendar");
+  await p.close();
+});
+
+test("on a phone: bottom bar, the More sheet, the day sheet, Escape closes it", { skip }, async () => {
+  const p = await browser.page(BASE, { cookie: owner, width: 390, height: 800 });
+  assert.equal(await p.ev(`getComputedStyle(document.querySelector(".sidebar")).display`), "none");
+  await p.click(".tabbar button");
+  await p.click('dialog[open] a[href="#economy"]');
+  await at(p, "economy");
+  await p.until(`!document.querySelector("dialog[open]")`);
+  await p.click('.tabbar a[href="#calendar"]');
+  await at(p, "calendar");
+  await p.ev(`location.hash = "calendar/2026-12-08"`);
+  await p.until(`/\\+19\\.75/.test(document.querySelector("dialog[open]")?.innerText)`);
+  await p.still("dialog[open]");
+  const r = await p.ev(`(() => { const b = document.querySelector("dialog[open]").getBoundingClientRect(); return [Math.round(b.left), Math.round(innerWidth - b.right), Math.round(innerHeight - b.bottom)] })()`);
+  assert.deepEqual(r, [0, 0, 0], "the sheet stands on the bottom edge");
+  await p.key("Escape");
+  await p.until(`!document.querySelector("dialog[open]")`);
+  await p.click(".day.loss");
+  await p.until(`/-3\\.25/.test(document.querySelector("dialog[open]")?.innerText)`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("News and Economic Calendar say when a feed is missing and never invent rows", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "news" });
+  await p.until(`!!document.querySelector(".newsmain .notice, .newsmain .newscard, .leadstory")`);
+  await p.type('input[aria-label="Search news"]', "zzzz-no-such-story");
+  await p.until(`!document.querySelector(".newsmain .newscard, .leadstory")`);
+  await p.ev(`location.hash = "economy"`);
+  await p.click(".econ button", "This Week");
+  await p.until(`document.querySelector(".econ [aria-pressed=true], .econ [aria-checked=true]").textContent.includes("This Week")`);
+  assert.match(await p.ev(`document.querySelector(".econ").innerText`), /UTC\+7/);
+  assert.equal(await p.ev(`document.querySelectorAll(".econ .eventrow:not(.head)").length`), 0, "this copy has no feed, so there is no event");
+  await p.close();
+});
+
+test("a lesson plays, and the search narrows the list", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "lessons" });
+  await p.type(".learnbar input", "zzzz");
+  await p.until(`!document.querySelector(".cards article")`);
+  await p.type(".learnbar input", "candle");
+  await p.click(".cards .thumb");
+  await p.until(`!!document.querySelector("dialog[open] video") && document.querySelector("dialog[open] video").readyState > 0`);
+  await p.key("Escape");
+  await p.until(`!document.querySelector("dialog[open]")`);
+  await p.close();
+});
+
+test("the broker page keeps the exact referral link", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "brokers" });
+  await p.until(`!!document.querySelector('a[href*="lirunex"]')`);
+  assert.equal(await p.ev(`document.querySelector('a[href*="lirunex"]').href`), "https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020");
+  await p.close();
+});
+
+test("the practice chart fills its frame and says that its prices are simulated", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "chart" });
+  await p.click(".feed");
+  await p.click("dialog[open] .option", "Demo practice");
+  await p.until(`!!document.querySelector(".plotarea canvas")`);
+  for (const [w, h] of [[1440, 900], [390, 800]]) {
+    await p.size(w, h);
+    await p.until(`document.querySelector(".plotarea canvas").offsetHeight > 0.8 * document.querySelector(".plotarea").offsetHeight && document.querySelector(".plotarea").offsetHeight > ${h / 2}`);
+  }
+  assert.match(await p.ev(`document.querySelector(".content").innerText`), /Demo/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("a dialog keeps the focus inside, and gives it back when it closes", { skip }, async () => {
+  const p = await browser.page(BASE, { hash: "chart" });
+  await p.click(".symbolnow");
+  await p.until(`!!document.querySelector("dialog[open]")`);
+  for (let i = 0; i < 5; i++) await p.key("Tab");
+  assert.ok(await p.ev(`document.activeElement === document.body || !!document.activeElement.closest("dialog[open]")`));
+  await p.key("Escape");
+  await p.until(`document.activeElement.classList.contains("symbolnow")`);
+  await p.close();
+});
+
+test("no page is wider than the screen at six widths; phone buttons are large enough", { skip }, async () => {
+  const bad = [];
+  const queue = [...PAGES];
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      for (let r; (r = queue.shift()); ) {
+        const p = await browser.page(BASE, { cookie: owner, hash: r, lang: "km", theme: "midnight" });
+        await p.until(`!!document.querySelector(".scrollpage, .tv, .terminal") && document.querySelector(".content").innerText.length > 20`);
+        await p.until(`!document.querySelector(".waiting")`);
+        for (const w of WIDTHS) {
+          await p.size(w);
+          await p.until(`innerWidth === ${w}`);
+          await p.ev("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+          await sleep(120);
+          const wide = await p.ev(SIDEWAYS);
+          if (wide.length) bad.push(`${r} ${w}: ${wide}`);
+          const small = w < 600 ? await p.ev(SMALL) : [];
+          if (small.length) bad.push(`${r} ${w} small: ${small}`);
+        }
+        if (p.errors.length) bad.push(`${r}: ${p.errors}`);
+        await p.close();
+      }
+    }),
+  );
+  for (const url of ["/account/login", "/account/register", "/account/forgot", "/account", "/admin"]) {
+    const p = await browser.page(BASE, { cookie: url === "/account" || url === "/admin" ? owner : "", hash: null });
+    await p.open(url);
+    for (const w of WIDTHS) {
+      await p.size(w);
+      await p.until(`innerWidth === ${w}`);
+      const wide = await p.ev(SIDEWAYS);
+      if (wide.length) bad.push(`${url} ${w}: ${wide}`);
+    }
+    await p.close();
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("with reduced motion nothing animates for longer than a blink", { skip }, async () => {
+  const p = await browser.page(BASE, { cookie: owner });
+  await p.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const slow = await p.ev(`[...document.querySelectorAll("*")].filter((e) => { const s = getComputedStyle(e); return Math.max(...(s.transitionDuration + "," + s.animationDuration).split(",").map(parseFloat)) > 0.05 }).length`);
+  assert.equal(slow, 0);
+  await p.close();
+});

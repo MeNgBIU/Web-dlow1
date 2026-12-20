@@ -1,9 +1,11 @@
 // Read-only data for the signed-in user's verified cloud connection, in the same shape as the Windows bridge:
-// status | bars?symbol&period&count[&resolved] | quotes?symbols | deals?month[&refresh=1]
+// status | bars?symbol&period&count[&resolved] | quotes?symbols | deals?month[&account][&refresh=1][&open=1]
 import { userFrom } from "@/lib/server/auth";
-import { activeConnection, monthDeals, resolveSymbol, syncMonth } from "@/lib/server/broker";
+import { monthDeals, ownAccount, resolveSymbol, syncMonth } from "@/lib/server/broker";
 import * as mp from "@/lib/server/metaapi";
 import { isSelf } from "@/lib/server/mt5host";
+import { connection, isMonth } from "@/lib/server/store";
+import { look, refresh } from "@/lib/server/sync";
 import { SYMBOLS } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -25,20 +27,23 @@ async function brokerSymbols(c: { id: string; provider_account: string | null; r
 export async function GET(req: Request, { params }: { params: Promise<{ route: string }> }) {
   const user = userFrom(req);
   if (!user) return json({ error: "sign-in required" }, 401);
-  const c = activeConnection(user.id);
-  if (!c || c.state !== "verified" || !c.provider_account) return json({ error: "not connected" }, 404);
   const { route } = await params;
   const q = new URL(req.url).searchParams;
+  const c = ownAccount(user.id, q.get("account"));
+  if (!c?.provider_account) return json({ error: "not connected" }, 404);
   try {
     if (route === "status") return json({ account: c.login_masked, currency: c.currency, broker: c.broker, server: c.server });
 
     if (route === "deals") {
       const month = q.get("month") || "";
-      if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json({ error: "bad month" }, 400);
-      const job = syncMonth(c, month, q.get("refresh") === "1");
-      // The connector can need longer than a phone should wait: answer with "syncing" and let the page ask again.
-      if (isSelf(c.provider)) await Promise.race([job, new Promise((r) => setTimeout(r, 12e3))]);
-      else await job;
+      if (!isMonth(month)) return json({ error: "bad month" }, 400);
+      if (isSelf(c.provider)) {
+        // Never waits for MT5: the stored copy is the answer, and "syncing" tells the page to ask again.
+        if (q.get("refresh") === "1") refresh(c, month);
+        look(c, month, month, q.get("open") === "1");
+        return json(monthDeals(connection(c.id)!, month));
+      }
+      await syncMonth(c, month, q.get("refresh") === "1");
       return json(monthDeals(c, month));
     }
 

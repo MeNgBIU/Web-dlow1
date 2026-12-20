@@ -18,7 +18,22 @@ export type Quote = {
  *  - "bridge": the same-PC Windows bridge; the ATC- code lives in this tab's memory only.
  *  - "cloud": a verified provider connection held on the server for the signed-in user (no token in the browser).
  */
-export type Session = { kind: "bridge" | "cloud"; token: string; account: string; currency: string; broker?: string; server?: string; provider?: string; simulated?: boolean };
+export type Session = { kind: "bridge" | "cloud"; token: string; id?: string; account: string; currency: string; broker?: string; server?: string; provider?: string; simulated?: boolean; real?: boolean };
+/** A linked account from the server, as the open session of this page. */
+export const sessionOf = (a: { id: string; account: string | null; currency: string | null; broker: string; server: string; provider: string; simulated: boolean; real?: boolean; accountType?: string | null }): Session => ({
+  kind: "cloud",
+  token: "",
+  id: a.id,
+  account: a.account || "",
+  currency: a.currency || "",
+  broker: a.broker,
+  server: a.server,
+  provider: a.provider,
+  simulated: a.simulated,
+  real: a.real ?? a.accountType === "real",
+});
+export const mt5Post = (action: string, body: unknown) =>
+  fetch("/api/mt5/" + action, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", "X-Angkor": "mt5-connect" }, body: JSON.stringify(body) });
 /** The owner's self-hosted connector reads account history only, so it has no chart prices. */
 export const hasCharts = (s: Session | null) => !!s && s.provider !== "self-hosted";
 export type Source = "public" | "mt5" | "demo";
@@ -51,7 +66,14 @@ export const SYMBOLS: Record<string, [string, string, string, number, number, nu
   ETHUSD: ["Ether / U.S. Dollar", "eth", "us", 3428.13, -1.2, 2],
 };
 export const DEFAULT_WATCHLIST = Object.keys(SYMBOLS).slice(0, 7);
-export const ROUTES = ["chart", "lessons", "news", "calendar", "brokers"] as const;
+export const ROUTES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings"] as const;
+export type Route = (typeof ROUTES)[number];
+/** The page and its detail from the address: "#calendar/2026-12-18". An unknown address opens the dashboard. */
+export function routeOf(hash: string): { route: Route; detail: string } {
+  const [name, detail = ""] = hash.replace(/^#/, "").split("/");
+  if (name === "tradingview") return { route: "chart", detail: "public" };
+  return (ROUTES as readonly string[]).includes(name) ? { route: name as Route, detail } : { route: "dashboard", detail: "" };
+}
 
 /** YouTube id from watch, shorts, embed, live and youtu.be HTTPS links. */
 export function youtubeId(url: string): string {
@@ -92,7 +114,7 @@ export async function bridge<T = any>(token: string, path: string, signal?: Abor
 /** Read-only MT5 request through whichever connection is active. Same paths and shapes for both. */
 export async function mt5Get<T = any>(session: Session, path: string, signal?: AbortSignal): Promise<T> {
   if (session.kind === "bridge") return bridge<T>(session.token, path, signal);
-  const r = await fetch("/api/broker/mt5/" + path, { cache: "no-store", signal: signal ?? AbortSignal.timeout(2e4) });
+  const r = await fetch("/api/broker/mt5/" + path + (session.id ? (path.includes("?") ? "&" : "?") + "account=" + session.id : ""), { cache: "no-store", signal: signal ?? AbortSignal.timeout(2e4) });
   if (!r.ok) {
     const e = Object.assign(new Error("MT5 " + r.status), { status: r.status, body: null as any });
     try {

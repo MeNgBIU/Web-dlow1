@@ -16,7 +16,8 @@ const SESSION_SECRET = randomBytes(32).toString("hex");
 const WORKER_SECRET = randomBytes(32).toString("hex");
 const A = "sim-lirunex";
 const B = "sim-exness";
-const PASSWORDS = ["sim-investor-A", "sim-investor-B", "sim-investor-C", "sim-master-A", "sim-real", "sim-mismatch", "sim-unproven", "sim-nohistory", "sim-changes", "sim-slow", "wrong-password"];
+const R = "sim-exness-live"; // invented "real-money" accounts
+const PASSWORDS = ["sim-investor-A", "sim-investor-B", "sim-investor-C", "sim-master-A", "sim-real", "sim-mismatch", "sim-unproven", "sim-nohistory", "sim-changes", "sim-slow", "sim-loading", "sim-archived", "sim-partial", "wrong-password", "sim-investor-R", "sim-master-R", "sim-demo-on-real"];
 const dir = mkdtempSync(path.join(tmpdir(), "atc-mt5-"));
 const servers = [];
 let connector;
@@ -48,6 +49,7 @@ function startConnector() {
 }
 const stopConnector = () =>
   new Promise((r) => {
+    if (connector.exitCode !== null || connector.signalCode !== null) return r(); // already gone
     connector.once("exit", r);
     connector.kill();
   });
@@ -73,7 +75,9 @@ function member(id, port = 3103, origin = "http://127.0.0.1:" + port) {
     post: (url, body = {}, headers) => call("POST", url, body, headers),
     reserve: (server, login) => me.post("mt5/reserve", { server, login }),
     async connect(server, login, password) {
-      const slot = await me.reserve(server, login);
+      let slot = await me.reserve(server, login);
+      // Like the page: the slot of a finished session is emptied first.
+      for (const end = Date.now() + 3e4; slot.body.error === "switching" && Date.now() < end; slot = await me.reserve(server, login)) await sleep(300);
       if (slot.status !== 200) return { state: "refused", error: slot.body.error };
       const c = await me.post("mt5/connect", { lease: slot.body.lease, sealed: await seal(slot.body, password) });
       if (c.status !== 202) return { state: "refused", error: c.body.error };
@@ -119,10 +123,11 @@ before(async () => {
       site_url: "http://127.0.0.1:3103",
       slots_root: "slots",
       evidence_wait_seconds: 0.5,
-      servers: [server(A, "SIM-Lirunex-Demo", "Lirunex (SIMULATED)", "NY+7"), server(B, "SIM-Exness-Demo", "Exness (SIMULATED)", "UTC"), { ...server("sim-unverified", "SIM-Other-Demo", "Other (SIMULATED)", "UTC"), verified: false }],
+      servers: [server(A, "SIM-Lirunex-Demo", "Lirunex (SIMULATED)", "NY+7"), server(B, "SIM-Exness-Demo", "Exness (SIMULATED)", "UTC"), { ...server("sim-unverified", "SIM-Other-Demo", "Other (SIMULATED)", "UTC"), verified: false }, { ...server(R, "SIM-Exness-Real", "Exness (SIMULATED)", "UTC"), type: "real" }],
+      allow_real_accounts: true,
       slots: [
         { id: "slot-1", servers: [A] },
-        { id: "slot-2", servers: [B] },
+        { id: "slot-2", servers: [B, R] },
       ],
     }),
   );
@@ -141,11 +146,20 @@ before(async () => {
       ok("cat", A, 5550001),
       ...[3, 4, 5, 6, 7, 8].map((n) => ok("dan", A, 5550000 + n)),
       ok("eve", A, 5550001),
+      ok("eve", A, 5550009),
+      ok("fay", B, 5550009),
+      ok("gus", A, 5550001),
+      ok("hal", A, 5550001),
+      ok("ivy", A, 5550001),
+      ok("kim", A, 5550010),
       ok("eve", "sim-unverified", 5550001),
+      ok("eve", R, 5550001),
+      ok("rae", R, 5550001),
+      ok("rae", R, 5550002),
       ok("pilot-test", "fake-demo", 7770001),
     ]),
   );
-  await Promise.all([startSite(3103, "a.db", { ATC_LOCAL_AUTH: "1", ATC_MT5_SELFHOST: "1", ATC_MT5_ALLOW_SIMULATED: "1" }), startSite(3104, "b.db", { ATC_LOCAL_AUTH: "0", ATC_PILOT_AUTH: "1", ATC_MT5_SELFHOST: "1", ATC_MT5_PUBLIC_ORIGIN: "https://pilot.example.test" })]);
+  await Promise.all([startSite(3103, "a.db", { ATC_LOCAL_AUTH: "1", ATC_MT5_SELFHOST: "1", ATC_MT5_ALLOW_SIMULATED: "1", ATC_MT5_REAL_MEMBER: "rae", ATC_MT5_REAL_APPROVED: "1" }), startSite(3104, "b.db", { ATC_LOCAL_AUTH: "0", ATC_PILOT_AUTH: "1", ATC_MT5_SELFHOST: "1", ATC_MT5_PUBLIC_ORIGIN: "https://pilot.example.test" })]);
 });
 
 after(async () => {
@@ -205,6 +219,7 @@ test("two members at once: same login and ticket numbers, separate totals", asyn
   assert.equal(x.ledger.funding, 1); // the +500 deposit is seen and left out
   assert.deepEqual(y.ledger.adjustments, [{ type: "CORRECTION", count: 1 }]);
   assert.deepEqual([x.ledger.zoneVerified, y.ledger.zoneVerified], [true, false]);
+  assert.deepEqual([x.ledger.balanced, y.ledger.balanced], [true, true]); // all history adds up to the account balance
   // one member cannot look at, finish or cancel the other's sign-in
   assert.equal((await ben.get("mt5/attempt?id=" + a.lease)).status, 404);
   assert.equal((await ben.post("mt5/connect", { lease: a.lease, sealed: "A".repeat(342) + "==" })).body.error, "reservation-expired");
@@ -233,9 +248,15 @@ test("the self-hosted connection never falls back to the paid provider", async (
   assert.equal((await ana.get("broker/mt5/quotes?symbols=XAUUSD")).status, 404);
 });
 
-test("account change: new totals and currency, old data gone, the other member untouched", async () => {
-  const r = await ben.connect(B, "5550002", "sim-investor-C").then(async (x) => (x.error === "all-busy" ? (await freeAgain(B), ben.connect(B, "5550002", "sim-investor-C")) : x));
-  assert.equal(r.state, "live");
+test("second account: its own totals and currency, the first one keeps its history, the other member untouched", async () => {
+  assert.equal((await ben.connect(B, "5550002", "sim-investor-C")).state, "live");
+  const { accounts, chosen } = (await ben.get("mt5/accounts")).body;
+  assert.deepEqual(accounts.map((a) => [a.account, a.currency, a.live, a.error]).sort(), [["•••001", "USD", false, "replaced"], ["•••002", "USC", true, null]]);
+  const first = accounts.find((a) => a.account === "•••001").id;
+  assert.notEqual(chosen, first);
+  const old = (await ben.get("broker/mt5/deals?month=2026-12&account=" + first)).body;
+  assert.deepEqual([old.currency, old.totals.month, old.live], ["USD", "16.50", false]);
+  assert.equal((await ana.get("broker/mt5/deals?month=2026-12&account=" + first)).status, 404);
   const m = (await ben.month("2026-12")).body;
   assert.deepEqual([m.currency, m.totals.month, m.ledger.missingCosts], ["USC", "150.00", 1]);
   assert.equal((await ana.month("2026-12", true)).body.totals.month, "9.75");
@@ -290,17 +311,81 @@ test("history error, cancelled sync and changed permissions are never shown as z
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM broker_deals WHERE user = 'dan'").get().n, 0);
   db.close();
   await freeAgain(A);
-  assert.equal((await dan.connect(A, "5550008", "sim-changes")).state, "live");
-  await dan.month("2026-12");
-  const changed = (await dan.month("2026-11")).body;
+  // This account turns out to allow trading a moment after the sign-in. The first automatic reads may already notice it.
+  const opened = await dan.connect(A, "5550008", "sim-changes");
+  assert.ok(opened.state === "live" || opened.error === "not-read-only");
+  const changed = await until("the session to be ended", async () => {
+    const m = (await dan.month("2026-11")).body;
+    return !m.live && m;
+  });
   assert.deepEqual([changed.sync.error, changed.live], ["not-read-only", false]);
   assert.equal((await dan.month("2026-12")).body.totals.month, "9.75"); // earlier read-only data stays, marked not live
   await freeAgain(A);
 });
 
+test("history that is still loading is waited for; archived history is flagged", async () => {
+  const eve = member("eve");
+  assert.equal((await eve.connect(A, "5550009", "sim-loading")).state, "live");
+  const full = (await eve.month("2026-12")).body;
+  assert.deepEqual([full.sync.complete, full.totals.month, full.ledger.balanced], [true, "9.75", true]);
+  await eve.disconnect();
+  await freeAgain(A);
+});
+
+test("analytics: costs, partial closes, balance and open profit; deposits left out; Refresh once in 30 s", async () => {
+  const kim = member("kim");
+  assert.equal((await kim.connect(A, "5550010", "sim-partial")).state, "live");
+  const { pnl, account } = await until("all months", async () => {
+    const r = (await kim.get("mt5/pnl?from=2026-11-01&to=2026-12-31&open=1")).body;
+    return !r.pnl.missing.length && r.account.status === "synced" && r;
+  });
+  assert.deepEqual(pnl.days.map((d) => [d.date, d.net]), [["2026-11-30", "-1.00"], ["2026-12-01", "10.00"], ["2026-12-02", "0.40"]]);
+  const t = pnl.totals;
+  assert.deepEqual([t.net, t.gain, t.loss, t.commission, t.swap, t.fee], ["9.40", "10.50", "0.00", "-1.00", "-0.10", "0.00"]);
+  assert.deepEqual([t.trades, t.wins, t.losses], [2, 1, 1], "the second part lost money once its share of the opening cost is counted");
+  assert.deepEqual([account.snapshot.balance, account.snapshot.equity, account.snapshot.floating], ["1009.40", "1005.15", "-4.25"]);
+  assert.ok(account.nextSync > Date.now());
+  const pressed = [await kim.post("mt5/refresh", { account: account.id, month: "2026-12" }), await kim.post("mt5/refresh", { account: account.id, month: "2026-12" })].map((r) => r.body);
+  assert.deepEqual([pressed[0].started, pressed[1].started, pressed[1].wait > 25], [true, false, true]);
+  // Disconnect keeps the history; delete removes it.
+  assert.equal((await kim.post("mt5/disconnect", { account: account.id })).body.disconnected, true);
+  const kept = (await kim.get("mt5/pnl?from=2026-12-01&to=2026-12-31")).body;
+  assert.deepEqual([kept.account.status, kept.account.nextSync, kept.pnl.totals.net], ["disconnected", null, "10.40"]);
+  assert.equal((await kim.post("mt5/delete", { account: account.id })).body.deleted, true);
+  assert.deepEqual((await kim.get("mt5/accounts")).body.accounts, []);
+  await freeAgain(A);
+});
+
+test("real-money account: hidden from and refused for everyone except the one member the owner named", async () => {
+  await ben.disconnect();
+  await freeAgain(B);
+  const rae = member("rae");
+  const eve = member("eve");
+  assert.deepEqual([(await rae.get("mt5/config")).body.realOpen, (await eve.get("mt5/config")).body.realOpen], [true, false]);
+  for (const who of [eve, ben, member(null)]) assert.ok(!(await who.get("mt5/config")).body.servers.some((s) => s.key === R || s.type === "real"));
+  assert.equal((await rae.get("mt5/config")).body.servers.find((s) => s.key === R).type, "real");
+  assert.equal((await eve.reserve(R, "5550001")).body.error, "unsupported-server"); // even with an approval
+  assert.equal((await rae.reserve(R, "5550009")).body.error, "not-approved");
+  assert.equal((await rae.connect(R, "5550001", "sim-master-R")).error, "not-read-only");
+  await freeAgain(B);
+  assert.equal((await rae.connect(R, "5550002", "sim-demo-on-real")).error, "not-real");
+  await freeAgain(B);
+  const live = await rae.connect(R, "5550001", "sim-investor-R");
+  assert.deepEqual([live.state, live.connection.serverType, live.connection.accountType], ["live", "real", "real"]);
+  const { totals } = (await rae.month("2026-12")).body;
+  assert.equal(totals.month, "7.25");
+  await rae.disconnect();
+  await freeAgain(B);
+  assert.equal((await ben.connect(B, "5550002", "sim-investor-C")).state, "live"); // as it was before this test
+  assert.equal((await ben.month("2026-12")).body.totals.month, "150.00");
+});
+
 test("connector stopped: useful error, earlier data kept with its time; restart never revives a session", async () => {
   const before = (await ben.month("2026-12")).body;
-  await stopConnector();
+  const account = path.join(dir, "slots", "slot-2", "config", "accounts.dat");
+  assert.ok(existsSync(account), "the simulated terminal is signed in");
+  await stopConnector(); // killed, not asked: the slot process must still forget the account
+  await until("account data removed", () => !existsSync(account), 20000);
   await until("offline", async () => (await ben.get("mt5/config")).body.reason === "worker-offline", 60000);
   const stale = (await ben.month("2026-12", true)).body;
   assert.deepEqual([stale.sync.state, stale.sync.error, stale.sync.lastOk, stale.live], ["error", "worker-offline", before.sync.lastOk, false]);
@@ -310,6 +395,18 @@ test("connector stopped: useful error, earlier data kept with its time; restart 
   const back = (await ben.month("2026-12", true)).body;
   assert.equal(back.live, false);
   assert.match(back.sync.error, /session-expired|worker-offline/);
+  // The same account again: one entry, with its earlier history.
+  const ids = async () => (await ben.get("mt5/accounts")).body.accounts.map((a) => a.id).sort();
+  const known = await ids();
+  assert.equal((await ben.connect(B, "5550002", "sim-investor-C")).state, "live");
+  assert.deepEqual(await ids(), known);
+  await ben.post("mt5/disconnect", { account: (await ben.get("mt5/accounts")).body.chosen });
+  await freeAgain(B);
+  const fay = member("fay");
+  assert.equal((await fay.connect(B, "5550009", "sim-archived")).state, "live");
+  assert.equal((await fay.month("2026-12")).body.ledger.balanced, false);
+  await fay.disconnect();
+  await freeAgain(B);
 });
 
 test("no password, sealed text or full login in the database, logs or slot folders", () => {
@@ -319,10 +416,14 @@ test("no password, sealed text or full login in the database, logs or slot folde
   const skip = /pilots\.json$|worker\.secret$/;
   let scanned = 0;
   for (const f of files.filter((f) => !skip.test(f))) {
+    if (path.basename(f) === "ANGKOR_SLOT.lock") {
+      assert.equal(statSync(f).size, 0); // held by the running slot process, and always empty
+      continue;
+    }
     const raw = readFileSync(f);
     const text = raw.toString("latin1") + raw.toString("utf16le");
     for (const p of PASSWORDS) assert.ok(!text.includes(p), `${path.basename(f)} contains a password`);
-    assert.ok(!/555000[1-9]/.test(text), `${path.basename(f)} contains a full login`);
+    assert.ok(!/55500(0[1-9]|10)/.test(text), `${path.basename(f)} contains a full login`);
     assert.ok(!text.includes(WORKER_SECRET));
     scanned++;
   }
@@ -330,11 +431,38 @@ test("no password, sealed text or full login in the database, logs or slot folde
   for (const p of [...PASSWORDS, "5550001", "5550002", WORKER_SECRET]) assert.ok(!(logs + connectorLogs).includes(p), "a log contains a secret");
 });
 
+test("two members on the same broker server, with the same login, at the same moment", async () => {
+  const file = path.join(dir, "config.json");
+  const config = JSON.parse(readFileSync(file, "utf8"));
+  await stopConnector();
+  for (const s of config.slots) s.servers = [A]; // both slots now serve one broker
+  writeFileSync(file, JSON.stringify(config));
+  startConnector();
+  const list = async () => (await member("x").get("mt5/config")).body.servers;
+  await until("new slots", async () => (await list()).find((s) => s.key === B)?.free === false && (await list()).find((s) => s.key === A).free, 60000);
+  const [gus, hal, ivy] = ["gus", "hal", "ivy"].map((id) => member(id));
+  const join = (who) => until("a ready slot", async () => {
+    const r = await who.connect(A, "5550001", "sim-investor-A");
+    return r.error !== "all-busy" && r;
+  });
+  const both = await Promise.all([join(gus), join(hal)]);
+  assert.deepEqual(both.map((r) => r.state), ["live", "live"]);
+  assert.notEqual(both[0].connection.id, both[1].connection.id);
+  assert.equal((await ivy.reserve(A, "5550001")).body.error, "all-busy"); // the third waits; nobody is pushed out
+  const months = await Promise.all([gus.month("2026-12"), hal.month("2026-12")]);
+  assert.deepEqual(months.map((r) => r.body.totals.month), ["9.75", "9.75"]);
+  await gus.disconnect();
+  assert.equal((await gus.get("broker/mt5/deals?month=2026-12")).status, 404);
+  const left = (await hal.month("2026-12")).body;
+  assert.deepEqual([left.live, left.totals.month, left.deals.length], [true, "9.75", 2]); // gus's deletion took nothing of hal's
+  await hal.disconnect();
+});
+
 // ---------- real-mode gates, with a fake connector driven by this test (no MT5 anywhere) ----------
 
 test("live mode needs HTTPS, a pilot member and an exact identity answer", async () => {
   await fetch("http://127.0.0.1:3104/api/brokers"); // the first page view creates and migrates the database
-  const cli = (...a) => spawnSync(process.execPath, [path.join(ROOT, "scripts/pilot-user.mjs"), ...a], { env: { ...process.env, ATC_DB_FILE: path.join(dir, "b.db") }, encoding: "utf8" }).stdout;
+  const cli = (...a) => spawnSync(process.execPath, [path.join(ROOT, "scripts/pilot-user.mjs"), ...a], { env: { ...process.env, ATC_DB_FILE: path.join(dir, "b.db"), ATC_MT5_PILOTS_FILE: path.join(dir, "pilots.json") }, encoding: "utf8" }).stdout;
   const out = cli("add", "Test member");
   const id = /pilot-[a-f0-9]{8}/.exec(out)[0];
   const code = /ATM-[\w-]{27}/.exec(out)[0];
@@ -372,6 +500,16 @@ test("live mode needs HTTPS, a pilot member and an exact identity answer", async
   assert.deepEqual((await https.get("mt5/attempt?id=" + r.body.lease)).body, { state: "failed", error: "identity-mismatch", connection: null });
   assert.deepEqual((await beat()).leases, []);
 
+  // The owner's approval list is kept by the same tool; only active members can be approved.
+  const list = () => JSON.parse(readFileSync(path.join(dir, "pilots.json"), "utf8"));
+  cli("approve", id, "fake-demo", "7770002");
+  cli("approve", id, "fake-demo", "7770002");
+  cli("approve", "pilot-00000000", "fake-demo", "7770003");
+  assert.deepEqual(list().map((p) => p.login), ["7770001", "7770002"]);
+  assert.doesNotMatch(cli("list"), /7770001|ATM-/);
+  cli("unapprove", id, "fake-demo", "7770001");
+  assert.deepEqual(list(), [{ user: id, server: "fake-demo", login: "7770002" }]);
   cli("revoke", id);
+  assert.deepEqual(list(), []);
   assert.equal((await https.get("mt5/config")).body.signedIn, false);
 });

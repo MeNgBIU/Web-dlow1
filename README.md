@@ -1,4 +1,6 @@
-# Angkor Trading Community — local reproduction (V4)
+# Dlowfinancial (formerly Angkor Trading Community) — local reproduction (V4)
+
+The public name is set in `lib/brand.ts`. Internal names (`angkor.db`, `X-Angkor`, the `angkor_mt5` connector) keep the old word on purpose.
 
 Local rebuild of the owner's reference site
 `https://angkor-trading-community.goldendrape1024.chatgpt.site/`, following
@@ -18,7 +20,22 @@ npm run typecheck
 npm test             # unit tests (P&L fixtures, time zones, calendar parsers, MP4 checks, bar merging, ...)
 npm run build
 npm run test:api     # starts `next start` (ports 3101/3102) with temporary databases and a fake MetaApi
+npm run test:ui      # the screens in headless Chrome or Edge, simulated MT5 accounts (port 3108, after a build)
 ```
+
+## Back up and restore
+
+```powershell
+npm run backup                                  # saves to backups\ ; the website may stay open
+npm run backup -- "E:\Angkor backups"           # saves to another disk
+npm run restore -- "backups\<backup folder>"    # checks a backup, changes nothing
+npm run restore -- "backups\<backup folder>" --live   # puts it in place; close the website first
+```
+
+A backup holds the database, lesson videos and the MT5 pilot list. It does not hold `.env.local`,
+`data/session-secret` or `data/angkor.db.account-key` (the key that recognises an MT5 account when it signs in again;
+without it, the next sign-in adds the account a second time). It contains members' private records, so keep it private. `--live` keeps the data it replaces,
+beside it, with `.before-restore-` in the name. `--to <empty folder>` restores a separate copy instead.
 
 ## Environment variables (all optional locally)
 
@@ -29,8 +46,10 @@ npm run test:api     # starts `next start` (ports 3101/3102) with temporary data
 | `ATC_SESSION_SECRET` | HMAC secret for the `atc_session` cookie. If missing, a random secret is created in `data/session-secret`. |
 | `ATC_DB_FILE` | Path to the SQLite file (default `data/angkor.db`). |
 
-"Sign in with ChatGPT" from the reference is not available outside its host, so this build uses a
-clearly marked local test sign-in instead. Configure real authentication before any public use.
+"Sign in with ChatGPT" from the reference is not available outside its host. This build has its own accounts with email and
+password at `/account` (`ATC_ACCOUNTS=1`), invited members with an access code (`ATC_PILOT_AUTH=1`), and a clearly marked
+local test sign-in. Owner tools for accounts: `node scripts/account.mjs`. Overview for admins: `/admin`.
+All other settings are explained in `.env.example`.
 
 ## Phase 02 — backend and real data
 
@@ -49,11 +68,11 @@ Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_ver
    metadata in SQLite. Drafts and unpublished lessons are never served to visitors, even by direct URL.
    Playback uses HTTP Range requests. YouTube/URL inputs are removed and refused by the API; earlier
    personal YouTube records stay visible and editable.
-3. **Economic calendar** (first view in News) — official sources only, each event labelled:
+3. **Economic calendar** (second view in News) — official sources only, each event labelled:
    Federal Reserve calendar JSON and FOMC page, BEA release schedule, BLS schedule (needs
    `ATC_BLS_CONTACT` or an owner import of `bls.ics`), BLS data API for Actual/Previous with revisions.
    Times are stored in UTC and shown in Asia/Phnom_Penh. Forecast is "—" (no licensed consensus source).
-   Importance is an Angkor classification. Forex Factory is only linked (no permission to use its data).
+   Importance is the website's own classification. Forex Factory is only linked (no permission to use its data).
 4. **Broker connection** — MetaApi hosted flow: broker and server from MetaApi's directory, the user
    enters login and **investor** password on MetaApi's own page, the server verifies
    `investorMode=true` and `tradeAllowed=false` (otherwise the account is deleted and blocked), then syncs
@@ -67,7 +86,17 @@ Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_ver
    Real accounts are accepted only over `ATC_MT5_PUBLIC_ORIGIN` (HTTPS) with `ATC_PILOT_AUTH=1` (invited members,
    `node scripts/pilot-user.mjs`) and `ATC_LOCAL_AUTH=0`, for pairs listed in `data/mt5-pilots.json`.
    The password is encrypted in the browser for the connector; this server cannot read it and stores none.
-   Simulated preview: `npm run mt5:sim`. Tests: `npm run test:mt5`. No real broker sign-in has been tested yet.
+   Real-money accounts are off. `ATC_MT5_REAL_MEMBER=<member id>` (pilot: `node scripts/mt5-pilot.mjs real <member id>`)
+   shows the real servers to that one member, and the VPS needs `vps/Add-LiveServer.ps1` as well. Connecting stays locked
+   until the owner approves it: `ATC_MT5_REAL_APPROVED=1` (pilot: `node scripts/mt5-pilot.mjs real approve`, which needs
+   a demo account that matched its MT5 report). Always read-only.
+   Approve an account with `node scripts/pilot-user.mjs approve <id> <server> <login>`. Package for the VPS:
+   `npm run mt5:pack`. Check P&L against a report saved from MT5: `node scripts/mt5-reconcile.mjs`.
+   **Hybrid sync:** history is stored here and updated after sign-in, every 15 minutes (active) or 60 minutes (idle), and by
+   Refresh, for as long as the MT5 session is open (at most 8 hours). See `docs/HYBRID_SYNC_ARCHITECTURE.md`,
+   `docs/MT5_VPS_SETUP.md` and `docs/PANDL_RECONCILIATION.md`.
+   Private pilot site for real demo accounts: `npm run mt5:pilot` (port 3010, own database in `data/mt5-pilot/`, HTTPS
+   through Tailscale Serve; needs a current `npm run build`). Simulated preview: `npm run mt5:sim`. Tests: `npm run test:mt5`. One real Exness demo account has signed in (2026-12-19); no P&L has been compared with an MT5 report yet.
 
 Costs: TradingView widget, Fed/BEA/BLS data and the BLS API key are free. MetaApi is a paid service
 (billed for deployed accounts; see metaapi.cloud pricing) and stays disabled by default. Video storage
@@ -87,16 +116,17 @@ uses this server's disk.
   `http://127.0.0.1:3000` (see `LOCAL-TEST-COPY.txt`). Do not publish that copy.
   Only one bridge can use port 18741: stop any other running bridge first, because on Windows a
   second one can bind the same port and requests then reach either of them.
-- Lirunex referral URL kept exactly:
-  `https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247`
-  (`target="_blank" rel="noopener noreferrer nofollow sponsored"`), seeded once.
+- Lirunex referral URL, set only in `lib/brokers.ts` (`LIRUNEX_URL`), both parameters exactly:
+  `https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020`
+  (`target="_blank" rel="noopener noreferrer nofollow sponsored"`), seeded once. To change it later, put the old link into `OLD_LIRUNEX_URLS` in the same file:
+  stored listings get the new one when the website starts.
 - Only the configured owner can change brokers (`/api/brokers`, optimistic concurrency → 409).
 
 ## Folders
 
 - `app/`, `components/`, `lib/` — the site. `lib/server/` — database, auth, news parser, media,
   lessons, economic calendar (`econ.ts`), MetaApi client, broker connections and P&L (`pnl.ts`).
-- `data/` — database, uploaded media (`data/media`), session secret. Ignored by git; back it up.
+- `data/` — database, uploaded media (`data/media`), session secret. Ignored by git; use `npm run backup`.
 - `tests/` — unit and API tests; `tests/visual/` — bounds-measuring scripts used for comparison.
 - `mt5-connector/` — Windows MT5 connector, its tests and VPS scripts.
 - `reference/` — downloaded reference assets and prettified bundles used for porting (not served).

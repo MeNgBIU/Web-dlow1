@@ -1,16 +1,23 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/noto-sans-khmer";
 import "./globals.css";
+import "./shell.css";
 import "./responsive.css";
 import "./sections.css";
 import "./brokers.css";
 import "./phase2.css";
+import "./clean.css";
 import type { Metadata, Viewport } from "next";
+import { BRAND } from "@/lib/brand";
 
+const title = BRAND + " | Charts & Academy";
+const description = "វិភាគក្រាហ្វ Forex និងមាស រៀនតាមវីដេអូ និងតាមដានចំណេញខាតប្រចាំថ្ងៃ។";
 export const metadata: Metadata = {
-  title: "Angkor Trading Community | Charts & Academy",
-  description: "វិភាគក្រាហ្វ Forex និងមាស រៀនតាមវីដេអូ និងតាមដានចំណេញខាតប្រចាំថ្ងៃ។",
-  icons: { icon: "/favicon.svg" },
+  title,
+  description,
+  applicationName: BRAND,
+  openGraph: { title, description, siteName: BRAND, type: "website" },
+  icons: { icon: "data:," }, // no picture until there is a new logo; also stops browsers asking for /favicon.ico
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

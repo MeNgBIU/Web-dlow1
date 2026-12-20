@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- BEGIN:angkor-project-rules (hand-written; keep outside the generated blocks above) -->
 
-# Angkor Trading Community website: rules for every AI agent
+# Dlowfinancial website (formerly Angkor Trading Community): rules for every AI agent
 
 Read in this order: `docs/HANDOVER.md`, `docs/PROJECT_STATUS.md`, `docs/NEXT_STEPS.md`. Use
 `docs/PROJECT_CONTEXT.md` and `docs/ARCHITECTURE.md` as reference. Commands and settings are in `README.md`.
@@ -31,7 +31,8 @@ Check the real files before trusting any note.
 - No fake data. Simulated data is always labelled Demo or Simulated.
 - No trade execution anywhere. MT5 access is read-only.
 - Never print, log or commit a password, token, key or `.env.local` value. Say where a secret lives, not what it is.
-- Keep the Lirunex referral URL exactly as it is in `README.md`.
+- The public name is exactly `Dlowfinancial` (`lib/brand.ts`). Do not rename internal identifiers.
+- Keep the Lirunex referral URL exactly as it is in `README.md`. It is set only in `lib/brokers.ts`.
 - Do not publish `tools/mt5-bridge-local/`, and do not change `public/Angkor-MT5-Bridge.zip`.
 - Do not commit, push, deploy, or turn on a paid service without the owner's approval.
 - Ask before adding a dependency. Stay on TypeScript 5 unless the owner approves 7.
@@ -54,7 +55,7 @@ Only one agent writes to the project at a time.
 
 ## Checks before saying a change works
 
-`npm run typecheck`, `npm test`, `npm run build`, `npm run test:api`, `npm run test:mt5`, then look at the changed
+`npm run typecheck`, `npm test`, `npm run build`, `npm run test:api`, `npm run test:mt5`, `npm run test:ui`, then look at the changed
 screens in a browser. Tests use temporary databases. Never point them at `data/`.
 
 <!-- END:angkor-project-rules -->

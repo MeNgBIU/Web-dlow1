@@ -1,4 +1,4 @@
-// Original theme-aware 490 × 248 broker illustration (bank, Angkor emblem, coins, skyline, candles).
+// Original theme-aware 490 × 248 broker illustration (bank, coins, skyline, candles).
 // Colours come from --b-* variables in app/brokers.css so the art follows the theme.
 export default function BrokerArt() {
   const candles: [number, number, number][] = [
@@ -89,10 +89,6 @@ export default function BrokerArt() {
       <path d="m130 90 99-55q5-3 10 0l100 55q4 3 2 10H128q-2-7 2-10" fill="url(#b-face)" stroke="var(--b-deep)" strokeWidth="2" />
       <path d="m146 88 88-47 88 47z" fill="var(--b-deep)" fillOpacity=".55" stroke="var(--b-light)" strokeWidth="2" />
       <path d="M132 94h204" stroke="var(--b-light)" strokeWidth="2" opacity=".8" />
-      <g transform="translate(212 48) scale(.78)" fill="white">
-        <path d="m28 7 2 6h-1l3 4h-2l4 5h-2l3 6-1 2v10h-4v-6l-2-3-2 3v6h-4V30l-1-2 3-6h-2l4-5h-2l3-4h-1zM15 18l2 5h-1l2 4h-1l3 5v8h-4v-5l-1-1-1 1v5h-3v-7l-1-1 3-5h-1l2-4h-1zm26 0 2 5h-1l2 4h-1l3 5v8h-4v-5l-1-1-1 1v5h-3v-7l-1-1 3-5h-1l2-4h-1z" />
-        <rect x="10" y="43" width="36" height="2" rx="1" />
-      </g>
       {[205, 197, 189, 181].map((y) => (
         <use key={y} href="#b-coin" x="340" y={y} />
       ))}

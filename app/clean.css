@@ -1,0 +1,993 @@
+/* News, Economic Calendar and the three P&L pages. Controls people tap are at least 40 px high, 44 px on a phone. */
+/* ---------- news ---------- */
+.newsgrid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 24px;
+  display: grid;
+}
+.newsmain {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  display: grid;
+}
+.newsmain > * {
+  min-width: 0;
+}
+.newstools {
+  gap: 8px;
+  display: flex;
+}
+.newstools .finder {
+  flex: 1;
+  min-width: 0;
+}
+.quiet {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+.leadstory {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-align: left;
+  justify-items: start;
+  gap: 12px;
+  padding: 24px 28px 28px;
+  display: grid;
+}
+.leadstory:hover {
+  border-color: var(--stroke);
+}
+.leadstory:hover b {
+  color: var(--focus);
+}
+.leadstory small {
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+.leadstory img {
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 50%;
+}
+.leadstory b {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  font-size: 1.625rem;
+  line-height: 1.35;
+}
+.newsside {
+  gap: 16px;
+  min-width: 0;
+  display: grid;
+}
+.newsmain > .more {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--rc);
+  min-height: 44px;
+}
+.major iframe {
+  background: var(--soft);
+  color-scheme: normal;
+  border: 0;
+  width: 100%;
+  height: 460px;
+  display: block;
+}
+.majorlinks {
+  align-items: center;
+  gap: 0 16px;
+  padding: 0 20px;
+  font-size: var(--t13);
+  display: flex;
+}
+.majorlinks a {
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+}
+/* ---------- economic calendar ---------- */
+.econ {
+  flex-direction: column;
+  gap: 16px;
+  display: flex;
+}
+.econ > .blockhead {
+  min-height: 0;
+  padding: 0;
+}
+.econ > .blockhead .ic {
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--panel);
+  border-radius: var(--rc);
+}
+.econ > :is(.fold, .notice) {
+  margin: 0;
+}
+.econday {
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  display: flex;
+}
+.econday h2 {
+  font-size: var(--t18);
+}
+.econday input {
+  width: auto;
+  font-weight: 500;
+}
+.eventrow {
+  text-align: left;
+  color: var(--text);
+  border-radius: 0;
+  grid-template-columns: 64px 150px minmax(0, 1fr) repeat(3, 84px) 18px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 18px 12px 20px;
+  font-size: var(--t15);
+  display: grid;
+}
+.eventrow.head {
+  background: var(--soft);
+  color: var(--muted);
+  min-height: 40px;
+  padding-block: 8px;
+  font-size: var(--t13);
+}
+.eventrow.head span:nth-child(n + 4), .eventrow .num {
+  text-align: right;
+}
+.event, .head + div .dayline {
+  border-top: 1px solid var(--subline);
+}
+.event.past .when, .event.past .country {
+  color: var(--muted);
+}
+.event .when {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.event .country {
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t14);
+  font-weight: 500;
+  display: flex;
+}
+.event .country img {
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 50%;
+}
+.event .country span {
+  flex-direction: column;
+  line-height: 1.4;
+  display: flex;
+}
+.event .country small {
+  font-size: var(--t12);
+}
+.event .what {
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  display: flex;
+}
+.event .what b {
+  font-weight: 500;
+  line-height: 1.5;
+}
+.event .num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.eventmore {
+  background: var(--soft);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px 20px;
+  animation: atc-fade var(--slow);
+  display: flex;
+}
+.eventmore .facts {
+  width: 100%;
+}
+.dayline {
+  background: var(--soft);
+  padding: 10px 20px;
+  font-size: var(--t14);
+}
+.nextrelease {
+  background: var(--tint);
+  color: var(--text);
+  text-align: left;
+  border-radius: var(--r);
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 20px;
+}
+.nextrelease > span {
+  flex-direction: column;
+  min-width: 0;
+  display: flex;
+}
+.nextrelease > span b {
+  font-size: var(--t15);
+  font-weight: 500;
+}
+.figures a {
+  border-top: 1px solid var(--subline);
+  color: var(--text);
+  grid-template-columns: minmax(0, 1fr) 84px 150px;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 8px 0;
+  font-size: var(--t14);
+  display: grid;
+}
+.figures a:first-child {
+  border-top: 0;
+}
+.figures a > :nth-child(n + 2) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- P&L: account, parts, period ---------- */
+.acct {
+  align-items: center;
+  gap: 12px 20px;
+  display: flex;
+}
+.acct .picker {
+  flex: 0 1 360px;
+}
+.acct .pickerbutton {
+  background: var(--panel);
+  border-radius: 12px;
+  min-height: 60px;
+  padding: 8px 14px;
+}
+.acct .pickerbutton .pickertext {
+  font-weight: 600;
+}
+.acct .pickermenu {
+  box-shadow: var(--lift);
+  z-index: 20;
+  border-radius: 12px;
+  width: 100%;
+  min-width: 290px;
+  position: absolute;
+  top: 100%;
+  left: 0;
+}
+.acct .pickermenu .typebadge {
+  margin-left: auto;
+}
+.acct .pickermenu [role="listbox"] {
+  max-height: min(420px, 60dvh);
+}
+.acct .pickermenu [role="option"] {
+  min-height: 52px;
+}
+/* The height is kept while the status loads, so the calendar below does not move. */
+.acctstate {
+  flex-direction: column;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+}
+.acctstate > span {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--t13);
+  display: flex;
+}
+.acctstate small {
+  margin-top: 4px;
+  display: block;
+}
+.acctstate small em {
+  font-style: normal;
+}
+.refresh {
+  font-variant-numeric: tabular-nums;
+}
+.pnlbar {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 20px;
+  display: flex;
+}
+.pnlbar .subtabs {
+  margin-right: auto;
+}
+.monthnav {
+  align-items: center;
+  gap: 2px;
+  display: flex;
+}
+.monthnav .ic {
+  width: 40px;
+  height: 44px;
+}
+.pick {
+  gap: 0;
+  display: flex;
+}
+.monthnav .pick select {
+  field-sizing: content;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 0;
+  width: auto;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: var(--t16);
+  font-weight: 600;
+}
+.monthnav .pick select:hover {
+  background: var(--hover);
+}
+.monthnav .pick select:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.today {
+  color: var(--focus);
+  border-radius: var(--rs);
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.today:hover {
+  background: var(--hover);
+}
+.rangepick {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  display: flex;
+}
+.rangepick input {
+  width: auto;
+}
+.period select {
+  display: none;
+}
+/* ---------- P&L calendar ---------- */
+.cal {
+  overflow: hidden;
+}
+.pnlbody.split {
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 16px;
+  display: grid;
+}
+.calbar {
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+  display: flex;
+}
+.monthgrid {
+  background: var(--subline);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  display: grid;
+}
+.dow {
+  text-align: center;
+  background: var(--panel);
+  color: var(--muted);
+  padding: 10px 0;
+  font-size: var(--t13);
+  font-weight: 500;
+}
+.blank {
+  background: var(--soft);
+}
+.day {
+  background: var(--panel);
+  min-height: 96px;
+  color: var(--icon);
+  border-radius: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px 12px;
+  font-size: var(--t14);
+  position: relative;
+}
+.day span {
+  font-variant-numeric: tabular-nums;
+  border-radius: 50%;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-left: -4px;
+  display: grid;
+}
+.day b {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  font-size: var(--t16);
+  line-height: 1.5;
+}
+.day.win {
+  background: color-mix(in srgb, var(--rise) 60%, var(--panel));
+}
+.day.loss {
+  background: color-mix(in srgb, var(--fall) 60%, var(--panel));
+}
+.day:hover {
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+.day.current span {
+  background: var(--accent);
+  color: var(--on);
+  font-weight: 600;
+}
+.day.picked {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+/* How large the day's result is beside the largest one of the period. */
+.day .size {
+  border-radius: 0 3px 0 0;
+  height: 4px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  animation: atc-size 0.4s var(--ease);
+}
+.day.win .size {
+  background: var(--up);
+}
+.day.loss .size {
+  background: var(--down);
+}
+@keyframes atc-size {
+  from {
+    width: 0;
+  }
+}
+.periodgrid {
+  background: var(--subline);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  display: grid;
+}
+.periodgrid .day {
+  justify-content: center;
+  min-height: 92px;
+  padding: 12px 20px 16px;
+}
+.periodgrid .day.current {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.periodgrid .nothing {
+  background: var(--panel);
+  grid-column: 1 / -1;
+}
+.daypanel {
+  position: sticky;
+  top: 0;
+}
+.daypanel .calbar {
+  padding-left: 20px;
+}
+.daybody {
+  border-top: 1px solid var(--line);
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px 20px;
+  animation: atc-fade var(--slow);
+  display: flex;
+}
+.daynet {
+  flex-direction: column;
+  display: flex;
+}
+.daynet strong {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  font-size: var(--t30);
+  line-height: 1.35;
+}
+.daynet strong small {
+  letter-spacing: 0;
+}
+:is(.daybody, dialog.sheet) .facts {
+  background: var(--soft);
+  border-radius: 12px;
+  grid-template-columns: 1fr 1fr;
+  padding: 14px 16px;
+}
+.deal {
+  border-top: 1px solid var(--subline);
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  display: flex;
+}
+.history .deal:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.deal > div {
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.deal b {
+  font-size: var(--t15);
+}
+.deal em {
+  color: var(--muted);
+  font-size: var(--t13);
+  font-style: normal;
+  font-weight: 500;
+}
+.deal > b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.deal .ic {
+  margin-right: -6px;
+}
+.daybody .nothing, dialog.sheet .nothing {
+  padding: 12px 0;
+}
+.dayrow {
+  border-top: 1px solid var(--subline);
+  text-align: left;
+  border-radius: 0;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 12px 0 16px;
+  font-size: var(--t15);
+  display: flex;
+}
+.dayrow i {
+  background: var(--muted);
+  border-radius: 9px;
+  width: 4px;
+  height: 24px;
+}
+.dayrow i.win {
+  background: var(--up);
+}
+.dayrow i.loss {
+  background: var(--down);
+}
+.dayrow span {
+  flex: 1;
+}
+.dayrow b {
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- trade history ---------- */
+.tradebar {
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  display: flex;
+}
+.tradebar .finder {
+  flex: 0 1 280px;
+}
+.found {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--t14);
+}
+.tablewrap {
+  scrollbar-width: thin;
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--t14);
+}
+th {
+  background: var(--soft);
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+  font-size: var(--t13);
+  font-weight: 500;
+}
+th, td {
+  padding: 12px 10px;
+}
+:is(th, td):first-child {
+  padding-left: 20px;
+}
+:is(th, td):last-child {
+  padding-right: 20px;
+}
+td {
+  border-top: 1px solid var(--subline);
+}
+tr:hover td {
+  background: var(--hover);
+}
+:is(th, td).num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+td.num:not(.pos, .neg) {
+  color: var(--icon);
+}
+td.date {
+  color: var(--muted);
+  white-space: nowrap;
+}
+td.notes {
+  overflow-wrap: anywhere;
+  color: var(--icon);
+  max-width: 360px;
+}
+td.rowactions {
+  text-align: right;
+  white-space: nowrap;
+  padding-block: 2px;
+}
+.tradeday h3 {
+  background: var(--soft);
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  padding: 8px 16px;
+  font-size: var(--t14);
+  display: flex;
+}
+.tradebar + .tradeday h3 {
+  border-top: 0;
+}
+.tradeday .deal {
+  margin: 0 16px;
+}
+.tradeday h3 + .deal {
+  border-top: 0;
+}
+/* ---------- analytics ---------- */
+.figuregrid {
+  columns: 3 280px;
+  column-gap: 16px;
+  margin-top: 16px;
+}
+.figuregroup {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+.figuregroup h2 {
+  margin-bottom: 8px;
+}
+.figuregroup dl > div {
+  border-top: 1px solid var(--subline);
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  display: flex;
+}
+.figuregroup dl > div:first-child {
+  border-top: 0;
+}
+.figuregroup dl > div:last-child {
+  padding-bottom: 0;
+}
+.figuregroup dt {
+  color: var(--muted);
+  font-size: var(--t14);
+}
+.figuregroup dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--t15);
+  font-weight: 600;
+}
+.figuregroup dd small {
+  margin-left: 8px;
+}
+.figuregroup .at {
+  border-top: 1px solid var(--subline);
+  margin-top: 10px;
+  padding-top: 10px;
+  display: block;
+}
+.split > i {
+  border-radius: 4px;
+  min-width: 4px;
+  height: 8px;
+}
+.figuregroup .split {
+  gap: 2px;
+  margin: 12px 0 8px;
+  display: flex;
+}
+.split > i.up {
+  background: var(--up);
+}
+.split > i.down {
+  background: var(--down);
+}
+/* ---------- smaller screens ---------- */
+@media (max-width: 1000px) {
+  .period .segments {
+    display: none;
+  }
+  .period select {
+    width: auto;
+    font-size: 16px;
+    font-weight: 500;
+    display: block;
+  }
+  th, td {
+    padding: 12px 6px;
+  }
+  :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  :is(th, td):last-child {
+    padding-right: 16px;
+  }
+  table {
+    font-size: var(--t13);
+  }
+  .newsgrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .eventrow {
+    grid-template-columns: 56px 64px minmax(0, 1fr) repeat(3, 70px) 18px;
+    gap: 10px;
+  }
+  .event .country small {
+    display: none;
+  }
+  .acct {
+    grid-template-columns: minmax(0, 1fr) auto;
+    display: grid;
+  }
+  .acct .picker {
+    grid-column: 1 / -1;
+  }
+  .acct .pickerbutton .typebadge {
+    margin-left: auto;
+  }
+  .acct .pickerbutton .typebadge + svg {
+    margin-left: 0;
+  }
+  .monthgrid .day {
+    padding: 8px 6px 12px;
+  }
+  .monthgrid .day b {
+    font-size: var(--t14);
+  }
+}
+@media (max-width: 760px) {
+  .acctstate {
+    min-height: 72px;
+  }
+  .acctstate small em {
+    display: none;
+  }
+  .newsside {
+    gap: 12px;
+  }
+  .leadstory {
+    gap: 8px;
+    padding: 16px 16px 20px;
+  }
+  .leadstory b {
+    font-size: var(--t18);
+    line-height: 1.45;
+  }
+  .eventrow.head {
+    display: none;
+  }
+  .eventrow {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 18px;
+    grid-template-areas: "when country country more" "what what what more" "a f p more";
+    gap: 8px 12px;
+    padding: 14px 14px 14px 16px;
+  }
+  .eventrow .when {
+    grid-area: when;
+  }
+  .eventrow .country {
+    grid-area: country;
+  }
+  .event .country small {
+    display: inline;
+  }
+  .event .country span {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .eventrow .what {
+    grid-area: what;
+  }
+  .eventrow > svg {
+    grid-area: more;
+  }
+  .eventrow .num {
+    text-align: left;
+    flex-direction: column;
+    display: flex;
+  }
+  .eventrow .num:before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--t12);
+    font-weight: 400;
+  }
+  .eventrow .num:nth-of-type(4) {
+    grid-area: a;
+  }
+  .eventrow .num:nth-of-type(5) {
+    grid-area: f;
+  }
+  .eventrow .num:nth-of-type(6) {
+    grid-area: p;
+  }
+  .dayline {
+    padding-inline: 16px;
+  }
+  .figures a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .figures a > small {
+    grid-column: 1 / -1;
+    text-align: left !important;
+    margin-top: -8px;
+  }
+  .econ {
+    gap: 12px;
+  }
+  .econ > .blockhead {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .econ > .blockhead .grow {
+    display: none;
+  }
+  .econ > .blockhead .segments {
+    width: 100%;
+  }
+  .econ > .blockhead .segments button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: var(--t13);
+  }
+  .econ > .blockhead .filterbutton {
+    flex: 1;
+  }
+  .econday h2 {
+    white-space: nowrap;
+    font-size: var(--t16);
+  }
+  .econday small {
+    text-align: right;
+    line-height: 1.5;
+  }
+  .nextrelease {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 12px 16px;
+  }
+  .pnlbar {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .pnlbar .subtabs {
+    width: 100%;
+  }
+  .pnlbar .subtabs a {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+  .monthnav {
+    flex: 1;
+  }
+  .rangepick {
+    order: 3;
+    width: 100%;
+  }
+  .monthnav .ic {
+    width: 44px;
+  }
+  .monthnav .today {
+    margin-left: auto;
+  }
+  .rangepick input {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .period:nth-last-child(1):nth-child(3) {
+    margin-left: auto;
+  }
+  .periodgrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .periodgrid .day {
+    min-height: 80px;
+    padding: 10px 16px 14px;
+  }
+  .tradebar {
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .tradebar .finder {
+    flex: 1 1 100%;
+  }
+  .tradebar .segments {
+    width: 100%;
+  }
+  .tradebar .segments button {
+    flex: 1;
+  }
+  .figuregrid {
+    margin-top: 12px;
+  }
+  .figuregroup {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 590px) {
+  .dow {
+    padding: 8px 0;
+    font-size: var(--t12);
+  }
+  .monthgrid .day {
+    align-items: center;
+    gap: 0;
+    min-height: 62px;
+    padding: 4px 0 8px;
+  }
+  .monthgrid .day span {
+    margin: 0;
+  }
+  .monthgrid .day b {
+    letter-spacing: -0.03em;
+    font-size: var(--t13);
+  }
+}

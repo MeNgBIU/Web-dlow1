@@ -1,4 +1,4 @@
-/* Angkor Trading Community V4 — reused verbatim from the published V4 stylesheet (@font-face moved to npm @fontsource-variable packages). */
+/* Broker page: the public cards and the owner's editor. */
 .brokers {
   --b-high: #629ffe;
   --b-mid: #4182f3;
@@ -6,10 +6,10 @@
   --b-light: #c7e3ff;
   --b-deep: #103faa;
   --b-air: #e6f1ff;
-  width: min(1220px, 100%);
+  max-width: 1080px;
   margin-inline: auto;
-  padding: clamp(20px, 2.8vw, 42px) clamp(22px, 3.15vw, 45px) 42px;
-  font-size: 1rem;
+  padding: 24px 24px 48px;
+  animation: atc-page var(--slow) var(--ease);
 }
 [data-theme="midnight"] .brokers {
   --b-air: #1b355a;
@@ -22,9 +22,7 @@
   --b-deep: #075a56;
   --b-air: #133a33;
 }
-.br-banner,
-.br-steps,
-.br-card {
+.br-steps, .br-card {
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   border-radius: var(--r);
@@ -33,91 +31,41 @@
   overflow: hidden;
 }
 .br-banner {
-  isolation: isolate;
-  border-color: color-mix(in srgb, var(--stroke) 70%, var(--line));
-  background: linear-gradient(
-    111deg,
-    color-mix(in srgb, var(--b-air) 30%, var(--panel)),
-    var(--b-air) 74%,
-    color-mix(in srgb, var(--b-air) 86%, var(--b-mid))
-  );
   align-items: center;
-  min-height: clamp(214px, 17.95vw, 270px);
-  padding: 30px clamp(24px, 3.5vw, 52px);
+  gap: 32px;
+  min-height: 112px;
   display: flex;
   position: relative;
 }
 .br-intro {
-  width: 57%;
+  flex: 1;
+  min-width: 0;
 }
-.br-intro h1 {
-  letter-spacing: -0.036em;
-  margin: 10px 0;
-  font-size: clamp(1.68rem, 2.49vw, 2.45rem);
-  font-weight: 750;
+.br-intro h2 {
+  font-size: var(--t22);
   line-height: 1.5;
 }
-.kh .br-intro h1 {
-  letter-spacing: 0;
-}
 .br-intro p {
-  max-width: 510px;
-  color: var(--icon);
-  text-wrap: pretty;
-  font-size: 1.02rem;
-}
-.br-brand {
-  color: var(--focus);
-  letter-spacing: 0.115em;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.79rem;
-  font-weight: 730;
-  display: flex;
-}
-.br-brand:before {
-  content: "";
-  background: var(--accent);
-  border-radius: 4px;
-  width: 23px;
-  height: 3px;
+  max-width: 60ch;
+  margin-top: 4px;
 }
 .brokerArt {
-  z-index: -1;
-  width: 44%;
-  height: 100%;
-  position: absolute;
-  bottom: 0;
-  right: 1.7%;
+  flex: none;
+  width: 250px;
+  height: auto;
+  margin: -8px 0;
 }
-.br-soon,
-.br-message,
-.br-saved,
-.br-actions,
-.br-referral,
-.br-bottom,
-.br-id,
-.br-domain,
-.br-cta,
-.br-controls,
-.br-platform,
-.br-steps h3,
-.br-owner,
-.br-form-actions,
-.br-colors,
-.br-personal {
+.br-soon, .br-message, .br-saved, .br-actions, .br-referral, .br-bottom, .br-id, .br-domain, .br-cta, .br-controls, .br-platform, .br-owner, .br-form-actions, .br-colors, .br-personal {
   align-items: center;
   display: flex;
 }
 .br-soon {
   color: var(--icon);
-  gap: 9px;
-  font-size: 1.02rem;
-  line-height: 1.75;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: var(--t15);
 }
-.br-soon svg,
-.br-referral svg,
-.br-disclosure svg {
+.br-soon svg {
   color: var(--focus);
 }
 .br-message {
@@ -125,43 +73,33 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  padding: 20px;
+  padding: 24px;
 }
 .br-saved {
   color: var(--up);
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
+  font-size: var(--t14);
 }
 .br-actions {
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 24px;
-}
-.br-actions h2,
-.br-steps h2 {
-  font-size: 1.24rem;
-  font-weight: 680;
-}
-.kh .brokers :is(h2, h3) {
-  letter-spacing: 0;
+  margin-top: 20px;
 }
 .br-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
-  gap: 18px;
-  margin-top: 22px;
+  gap: 16px;
+  margin-top: 20px;
   display: grid;
 }
 .br-card {
   flex-direction: column;
-  transition:
-    box-shadow 0.18s,
-    border-color 0.18s;
+  transition: border-color var(--fast);
   display: flex;
   position: relative;
 }
 .br-grid .br-card:hover {
   border-color: var(--stroke);
-  box-shadow: 0 6px 24px #1c3f8810;
 }
 .brokers [data-accent="blue"] {
   --swatch: #1e61e8;
@@ -187,60 +125,51 @@
   flex-direction: column;
   flex: 1;
   align-items: flex-start;
-  gap: 15px;
+  gap: 14px;
   min-width: 0;
   padding: 24px 24px 20px;
   display: flex;
 }
 .br-id {
-  gap: 15px;
+  gap: 14px;
   max-width: 100%;
 }
 .br-id > div + div {
   min-width: 0;
 }
 .br-id h3 {
-  letter-spacing: -0.028em;
   overflow-wrap: anywhere;
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1.42;
+  font-size: var(--t18);
 }
 .br-monogram {
-  background: linear-gradient(145deg, var(--shine), var(--swatch) 69%);
+  background: var(--swatch);
   color: #fff;
-  letter-spacing: -0.04em;
-  width: 56px;
-  height: 56px;
-  box-shadow:
-    inset 0 1px 2px #fff4,
-    0 3px 8px color-mix(in srgb, var(--swatch) 18%, transparent);
-  border-radius: 15px;
+  border-radius: 14px;
   flex-shrink: 0;
   place-items: center;
-  font-size: 1.28rem;
-  font-weight: 760;
+  width: 52px;
+  height: 52px;
+  font-size: var(--t18);
+  font-weight: 700;
   display: grid;
 }
 .br-domain {
   overflow-wrap: anywhere;
   color: var(--muted);
-  gap: 5px;
-  margin-top: 3px;
-  font-size: 0.875rem;
-  line-height: 1.45;
+  gap: 6px;
+  font-size: var(--t13);
 }
 .br-wordmark {
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 20px;
   width: 100%;
   min-width: 0;
   display: flex;
 }
 .br-wordmark h3 {
   background: #fff;
-  border-radius: 9px;
+  border-radius: var(--rs);
   width: min(100%, 190px);
 }
 .br-wordmark a {
@@ -254,87 +183,60 @@
   height: auto;
   display: block;
 }
-.br-wordmark .br-domain {
-  max-width: 100%;
-  margin: 0;
-}
-[data-theme="midnight"] .br-wordmark img,
-[data-theme="emerald"] .br-wordmark img {
+.app:not([data-theme="light"]) .br-wordmark img {
   padding: 10px 12px;
-}
-.br-grid.single .br-card {
-  container-type: inline-size;
-}
-@container (width>=740px) {
-  .br-grid.single .br-wordmark {
-    flex-direction: row;
-    gap: 26px;
-  }
-  .br-grid.single .br-wordmark .br-domain {
-    border-left: 1px solid var(--line);
-    padding: 6px 0 6px 26px;
-  }
-}
-@container (width>=540px) and (width<=739px) {
-  .br-grid.single .br-wordmark {
-    width: fit-content;
-  }
 }
 .br-card-body > p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-width: 100%;
-  font-size: 1rem;
-  line-height: 1.72;
 }
 .br-platform {
-  width: fit-content;
   color: var(--icon);
   background: var(--soft);
-  border: 1px solid var(--subline);
   border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 0.875rem;
-  font-weight: 600;
+  width: fit-content;
+  padding: 3px 10px;
+  font-size: var(--t13);
+  font-weight: 500;
 }
 .br-cta {
-  padding: 0 24px 22px;
+  padding: 0 24px 24px;
 }
 .br-cta:empty {
   display: none;
 }
 .br-cta .primary {
   width: 100%;
-  min-height: 45px;
-  font-size: 1rem;
-  font-weight: 640;
 }
 .br-controls {
   border-top: 1px solid var(--subline);
-  background: var(--head);
+  background: var(--soft);
   flex-wrap: wrap;
-  gap: 3px;
-  padding: 10px 14px 10px 20px;
+  gap: 2px;
+  padding: 4px 10px 4px 20px;
 }
 .br-controls > span {
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--t13);
   font-weight: 600;
 }
 .br-controls .br-text {
   color: var(--focus);
-  padding: 4px 7px;
-  font-size: 0.9rem;
-  font-weight: 580;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: var(--t14);
+  font-weight: 500;
 }
 .br-text:hover {
-  background: var(--tint);
+  background: var(--hover);
 }
 .br-controls .ic {
-  width: 30px;
+  width: 40px;
+  height: 44px;
 }
 .br-controls .ic svg {
-  width: 17px;
+  width: 18px;
 }
 .br-controls .br-delete:hover {
   color: var(--down);
@@ -345,123 +247,96 @@
   align-items: center;
   display: grid;
 }
-.br-grid.single .br-card-body {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 11px 14px;
-  padding: 26px 30px;
-  display: grid;
-}
-.br-grid.single .br-card-body > p {
-  grid-column: 1/-1;
-}
-.br-grid.single .br-platform {
-  grid-area: 1/2;
-}
 .br-grid.single .br-cta {
-  width: 255px;
-  padding: 22px 28px 22px 10px;
+  width: 260px;
+  padding: 24px 28px 24px 8px;
 }
 .br-grid.single .br-controls {
-  grid-column: 1/-1;
+  grid-column: 1 / -1;
 }
-.br-referral,
-.br-disclosure {
+.br-referral, .br-disclosure {
   color: var(--muted);
   align-items: flex-start;
   gap: 8px;
-  font-size: 0.895rem;
-  line-height: 1.7;
+  font-size: var(--t13);
+  line-height: 1.75;
 }
 .br-referral {
-  margin-top: 15px;
+  margin-top: 12px;
 }
 .br-disclosure {
   display: flex;
 }
-.br-referral svg,
-.br-disclosure svg {
-  margin-top: 3px;
+:is(.br-referral, .br-disclosure) svg {
+  margin-top: 2px;
 }
 .br-steps {
-  margin-top: 26px;
-  padding: clamp(22px, 2.35vw, 32px);
+  margin-top: 24px;
+  padding: 24px 28px 28px;
 }
 .br-instructions {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 25px;
+  gap: 32px;
+  margin-top: 20px;
   display: grid;
 }
 .br-instructions > div {
   min-width: 0;
-  padding: 0 clamp(16px, 2.1vw, 30px);
-}
-.br-instructions > div:first-child {
-  padding-left: 0;
-}
-.br-instructions > div:last-child {
-  padding-right: 0;
-}
-.br-instructions > div + div {
-  border-left: 1px solid var(--line);
 }
 .br-instructions > div > span {
   background: var(--tint);
-  width: 44px;
-  height: 44px;
   color: var(--focus);
   border-radius: 12px;
+  flex-shrink: 0;
   place-items: center;
+  width: 44px;
+  height: 44px;
   display: grid;
 }
 .br-instructions h3 {
-  margin: 15px 0 6px;
-  font-size: 1.05rem;
+  margin: 12px 0 4px;
 }
 .br-instructions p {
-  color: var(--icon);
-  text-wrap: pretty;
-  font-size: 1rem;
-  line-height: 1.72;
+  color: var(--muted);
+  font-size: var(--t14);
 }
 .br-bottom {
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 .br-owner {
   color: var(--muted);
   flex-shrink: 0;
   gap: 6px;
-  font-size: 0.875rem;
-  font-weight: 525;
-  line-height: 1.7;
+  min-height: 40px;
+  font-size: var(--t13);
+  font-weight: 500;
 }
 .br-owner:hover {
   color: var(--focus);
-  text-underline-offset: 4px;
   text-decoration: underline;
 }
 .br-personal {
   background: var(--panel);
+  border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
   gap: 12px;
-  padding: 16px 22px;
+  padding: 12px 24px;
 }
 .br-personal span {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--t14);
 }
 .br-edit {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 25px;
+  gap: 24px;
   display: grid;
 }
-.br-fields,
-.br-preview {
+.br-fields, .br-preview {
   flex-direction: column;
-  gap: 15px;
+  gap: 16px;
   min-width: 0;
   display: flex;
 }
@@ -471,50 +346,39 @@
   padding: 20px;
 }
 .br-preview .br-card-body {
-  gap: 12px;
-  padding: 18px 19px;
+  padding: 18px;
 }
 .br-preview .br-cta {
-  padding: 0 19px 18px;
+  padding: 0 18px 18px;
 }
 .br-preview .br-sample {
   pointer-events: none;
 }
-.br-preview h3 {
-  font-size: 1rem;
-}
-.br-preview .br-id h3 {
-  font-size: 1.14rem;
-}
-.br-preview small {
-  color: var(--icon);
-  font-size: 0.875rem;
-}
 .br-colors {
   flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 2px;
+  gap: 8px;
 }
 .br-colors span {
-  margin-right: 2px;
-  font-size: 0.925rem;
+  margin-right: 4px;
+  font-size: var(--t14);
+  font-weight: 500;
 }
 .br-colors button {
   background: var(--swatch);
   color: #fff;
+  background-clip: content-box;
   border-radius: 50%;
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
+  padding: 6px;
 }
 .br-colors button[aria-pressed="true"] {
-  outline: 2px solid var(--swatch);
-  outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px var(--swatch);
 }
 .br-form-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 3px;
+  gap: 12px;
 }
 .br-confirm-remove {
   color: #fff;
@@ -524,81 +388,47 @@
   background: #a41d33;
 }
 @media (max-width: 1000px) {
-  .br-intro {
-    width: 61%;
-  }
   .brokerArt {
-    width: 40%;
-    right: 0;
-  }
-  .br-intro h1 {
-    font-size: 1.64rem;
+    width: 200px;
   }
   .br-instructions {
     grid-template-columns: 1fr;
-    margin-top: 20px;
+    gap: 20px;
   }
   .br-instructions > div {
     gap: 16px;
-    padding: 16px 0;
     display: flex;
-  }
-  .br-instructions > div + div {
-    border-left: 0;
-    border-top: 1px solid var(--subline);
-  }
-  .br-instructions > div > span {
-    flex-shrink: 0;
   }
   .br-instructions h3 {
-    margin: 0 0 4px;
-  }
-  .br-instructions > div:first-child {
-    padding-top: 0;
-  }
-  .br-instructions > div:last-child {
-    padding-bottom: 0;
-  }
-  .br-grid.single .br-card-body {
-    align-items: flex-start;
-    padding: 22px;
-    display: flex;
-  }
-  .br-grid.single .br-cta {
-    width: 210px;
-    padding-right: 20px;
-  }
-  .br-bottom {
-    flex-wrap: wrap;
+    margin: 0 0 2px;
   }
 }
-@media (max-width: 740px) {
+@media (max-width: 760px) {
+  .brokers {
+    padding: 16px 16px 32px;
+  }
+  .br-banner {
+    min-height: 0;
+  }
+  .brokerArt {
+    display: none;
+  }
+  .br-intro h2 {
+    font-size: var(--t18);
+  }
   .br-edit {
     grid-template-columns: 1fr;
-    gap: 18px;
-  }
-  .br-fields {
-    gap: 12px;
-  }
-  .br-preview {
-    padding: 15px;
-  }
-  .br-preview small {
-    line-height: 1.55;
+    gap: 16px;
   }
   .br-form-actions {
     background: var(--panel);
     border-top: 1px solid var(--line);
-    margin-bottom: -12px;
-    padding-block: 10px;
+    padding-block: 12px;
     position: sticky;
     bottom: -1px;
   }
   .br-form-actions button {
     flex: 1;
-  }
-  .br-intro h1 {
-    font-size: 1.5rem;
   }
   .br-actions h2 {
     flex: 100%;
@@ -606,129 +436,34 @@
   .br-actions .grow {
     display: none;
   }
+  .br-actions :is(.primary, .outline) {
+    flex: 1;
+    padding-inline: 10px;
+  }
   .br-grid {
-    gap: 13px;
-  }
-  .br-brand {
-    font-size: 0.745rem;
-  }
-  .br-steps {
-    padding: 20px;
-  }
-}
-@media (max-width: 620px) {
-  .brokers {
-    padding: 15px 12px 26px;
-  }
-  .br-banner {
-    text-align: center;
-    flex-direction: column-reverse;
-    gap: 2px;
-    min-height: 0;
-    padding: 5px 15px 19px;
-    display: flex;
-  }
-  .brokerArt {
-    width: 235px;
-    height: 120px;
-    position: static;
-  }
-  .br-intro {
-    width: 100%;
-  }
-  .br-brand {
-    display: none;
-  }
-  .br-intro h1 {
-    margin: 1px 0 6px;
-    font-size: 1.4rem;
-  }
-  .br-intro p,
-  .br-soon {
-    font-size: 1rem;
-  }
-  .br-soon {
-    justify-content: center;
-    gap: 6px;
+    gap: 12px;
+    margin-top: 16px;
   }
   .br-grid.single .br-card {
     align-items: stretch;
     display: flex;
   }
-  .br-grid.single .br-cta,
-  .br-cta {
-    width: auto;
-    padding: 0 18px 18px;
-  }
-  .br-grid.single .br-card-body,
   .br-card-body {
-    padding: 18px;
+    padding: 20px 16px 16px;
   }
-  .br-grid,
-  .br-actions {
-    margin-top: 15px;
-  }
-  .br-actions {
-    gap: 8px;
-  }
-  .br-actions h2 {
-    margin-bottom: 3px;
-  }
-  .br-actions .primary,
-  .br-actions .outline {
-    flex: 1;
-    min-height: 43px;
-    padding-inline: 11px;
+  .br-cta, .br-grid.single .br-cta {
+    width: auto;
+    padding: 0 16px 16px;
   }
   .br-steps {
-    margin-top: 16px;
-    padding: 17px;
-  }
-  .br-steps h2,
-  .br-actions h2 {
-    font-size: 1.1rem;
-  }
-  .br-instructions {
-    margin-top: 17px;
-  }
-  .br-instructions > div {
-    gap: 12px;
-  }
-  .br-instructions > div > span {
-    border-radius: 10px;
-    width: 37px;
-    height: 37px;
-  }
-  .br-instructions > div > span svg {
-    width: 20px;
-  }
-  .br-instructions h3 {
-    margin-bottom: 3px;
-    font-size: 1rem;
+    margin-top: 12px;
+    padding: 16px;
   }
   .br-bottom {
-    gap: 14px;
-    margin-top: 15px;
-  }
-  .br-owner {
-    min-height: 36px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .br-controls {
-    padding-inline: 12px;
-  }
-  .br-personal {
-    gap: 6px;
-    padding: 8px 14px;
-  }
-}
-@media (max-width: 360px) {
-  .br-actions button,
-  .br-form-actions button {
-    gap: 5px;
-    padding-inline: 9px;
-    font-size: 0.875rem;
-  }
-  .br-instructions > div {
-    gap: 10px;
+    padding-inline: 16px 6px;
   }
 }

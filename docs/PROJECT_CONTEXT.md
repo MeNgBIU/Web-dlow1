@@ -4,7 +4,7 @@ Durable facts about what this project is and why. Current state is in `PROJECT_S
 
 ## Purpose
 
-The Angkor Trading Community website is a bilingual (Khmer and English) site for a Forex learning community. It offers
+The Dlowfinancial website (until 2026-12-20: Angkor Trading Community) is a bilingual (Khmer and English) site for a Forex learning community. It offers
 charts, video lessons, market news with an economic calendar, a P&L calendar, a read-only MT5 connection and a broker
 referral page. It is a local rebuild of the owner's earlier hosted site (the "reference"), extended with a real backend.
 

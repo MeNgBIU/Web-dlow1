@@ -80,7 +80,7 @@ test("YouTube links: watch, short, embed, live, youtu.be; https only", () => {
 
 test("broker links: exact Lirunex URL accepted; unsafe links rejected; logo only for Lirunex domain", () => {
   assert.equal(httpsHost(LIRUNEX_URL), "client.lirunextrd.com");
-  assert.equal(LIRUNEX_URL, "https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247");
+  assert.equal(LIRUNEX_URL, "https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020");
   for (const bad of ["http://client.lirunextrd.com/", "https://user:pw@x.com/", "https://x.com:8443/", "https://intranet.local/", "https://a b.com/", "javascript:alert(1)"])
     assert.equal(httpsHost(bad), "", bad);
   assert.equal(brokerLogo(" lirunex ", "client.lirunextrd.com"), "/brokers/lirunex.webp");

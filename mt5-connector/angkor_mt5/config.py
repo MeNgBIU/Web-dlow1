@@ -14,17 +14,21 @@ class Config:
         self.mode = c.get("mode")
         if self.mode not in ("live", "simulated"):
             raise SystemExit('config: "mode" must be "live" or "simulated"')
-        self.site = c["site_url"]
+        site = c.get("site_url") or ""
+        self.site = "" if "REPLACE-WITH" in site else site  # empty: installed, but not told yet which website to call
         self.secret_file = (here / c.get("secret_file", "worker.secret")).resolve()
         self.root = (here / c["slots_root"]).resolve()
         self.evidence_wait = float(c.get("evidence_wait_seconds", 60))
+        real = c.get("allow_real_accounts") is True  # off unless the owner turned it on (vps/Add-LiveServer.ps1)
         self.servers = {}
         for s in c["servers"]:
             key = s.get("key", "")
             if not re.fullmatch(r"[a-z0-9-]{2,40}", key) or key in self.servers:
                 raise SystemExit(f"config: bad or repeated server key {key!r}")
-            if s.get("type") != "demo":
-                raise SystemExit(f"config: {key}: only demo servers are allowed in this pilot")
+            if s.get("type") not in ("demo", "real"):
+                raise SystemExit(f'config: {key}: "type" must be "demo" or "real"')
+            if s["type"] == "real" and not real:
+                raise SystemExit(f'config: {key}: real-money servers need "allow_real_accounts": true')
             if not s.get("server") or not s.get("broker"):
                 raise SystemExit(f"config: {key}: broker and exact server name are required")
             zone = s.get("server_timezone") or "UTC"
@@ -33,7 +37,7 @@ class Config:
                 "key": key,
                 "broker": s["broker"],
                 "server": s["server"],
-                "type": "demo",
+                "type": s["type"],
                 "verified": s.get("verified") is True,
                 "zone": zone,
                 "zoneVerified": bool(s.get("server_timezone")) and s.get("timezone_verified") is True,

@@ -1,0 +1,135 @@
+// scripts/mt5-reconcile.mjs against a synthetic report in the layout MT5 uses. Not evidence from a real account.
+// Run: npm test
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+const dir = mkdtempSync(path.join(tmpdir(), "atc-reconcile-"));
+process.env.ATC_DB_FILE = path.join(dir, "site.db");
+const { getDb } = await import("../lib/server/db.ts");
+const { normalize } = await import("../lib/server/pnl.ts");
+const { reportDeals, toUtc } = await import("../scripts/mt5-reconcile.mjs");
+const db = getDb();
+after(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
+
+// What the website stored (UTC). Server clock of this fixture: UTC+3.
+const DEALS = [
+  ["1001", "DEAL_TYPE_SELL", "2026-12-03T02:00:00Z", 1234.5, -0.5, -0.2, -0.05],
+  ["1002", "DEAL_TYPE_BALANCE", "2026-12-03T03:00:00Z", 500, 0, 0, 0],
+  ["1003", "DEAL_TYPE_BUY", "2026-12-04T16:59:59Z", -2, 0, 0, 0],
+  ["1004", "DEAL_TYPE_BUY", "2026-12-04T17:00:00Z", 1, 0, 0, 0],
+];
+db.prepare(
+  `INSERT INTO broker_connections (id, user, provider, provider_account, transaction_id, broker, server, server_type, state, login_masked, currency, account_type, created, updated)
+   VALUES ('c1', 'ana', 'self-hosted-sim', 'acc', 't1', 'FAKE', 'FAKE-Demo', 'demo', 'verified', '•••001', 'USD', 'demo', 1, 1)`,
+).run();
+db.prepare("INSERT INTO broker_sync (connection_id, month, state, last_try, deals) VALUES ('c1', '2026-12', 'ok', 1, 4)").run();
+for (const [id, type, time, profit, commission, swap, fee] of DEALS) {
+  const d = normalize({ id, type, time, profit, commission, swap, fee });
+  db.prepare(
+    `INSERT INTO broker_deals (provider, account, ticket, connection_id, user, time_utc, kh_date, type, included, symbol, volume, profit_micro, commission_micro, swap_micro, fee_micro, net_micro, title)
+     VALUES ('self-hosted-sim', 'acc', ?, 'c1', 'ana', ?, ?, ?, ?, '', 0, ?, ?, ?, ?, ?, 'x')`,
+  ).run(id, d.timeUtc, d.khDate, type, d.included ? 1 : 0, ...[d.profit, d.commission, d.swap, d.fee, d.net].map(String));
+}
+
+const cell = (v) => `<td>${v}</td>`;
+function reportHtml(change = {}, login = "5550001") {
+  const rows = [
+    ["2026.11.20 10:00:00", "900", "", "balance", "", "", "", "", "0.00", "0.00", "0.00", "100.00", "100.00", "", ""],
+    ["2026.12.03 05:00:00", "1001", "XAUUSD", "sell", "out", "0.1", "2600.10", "77", "-0.50", "-0.05", "-0.20", "1 234.50", "1 333.75", "tp", ""],
+    ["2026.12.03 06:00:00", "1002", "", "balance", "", "", "", "", "0.00", "0.00", "0.00", "500.00", "1 833.75", "", ""],
+    ["2026.12.04 19:59:59", "1003", "XAUUSD", "buy", "out", "0.1", "2600.10", "78", "0.00", "0.00", "0.00", "-2.00", "1 831.75", "", ""],
+    ["2026.12.04 20:00:00", "1004", "XAUUSD", "buy", "out", "0.1", "2600.10", "79", "0.00", "0.00", "0.00", "1.00", "1 832.75", "", ""],
+  ];
+  const head = ["Time", "Deal", "Symbol", "Type", "Direction", "Volume", "Price", "Order", "Commission", "Fee", "Swap", "Profit", "Balance", "Comment"];
+  const body = rows
+    .map((r) => (change[r[1]] ? change[r[1]](r) : r))
+    .filter(Boolean)
+    .map((r) => `<tr bgcolor="#FFFFFF" align="right">${r.map(cell).join("")}</tr>`)
+    .join("\r\n");
+  return `<html><table><tr><th>Account:</th><th><b>${login} (USD, FAKE-Demo, demo, Hedge)</b></th></tr>
+<tr><th colspan="14"><div><b>Positions</b></div></th></tr><tr><td><b>Time</b></td><td><b>Position</b></td><td><b>Profit</b></td></tr>
+<tr><td>2026.12.03 05:00:00</td><td>55</td><td>999.00</td></tr>
+<tr><th colspan="14"><b>Deals</b></th></tr><tr>${head.map((h) => `<td><b>${h}</b></td>`).join("")}</tr>
+${body}<tr><td colspan="8"></td><td>-0.50</td><td>-0.05</td><td>-0.20</td><td>1 233.50</td><td>1 832.75</td><td></td></tr></table></html>`;
+}
+function run(html, ...args) {
+  const file = path.join(dir, "report.html");
+  writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(html, "utf16le")]));
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "../scripts/mt5-reconcile.mjs"), file, ...args], { env: process.env, encoding: "utf8" });
+  return { code: r.status, out: r.stdout + r.stderr };
+}
+
+test("a matching report: per-day totals agree, deposits left out, other months named as not checked", () => {
+  const r = run(reportHtml(), "--zone", "UTC+3");
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /all 4 deals and 3 day\(s\) match/);
+  assert.match(r.out, /2026-12-03.*1233\.75.*1233\.75.*0\.00/);
+  assert.match(r.out, /2026-12-04.*-2\.00.*-2\.00/); // 23:59:59 in Cambodia
+  assert.match(r.out, /2026-12-05.*1\.00.*1\.00/); // midnight in Cambodia
+  assert.match(r.out, /NOT CHECKED.*2026-11/);
+  assert.match(r.out, /SIMULATED/);
+  assert.doesNotMatch(r.out, /5550001/);
+});
+
+test("a wrong amount, a missing deal, an extra deal and a wrong zone are all reported", () => {
+  const amount = run(reportHtml({ 1003: (r) => r.with(11, "-2.10") }), "--zone", "UTC+3");
+  assert.equal(amount.code, 1);
+  assert.match(amount.out, /deal 1003 \(2026-12-04\): MT5 -2\.10, website -2\.00/);
+  assert.match(run(reportHtml({ 1004: () => null }), "--zone", "UTC+3").out, /deal 1004 .*not in the MT5 report/);
+  assert.match(run(reportHtml({ 1004: (r) => r.with(1, "1099") }), "--zone", "UTC+3").out, /deal 1099 .*not on the website/);
+  const zone = run(reportHtml(), "--zone", "UTC");
+  assert.equal(zone.code, 1);
+  assert.match(zone.out, /differs by -3 h from zone UTC/);
+});
+
+test("nothing to compare is never called a match", () => {
+  const funding = run(reportHtml({ 1001: () => null, 1003: () => null, 1004: () => null }), "--zone", "UTC+3");
+  assert.notEqual(funding.code, 0);
+  assert.equal(run(reportHtml({}, "5550002"), "--zone", "UTC+3").code, 2); // another account's report
+  assert.equal(run("<html>no table</html>", "--zone", "UTC+3").code, 2);
+  assert.equal(run(reportHtml(), "--zone", "Nowhere/City").code, 2);
+  assert.equal(run(reportHtml(), "--zone", "UTC+3", "--member", "ben").code, 2);
+});
+
+test("several accounts of one member: the report chooses its own account", () => {
+  const add = db.prepare(
+    `INSERT INTO broker_connections (id, user, provider, provider_account, transaction_id, broker, server, server_type, state, login_masked, currency, account_type, created, updated)
+     VALUES (?, ?, 'self-hosted-sim', ?, ?, 'FAKE', ?, 'demo', 'verified', ?, 'USD', 'demo', 1, 1)`,
+  );
+  add.run("c2", "ana", "acc2", "t2", "FAKE-Demo", "•••002"); // another login, nothing read yet
+  add.run("c3", "ana", "acc3", "t3", "OTHER-Demo", "•••001"); // the same last digits on another server
+  try {
+    const r = run(reportHtml(), "--zone", "UTC+3", "--member", "ana");
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /all 4 deals/);
+    const empty = run(reportHtml({}, "5550002"), "--zone", "UTC+3");
+    assert.equal(empty.code, 2);
+    assert.match(empty.out, /not finished reading/);
+    assert.match(run(reportHtml({}, "5550003"), "--zone", "UTC+3").out, /another account/);
+    add.run("c4", "ana", "acc4", "t4", "FAKE-Demo", "•••001"); // cannot be told apart: never guess
+    const same = run(reportHtml(), "--zone", "UTC+3");
+    assert.equal(same.code, 2);
+    assert.match(same.out, /same last digits/);
+    db.prepare("UPDATE broker_connections SET user = 'ben' WHERE id = 'c4'").run();
+    assert.match(run(reportHtml(), "--zone", "UTC+3").out, /--member/);
+    assert.equal(run(reportHtml(), "--zone", "UTC+3", "--member", "ana").code, 0);
+  } finally {
+    db.prepare("DELETE FROM broker_connections WHERE id <> 'c1'").run();
+  }
+});
+
+test("server clocks: fixed, New York close and IANA zones, summer and winter", () => {
+  const utc = (zone, ...c) => new Date(toUtc(c, zone)).toISOString();
+  assert.equal(utc("UTC+3", 2026, 12, 1, 2, 0, 5), "2026-11-30T23:00:05.000Z");
+  assert.equal(utc("NY+7", 2026, 12, 1, 2, 0, 5), "2026-12-01T00:00:05.000Z");
+  assert.equal(utc("NY+7", 2026, 7, 1, 3, 0, 5), "2026-07-01T00:00:05.000Z");
+  assert.equal(utc("Europe/Athens", 2026, 7, 1, 3, 0, 5), "2026-07-01T00:00:05.000Z");
+  assert.equal(reportDeals(reportHtml()).length, 5);
+});

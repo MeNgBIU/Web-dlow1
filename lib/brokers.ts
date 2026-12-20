@@ -12,7 +12,10 @@ export type Broker = {
 };
 export const ACCENTS = ["blue", "teal", "violet", "navy", "amber"];
 export const PLATFORMS = ["", "MT5", "MT4", "MT4 & MT5", "cTrader", "TradingView"];
-export const LIRUNEX_URL = "https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247";
+/** The owner's Lirunex referral link: the only place to change it. Keep both query parameters exactly. */
+export const LIRUNEX_URL = "https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020";
+/** Earlier referral links. A stored listing that still has one gets LIRUNEX_URL when the website starts. */
+export const OLD_LIRUNEX_URLS = ["https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247"];
 
 export function blankBroker(): Broker {
   return { id: "", name: "", url: "", description: "", platform: "", accent: "blue", published: false, created: 0, updated: 0 };

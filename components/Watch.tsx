@@ -1,8 +1,9 @@
 "use client";
-import { ChevronDown, ChevronsUpDown, ExternalLink, Maximize, Minimize, PanelRight, PanelRightClose, Plus, Search, Star } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, ExternalLink, Maximize, Minimize, PanelRight, PanelRightClose, PencilLine, Plus, Search, Star } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { demoQuotes, fmt, mt5Get, signed, SYMBOLS, type Quote, type Session, type Source } from "@/lib/data";
 import type { ChartTheme } from "@/lib/themes";
+import { useMedia } from "./Parts";
 import { Asset, Modal, type T } from "./ui";
 
 /** Symbol search (Ctrl/Cmd+K) and watchlist editor. */
@@ -296,8 +297,14 @@ export function TradingViewChart({
   theme,
   feed,
   watch,
+  watching,
+  symbols,
+  select,
 }: {
   watch?: () => void;
+  watching?: boolean;
+  symbols: string[];
+  select: (s: string) => void;
   sym: string;
   tf: string;
   t: T;
@@ -309,6 +316,8 @@ export function TradingViewChart({
 }) {
   const [host, setHost] = useState(""); // the widget is mounted in the browser only
   useEffect(() => setHost(location.hostname), []);
+  const phone = useMedia("(max-width: 760px)");
+  const [draw, setDraw] = useState(false); // on a phone the drawing tools would take a sixth of the chart
   const symbol = tvSymbol(sym);
   const link = "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(symbol);
   const config = JSON.stringify({
@@ -321,7 +330,7 @@ export function TradingViewChart({
     locale: "en",
     backgroundColor: theme.canvas,
     allow_symbol_change: true,
-    hide_side_toolbar: false,
+    hide_side_toolbar: phone && !draw,
     hide_top_toolbar: false,
     save_image: true,
     calendar: false,
@@ -337,27 +346,29 @@ export function TradingViewChart({
   return (
     <div className="tv">
       <div className="chartbar">
-        <button className="btn-flat" onClick={choose}>
+        <button className="symbolnow" aria-haspopup="dialog" onClick={choose}>
+          <Asset sym={sym} />
           {sym} <ChevronDown size={16} />
         </button>
-        <small
-          title={t(
-            "ពេលវេលា និងស្ថានភាពទិន្នន័យបង្ហាញក្នុងក្រាហ្វ។ បើគូណាមួយមិនមានទិន្នន័យ សូមបើកនៅ TradingView។",
-            "Time and data status are shown inside the chart. If a symbol is unavailable, open it on TradingView.",
-          )}
-        >
-          {t("ក្រាហ្វផ្លូវការរបស់ TradingView · ទិន្នន័យអាចយឺត", "Official TradingView chart · data may be delayed")}
-        </small>
-        <div className="grow" />
+        <div className="quickpicks" role="group" aria-label={t("បញ្ជីតាមដាន", "Watchlist")}>
+          {symbols.map((s) => (
+            <button key={s} aria-pressed={s === sym} onClick={() => select(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
         {feed}
-        <a href={link} target="_blank" rel="noopener noreferrer" className="ic" title="Open on TradingView">
+        <a href={link} target="_blank" rel="noopener noreferrer" className="ic external" title={t("បើកនៅ TradingView", "Open on TradingView")}>
           <ExternalLink size={18} />
         </a>
-        <button title="Full screen" className="ic" onClick={expand}>
+        <button className="ic drawtoggle" title={t("ឧបករណ៍គូស", "Drawing tools")} aria-label={t("ឧបករណ៍គូស", "Drawing tools")} aria-pressed={draw} onClick={() => setDraw(!draw)}>
+          <PencilLine />
+        </button>
+        <button title={t("ពេញអេក្រង់", "Full screen")} aria-label={t("ពេញអេក្រង់", "Full screen")} aria-pressed={full} className="ic" onClick={expand}>
           {full ? <Minimize /> : <Maximize />}
         </button>
         {watch && !full && (
-          <button className="ic togglewatch" title="Watchlist" onClick={watch}>
+          <button className="ic" title={t("បញ្ជីតាមដាន", "Watchlist")} aria-label={t("បញ្ជីតាមដាន", "Watchlist")} aria-pressed={watching} onClick={watch}>
             <PanelRight />
           </button>
         )}
@@ -373,7 +384,7 @@ export function TradingViewChart({
       />
       )}
       <a href={link} className="tvlink" target="_blank" rel="noopener nofollow">
-        {sym} chart by TradingView
+        {sym} chart by TradingView <span>· {t("ទិន្នន័យអាចយឺត", "data may be delayed")}</span>
       </a>
     </div>
   );

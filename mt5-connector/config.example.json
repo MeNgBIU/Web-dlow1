@@ -1,6 +1,6 @@
 {
   "mode": "live",
-  "site_url": "https://REPLACE-WITH-YOUR-WEBSITE.example",
+  "site_url": "",
   "secret_file": "worker.secret",
   "slots_root": "slots",
   "evidence_wait_seconds": 60,

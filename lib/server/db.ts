@@ -3,7 +3,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { LIRUNEX_URL } from "../brokers.ts";
+import { LIRUNEX_URL, OLD_LIRUNEX_URLS } from "../brokers.ts";
 
 let db: DatabaseSync | null = null;
 
@@ -43,9 +43,26 @@ export function getDb(): DatabaseSync {
     );
   `);
   seedBrokers(db);
+  renewReferral(db);
   migrate(db);
   return db;
 }
+
+/**
+ * SQL that adds up daily P&L from the stored deals. Integer sums, so nothing is rounded.
+ *  - profit, gain and loss come from buy and sell deals; a separate commission posting counts as commission;
+ *    net = profit + commission + swap + fee.
+ *  - a trade is a deal that closes volume, so each partial close is one trade, as in the MT5 report. Its result also
+ *    carries its share of the opening costs. Those costs are not added to the day again: they were booked when opened.
+ */
+export const dailySql = (where: string) => `INSERT INTO daily_pnl
+   SELECT connection_id, kh_date, SUM(CASE WHEN trade THEN profit_micro ELSE 0 END), SUM(commission_micro + CASE WHEN trade THEN 0 ELSE profit_micro END),
+     SUM(swap_micro), SUM(fee_micro), SUM(net_micro), SUM(CASE WHEN trade THEN MAX(profit_micro, 0) ELSE 0 END), SUM(CASE WHEN trade THEN MIN(profit_micro, 0) ELSE 0 END),
+     COUNT(*), SUM(closes), SUM(closes AND result > 0), SUM(closes AND result < 0)
+   FROM (SELECT *, type IN ('DEAL_TYPE_BUY', 'DEAL_TYPE_SELL') AS trade, net_micro + open_cost_micro AS result,
+       type IN ('DEAL_TYPE_BUY', 'DEAL_TYPE_SELL') AND (COALESCE(entry, 0) IN (1, 2, 3) OR (entry IS NULL AND profit_micro <> 0)) AS closes
+     FROM broker_deals WHERE included = 1 AND connection_id IN (SELECT id FROM broker_connections) ${where})
+   GROUP BY connection_id, kh_date;`;
 
 // Phase 02 migrations. Each step is additive (new tables only) and runs once, tracked by user_version.
 const MIGRATIONS: string[] = [
@@ -184,6 +201,137 @@ const MIGRATIONS: string[] = [
      created INTEGER NOT NULL,
      revoked INTEGER
    );`,
+  // 5: website accounts, hybrid sync, daily P&L. Additions only, so older code still runs on this database.
+  // No table has a column for an MT5 password or a full MT5 login.
+  `CREATE TABLE users (
+     id TEXT PRIMARY KEY,
+     email TEXT NOT NULL UNIQUE,
+     name TEXT NOT NULL,
+     password_hash TEXT NOT NULL,
+     role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin')),
+     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+     email_verified INTEGER,
+     created INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   );
+   CREATE TABLE user_sessions (
+     id TEXT PRIMARY KEY,
+     user TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     created INTEGER NOT NULL,
+     seen INTEGER NOT NULL,
+     expires INTEGER NOT NULL
+   );
+   CREATE INDEX user_sessions_user ON user_sessions (user);
+   CREATE TABLE user_tokens (
+     hash TEXT PRIMARY KEY,
+     user TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('verify', 'reset')),
+     expires INTEGER NOT NULL
+   );
+   CREATE TABLE broker_registry (
+     slug TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('pilot', 'planned'))
+   );
+   INSERT INTO broker_registry VALUES ('lirunex', 'Lirunex', 'pilot'), ('exness', 'Exness', 'pilot'), ('icmarkets', 'IC Markets', 'planned'),
+     ('xm', 'XM', 'planned'), ('cxm', 'CXM', 'planned'), ('pepperstone', 'Pepperstone', 'planned'), ('fpmarkets', 'FP Markets', 'planned');
+   CREATE TABLE broker_servers (
+     mode TEXT NOT NULL,
+     key TEXT NOT NULL,
+     broker TEXT NOT NULL,
+     server TEXT NOT NULL,
+     type TEXT NOT NULL CHECK (type IN ('demo', 'real')),
+     verified INTEGER NOT NULL,
+     zone_verified INTEGER NOT NULL,
+     seen INTEGER NOT NULL,
+     PRIMARY KEY (mode, key)
+   );
+   ALTER TABLE broker_connections ADD COLUMN server_key TEXT;
+   ALTER TABLE broker_connections ADD COLUMN ended TEXT;
+   ALTER TABLE broker_connections ADD COLUMN viewed INTEGER;
+   ALTER TABLE broker_connections ADD COLUMN synced INTEGER;
+   ALTER TABLE broker_connections ADD COLUMN manifest TEXT;
+   ALTER TABLE broker_connections ADD COLUMN manifest_at INTEGER;
+   ALTER TABLE broker_deals ADD COLUMN entry INTEGER;
+   ALTER TABLE broker_deals ADD COLUMN position_id TEXT;
+   ALTER TABLE broker_deals ADD COLUMN open_cost_micro INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE daily_pnl (
+     connection_id TEXT NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+     kh_date TEXT NOT NULL,
+     profit_micro INTEGER NOT NULL,
+     commission_micro INTEGER NOT NULL,
+     swap_micro INTEGER NOT NULL,
+     fee_micro INTEGER NOT NULL,
+     net_micro INTEGER NOT NULL,
+     gain_micro INTEGER NOT NULL,
+     loss_micro INTEGER NOT NULL,
+     deals INTEGER NOT NULL,
+     trades INTEGER NOT NULL,
+     wins INTEGER NOT NULL,
+     losses INTEGER NOT NULL,
+     PRIMARY KEY (connection_id, kh_date)
+   ) WITHOUT ROWID;
+   CREATE TABLE account_snapshots (
+     connection_id TEXT NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+     kh_date TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     balance_micro INTEGER NOT NULL,
+     equity_micro INTEGER NOT NULL,
+     floating_micro INTEGER NOT NULL,
+     credit_micro INTEGER NOT NULL,
+     PRIMARY KEY (connection_id, kh_date)
+   ) WITHOUT ROWID;
+   CREATE TABLE sync_jobs (
+     id TEXT PRIMARY KEY,
+     connection_id TEXT NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+     user TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     priority INTEGER NOT NULL,
+     from_month TEXT NOT NULL,
+     to_month TEXT NOT NULL,
+     state TEXT NOT NULL CHECK (state IN ('queued', 'running')),
+     attempts INTEGER NOT NULL DEFAULT 0,
+     not_before INTEGER NOT NULL DEFAULT 0,
+     created INTEGER NOT NULL,
+     started INTEGER
+   );
+   CREATE UNIQUE INDEX sync_jobs_once ON sync_jobs (connection_id, from_month, to_month) WHERE state = 'queued';
+   CREATE TABLE sync_history (
+     id TEXT PRIMARY KEY,
+     connection_id TEXT NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+     user TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     from_month TEXT NOT NULL,
+     to_month TEXT NOT NULL,
+     result TEXT NOT NULL CHECK (result IN ('ok', 'partial', 'failed', 'cancelled')),
+     error TEXT,
+     deals INTEGER NOT NULL DEFAULT 0,
+     created INTEGER NOT NULL,
+     started INTEGER,
+     finished INTEGER NOT NULL
+   );
+   CREATE INDEX sync_history_conn ON sync_history (connection_id, finished);
+   CREATE INDEX sync_history_time ON sync_history (finished);
+   CREATE TABLE worker_leases (
+     id TEXT PRIMARY KEY,
+     user TEXT NOT NULL,
+     connection_id TEXT REFERENCES broker_connections (id) ON DELETE SET NULL,
+     slot TEXT NOT NULL,
+     server_key TEXT NOT NULL,
+     created INTEGER NOT NULL,
+     ended INTEGER,
+     reason TEXT
+   );
+   CREATE INDEX worker_leases_time ON worker_leases (created);
+   CREATE TABLE audit_events (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     at INTEGER NOT NULL,
+     user TEXT,
+     action TEXT NOT NULL,
+     target TEXT NOT NULL DEFAULT ''
+   );
+   CREATE INDEX audit_events_time ON audit_events (at);
+   ${dailySql("")}`,
 ];
 
 function migrate(d: DatabaseSync) {
@@ -201,6 +349,11 @@ function migrate(d: DatabaseSync) {
   }
 }
 
+/** Sign-ins, connections, admin actions. Never a password, code, address or full MT5 login. */
+export function audit(user: string | null, action: string, target = "") {
+  getDb().prepare("INSERT INTO audit_events (at, user, action, target) VALUES (?, ?, ?, ?)").run(Date.now(), user, action, target.slice(0, 120));
+}
+
 /** Run a function inside one SQLite transaction. */
 export function tx<T>(fn: () => T): T {
   const d = getDb();
@@ -213,6 +366,12 @@ export function tx<T>(fn: () => T): T {
     d.exec("ROLLBACK");
     throw e;
   }
+}
+
+/** Replace an earlier Lirunex referral link in the stored listings. Every other link stays as the owner saved it. */
+function renewReferral(d: DatabaseSync) {
+  const renew = d.prepare("UPDATE brokers SET url = ?, updated = ? WHERE url = ?");
+  for (const old of OLD_LIRUNEX_URLS) renew.run(LIRUNEX_URL, Date.now(), old);
 }
 
 /** Create the supplied Lirunex listing once. Later edits, unpublishing and deletion are respected. */

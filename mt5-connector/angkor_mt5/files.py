@@ -20,6 +20,7 @@ class SlotFolder:
     def __init__(self, path, root):
         self.path = Path(path).resolve()
         self.exe = self.path / "terminal64.exe"
+        self._lock = None
         # Three independent guards against ever touching the owner's own terminal.
         if Path(root).resolve() not in self.path.parents:
             raise SystemExit(f"Slot folder must be inside slots_root: {self.path.name}")
@@ -28,6 +29,30 @@ class SlotFolder:
         low = str(self.path).lower()
         if "\\program files" in low or "\\appdata\\roaming\\metaquotes" in low:
             raise SystemExit("A slot cannot use an installed or personal terminal folder.")
+
+    @property
+    def locked(self):
+        return self._lock is not None
+
+    def lock(self):
+        """Hold this slot for one process. Windows frees the lock when that process ends, however it ends."""
+        if self._lock:
+            return
+        import msvcrt
+
+        f = open(self.path / "ANGKOR_SLOT.lock", "a+b")
+        try:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            f.close()
+            raise Refused("slot-dirty") from None
+        self._lock = f
+
+    def unlock(self):
+        if self._lock:
+            self._lock.close()
+            self._lock = None
 
     def processes(self):
         import psutil
@@ -92,3 +117,22 @@ class SlotFolder:
                 lines += f.read_bytes().decode("utf-16", "ignore").splitlines()
             day += dt.timedelta(days=1)
         return lines
+
+
+def clean_all(config, wait=40):
+    """Empty every slot once its process has let go of it. Returns the ids that could not be emptied."""
+    left, end = [], time.time() + wait
+    for s in config.slots:
+        folder = SlotFolder(s["path"], config.root)
+        while True:
+            try:
+                folder.lock()
+                folder.reset()
+                break
+            except Refused:
+                if time.time() > end:
+                    left.append(s["id"])
+                    break
+                time.sleep(0.5)
+        folder.unlock()
+    return left

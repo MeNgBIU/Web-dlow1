@@ -1,5 +1,5 @@
 "use client";
-import { Check, CircleCheck, Eye, EyeOff, FileVideo, Play, Plus, RotateCcw, Search, SquarePen, Trash2, Upload, Video, X } from "lucide-react";
+import { Check, Eye, EyeOff, FileVideo, Play, Plus, RotateCcw, Search, SquarePen, Trash2, Upload, Video, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { load, save, youtubeId } from "@/lib/data";
 import type { Entry } from "./Calendar";
@@ -53,6 +53,7 @@ export default function Lessons({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [playing, setPlaying] = useState<Lesson | null>(null);
   const [deleting, setDeleting] = useState<Lesson | null>(null);
@@ -112,15 +113,63 @@ export default function Lessons({
   }
 
   const match = (s: string) => s.toLowerCase().includes(query.toLowerCase().trim());
-  const shared = lessons.filter((l) => match([l.titleKm, l.titleEn, l.description, l.category].join(" ")));
-  const extra = [...legacy, intro].filter((e) => match(e.title + " " + e.body));
+  const categories = [...new Set(lessons.map((l) => l.category).filter(Boolean))];
+  const shared = lessons.filter((l) => (!category || l.category === category) && match([l.titleKm, l.titleEn, l.description, l.category].join(" ")));
+  const extra = [...legacy, intro].filter((e) => !category && match(e.title + " " + e.body));
   const done = lessons.filter((l) => progress[l.id]?.completed).length + [...legacy, intro].filter((e) => e.done).length;
   const total = lessons.length + legacy.length + 1;
+  const part = (l: Lesson) => (l.duration && !progress[l.id]?.completed ? Math.min(100, ((progress[l.id]?.position || 0) / l.duration) * 100) : 0);
+  // What to watch next: the lesson that was started, else the first one that is not finished.
+  const playable = lessons.filter((l) => l.video && (!l.status || l.status === "published") && !progress[l.id]?.completed);
+  const next = playable.find((l) => (progress[l.id]?.position || 0) > 5) || playable[0];
+  const started = !!next && (progress[next.id]?.position || 0) > 5;
 
   return (
     <>
-      <div className="sectionbar">
-        <p>{t("មើលវីដេអូ ហើយសម្គាល់មេរៀនដែលបានរៀនចប់។", "Play lessons and mark them complete as you learn.")}</p>
+      <section className="learnhero">
+        <div className="learntext">
+          <h2>{!next ? t("រៀនជួញដូរតាមវីដេអូ", "Learn trading by video") : started ? t("បន្តរៀន", "Continue learning") : t("មេរៀនបន្ទាប់", "Up next")}</h2>
+          {next ? (
+            <>
+              <p>{title(next)}</p>
+              {started && (
+                <i className="meter">
+                  <i style={{ width: part(next) + "%" }} />
+                </i>
+              )}
+              <button className="primary" onClick={() => setPlaying(next)}>
+                <Play size={17} fill="currentColor" />
+                {started ? t("បន្តមើល", "Resume") + " · " + clock(progress[next.id].position) : t("ចាប់ផ្ដើមមេរៀន", "Start lesson")}
+              </button>
+            </>
+          ) : (
+            <p>{t("មើលវីដេអូ ហើយសម្គាល់មេរៀនដែលបានរៀនចប់។", "Play lessons and mark them complete as you learn.")}</p>
+          )}
+        </div>
+        <div className="learned">
+          <b>
+            {done} / {total}
+          </b>
+          <small>{t("មេរៀនបានរៀនចប់", "lessons completed")}</small>
+          <i className="meter">
+            <i style={{ width: (done / total) * 100 + "%" }} />
+          </i>
+        </div>
+      </section>
+      <div className="learnbar">
+        <div className="finder">
+          <Search size={18} />
+          <input placeholder={t("ស្វែងរកមេរៀន…", "Search lessons…")} aria-label={t("ស្វែងរកមេរៀន", "Search lessons")} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        {categories.length > 0 && (
+          <div className="pills" role="group" aria-label={t("ប្រភេទ", "Category")}>
+            {["", ...categories].map((c) => (
+              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}>
+                {c || t("ទាំងអស់", "All")}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grow" />
         {canManage && (
           <button
@@ -134,15 +183,6 @@ export default function Lessons({
             {t("បន្ថែមមេរៀន", "Add lesson")}
           </button>
         )}
-      </div>
-      <div className="learnbar">
-        <div className="finder">
-          <Search size={18} />
-          <input placeholder={t("ស្វែងរកមេរៀន…", "Search lessons…")} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <span>
-          <CircleCheck size={17} /> {done} / {total} {t("បានរៀនចប់", "completed")}
-        </span>
       </div>
       {failed && <div className="warning">{t("មិនអាចផ្ទុកមេរៀនបាន។ សូមព្យាយាមម្ដងទៀត។", "Unable to load lessons. Please try again.")}</div>}
       {error && !editing && !deleting && <div className="warning">{error}</div>}
@@ -175,6 +215,11 @@ export default function Lessons({
                 </b>
               )}
               {!!l.duration && <i className="duration">{clock(l.duration)}</i>}
+              {part(l) > 0 && (
+                <i className="meter">
+                  <i style={{ width: part(l) + "%" }} />
+                </i>
+              )}
             </button>
             <div className="cardpad">
               {(l.category || (canManage && l.status)) && (
@@ -200,10 +245,10 @@ export default function Lessons({
                     >
                       {l.status === "published" ? <EyeOff /> : <Eye />}
                     </button>
-                    <button title="Edit" className="ic" onClick={() => (setError(""), setEditing(l))}>
+                    <button title={t("កែប្រែ", "Edit")} className="ic" onClick={() => (setError(""), setEditing(l))}>
                       <SquarePen />
                     </button>
-                    <button title="Delete" className="ic" onClick={() => (setError(""), setDeleting(l))}>
+                    <button title={t("លុប", "Delete")} className="ic" onClick={() => (setError(""), setDeleting(l))}>
                       <Trash2 />
                     </button>
                   </div>
@@ -242,10 +287,10 @@ export default function Lessons({
                 <div className="grow" />
                 {e.id !== "intro" && (
                   <div className="actions">
-                    <button title="Edit" className="ic" onClick={() => editLegacy(e)}>
+                    <button title={t("កែប្រែ", "Edit")} className="ic" onClick={() => editLegacy(e)}>
                       <SquarePen />
                     </button>
-                    <button title="Delete" className="ic" onClick={() => deleteLegacy(e)}>
+                    <button title={t("លុប", "Delete")} className="ic" onClick={() => deleteLegacy(e)}>
                       <Trash2 />
                     </button>
                   </div>

@@ -1,6 +1,7 @@
 "use client";
 import { Building2, Check, Clock3, Copy, Earth, Eye, EyeOff, Info, Link2, LockKeyhole, MousePointerClick, BookUser, Plus, RefreshCw, SquarePen, Trash2, UserRoundPlus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { BRAND } from "@/lib/brand";
 import { ACCENTS, blankBroker, brokerLogo, httpsHost, initials, PLATFORMS, type Broker } from "@/lib/brokers";
 import BrokerArt from "./BrokerArt";
 import { Modal, type T } from "./ui";
@@ -289,8 +290,7 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
       <div className="brokers">
         <header className="br-banner">
           <div className="br-intro">
-            <div className="br-brand">ANGKOR TRADING COMMUNITY</div>
-            <h1>{t("Broker ដែលយើងណែនាំ", "Recommended brokers")}</h1>
+            <h2>{t("Broker ដែលយើងណែនាំ", "Recommended brokers")}</h2>
             {anyPublished ? (
               <p>
                 {t(
@@ -368,8 +368,8 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
           <div className="br-referral">
             <Link2 size={18} />
             {t(
-              "Angkor Trading Community អាចទទួលបានកម្រៃ ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណណែនាំទាំងនេះ។",
-              "Angkor Trading Community may receive a commission if you register through these links.",
+              BRAND + " អាចទទួលបានកម្រៃ ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណណែនាំទាំងនេះ។",
+              BRAND + " may receive a commission if you register through these links.",
             )}
           </div>
         )}

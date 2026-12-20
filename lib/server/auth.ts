@@ -2,6 +2,7 @@
 // to a local copy. This reproduction offers a clearly marked LOCAL TEST MODE instead:
 //  - enabled automatically in `next dev`, or with ATC_LOCAL_AUTH=1;
 //  - in a production build without ATC_LOCAL_AUTH=1 sign-in is off and every write is refused.
+// With ATC_ACCOUNTS=1 members register with an email and password (accounts.ts); their cookie is a random token.
 // The broker publisher is ATC_OWNER_ID, or the local test owner in local test mode.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,6 +21,11 @@ export function localAuthEnabled() {
 export function pilotAuthEnabled() {
   return process.env.ATC_PILOT_AUTH === "1";
 }
+/** Website accounts with email and password (accounts.ts). Off unless ATC_ACCOUNTS=1. */
+export function accountsEnabled() {
+  return process.env.ATC_ACCOUNTS === "1";
+}
+export const SESSION_DAYS = 7;
 export const codeHash = (code: string) => createHash("sha256").update(code.trim()).digest("hex");
 
 /** The member who owns this access code. Codes carry 160 random bits and only their hash is stored. */
@@ -29,6 +35,13 @@ export function pilotByCode(code: string): User | null {
   return r ? { id: r.id, name: r.name } : null;
 }
 const pilotActive = (id: string) => !!getDb().prepare("SELECT 1 FROM pilot_users WHERE id = ? AND revoked IS NULL").get(id);
+
+/** May this member's MT5 session go on? Checked between requests, when there is no cookie to look at. */
+export function memberActive(id: string) {
+  if (id.startsWith("pilot-")) return pilotAuthEnabled() && pilotActive(id);
+  if (id.startsWith("user-")) return accountsEnabled() && !!getDb().prepare("SELECT 1 FROM users WHERE id = ? AND status = 'active'").get(id);
+  return localAuthEnabled();
+}
 
 let secret: Buffer | null = null;
 function key(): Buffer {
@@ -50,7 +63,20 @@ export function makeSession(user: User, days = 7) {
   return data + "." + sign(data);
 }
 
+function accountSession(token: string): User | null {
+  if (!accountsEnabled() || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const id = createHash("sha256").update(token).digest("hex");
+  const t = Date.now();
+  const r = getDb()
+    .prepare("SELECT u.id, u.name, s.seen FROM user_sessions s JOIN users u ON u.id = s.user WHERE s.id = ? AND s.expires > ? AND u.status = 'active'")
+    .get(id, t) as { id: string; name: string; seen: number } | undefined;
+  if (!r) return null;
+  if (t - r.seen > 600e3) getDb().prepare("UPDATE user_sessions SET seen = ? WHERE id = ?").run(t, id);
+  return { id: r.id, name: r.name };
+}
+
 export function readSession(cookie: string | undefined): User | null {
+  if (cookie?.startsWith("s.")) return accountSession(cookie.slice(2));
   if (!cookie || !(localAuthEnabled() || pilotAuthEnabled())) return null;
   const [data, mac] = cookie.split(".");
   if (!data || !mac) return null;
@@ -59,7 +85,7 @@ export function readSession(cookie: string | undefined): User | null {
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
     const s = JSON.parse(Buffer.from(data, "base64url").toString());
-    if (typeof s.id !== "string" || typeof s.exp !== "number" || s.exp < Date.now()) return null;
+    if (typeof s.id !== "string" || s.id.startsWith("user-") || typeof s.exp !== "number" || s.exp < Date.now()) return null;
     // A pilot session ends as soon as the member is revoked; a local test session only works in local test mode.
     if (s.id.startsWith("pilot-") ? !pilotAuthEnabled() || !pilotActive(s.id) : !localAuthEnabled()) return null;
     return { id: s.id, name: String(s.name || "") };
@@ -68,16 +94,39 @@ export function readSession(cookie: string | undefined): User | null {
   }
 }
 
-export function userFrom(req: Request): User | null {
-  const raw = req.headers.get("cookie") || "";
-  const m = raw.split(/;\s*/).find((c) => c.startsWith(COOKIE + "="));
-  return readSession(m ? decodeURIComponent(m.slice(COOKIE.length + 1)) : undefined);
+export function cookieFrom(req: Request): string | undefined {
+  const m = (req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="));
+  try {
+    return m && decodeURIComponent(m.slice(COOKIE.length + 1));
+  } catch {
+    return undefined; // a damaged cookie is the same as no session
+  }
+}
+export const userFrom = (req: Request): User | null => readSession(cookieFrom(req));
+
+/** Set-Cookie value for a new session, or for signing out when the value is empty. */
+export function sessionCookie(req: Request, value: string) {
+  const https = new URL(req.url).protocol === "https:" || (!localAuthEnabled() && /^https:/.test(process.env.ATC_MT5_PUBLIC_ORIGIN || ""));
+  return `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? SESSION_DAYS * 86400 : 0}${https ? "; Secure" : ""}`;
 }
 
 export function isOwner(user: User | null) {
   if (!user) return false;
   const owner = process.env.ATC_OWNER_ID || (localAuthEnabled() ? LOCAL_OWNER : "");
   return !!owner && user.id === owner;
+}
+
+/** The admin page: the site owner, and accounts the owner made admin with scripts/account.mjs. */
+export function isAdmin(user: User | null) {
+  if (!user) return false;
+  return isOwner(user) || (user.id.startsWith("user-") && accountsEnabled() && !!getDb().prepare("SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND status = 'active'").get(user.id));
+}
+
+/** A plain HTML form. Browsers say where a form came from; when nothing says so, it is refused. */
+export function formFromHere(req: Request) {
+  const origin = req.headers.get("origin");
+  if (!origin) return req.headers.get("sec-fetch-site") === "same-origin";
+  return URL.canParse(origin) && new URL(origin).host === (req.headers.get("x-forwarded-host") || req.headers.get("host"));
 }
 
 /** Writes need the custom header (forces a CORS preflight) and, when sent, a same-origin Origin. */

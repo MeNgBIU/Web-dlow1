@@ -1,46 +1,135 @@
 // Read-only MT5 account connections (MetaApi hosted flow, or the owner's self-hosted connector in mt5host.ts)
 // and the P&L sync built on them. The provider is recorded per connection and never switched silently.
-// One active connection per user. Every query is scoped to the signed-in user. Nothing secret is stored:
+// MetaApi: one connection per user. Self-hosted: several accounts per user, synced by sync.ts.
+// Every query is scoped to the signed-in user. Nothing secret is stored:
 // the investor password is entered on MetaApi's page; we keep only the provider account id and masked login.
 import { getDb, tx } from "./db.ts";
 import * as mp from "./metaapi.ts";
 import { mask } from "./mask.ts";
-import { disconnectSelf, HostError, isLive, isSelf, SELF_SIM, selfDeals, touch } from "./mt5host.ts";
+import { blocker, endSession, isLive, isSelf, liveLeases, offers, realOpen, removeAccount, SELF_SIM, signingIn } from "./mt5host.ts";
 import { FUNDING_TYPES, normalize, totals, type NormalDeal } from "./pnl.ts";
+import { markFailed, monthsBetween, monthState, storeMonths, syncRow, type Conn } from "./store.ts";
+import { interval, jobState, nextScheduled } from "./sync.ts";
 import { fromMicro } from "../decimal.ts";
+import type { AccountView, Pnl, Status } from "../status.ts";
 import { khMonthRange } from "../time.ts";
 
 export const PROVIDER = "metaapi";
 const PENDING_MINUTES = 60;
 const MAX_ATTEMPTS_PER_DAY = 5;
 
-export type Conn = {
-  id: string;
-  user: string;
-  provider: string;
-  provider_account: string | null;
-  transaction_id: string;
-  broker: string;
-  server: string;
-  server_type: string;
-  state: "creating" | "pending" | "verified" | "blocked" | "disconnected" | "expired" | "failed";
-  region: string | null;
-  login_masked: string | null;
-  currency: string | null;
-  account_type: string | null;
-  error: string | null;
-  created: number;
-  updated: number;
-  expires: number | null;
-};
-
 const db = () => getDb();
 const now = () => Date.now();
 
-export function activeConnection(user: string): Conn | undefined {
-  return db()
-    .prepare("SELECT * FROM broker_connections WHERE user = ? AND state IN ('creating', 'pending', 'verified') ORDER BY created DESC LIMIT 1")
-    .get(user) as unknown as Conn | undefined;
+const linked = (user: string) =>
+  db()
+    .prepare("SELECT * FROM broker_connections WHERE user = ? AND state IN ('creating', 'pending', 'verified') ORDER BY COALESCE(viewed, created) DESC, created DESC")
+    .all(user) as unknown as Conn[];
+/** The account the member used last. */
+export const activeConnection = (user: string): Conn | undefined => linked(user)[0];
+/** One of this member's own verified accounts, or undefined. Without an id: the one used last. */
+export const ownAccount = (user: string, id: string | null | undefined) => linked(user).find((c) => c.state === "verified" && (!id || c.id === id));
+/** Remember which account the member chose. */
+export const chooseAccount = (c: Conn) => db().prepare("UPDATE broker_connections SET viewed = ? WHERE id = ?").run(now(), c.id);
+
+/** One true status. "Connected", "Synced" and the like appear only while a verified session is open. */
+function statusOf(c: Conn): { status: Status; error: string | null } {
+  if (!isSelf(c.provider)) return { status: c.synced ? "synced" : "connected", error: null };
+  if (signingIn(c.user, c.provider_account)) return { status: "connecting", error: null };
+  if (!isLive(c.id, c.user)) {
+    if (c.ended === "disconnected") return { status: "disconnected", error: null };
+    const reason = blocker();
+    if (reason) return { status: "vps-offline", error: reason };
+    if (c.account_type === "real" && !realOpen(c.user)) return { status: "reconnect", error: "real-locked" };
+    return offers(c.server_key, c.user) ? { status: "reconnect", error: c.ended || "session-expired" } : { status: "unsupported-server", error: "unsupported-server" };
+  }
+  const job = jobState(c.id);
+  if (job) return { status: job === "running" ? "synchronizing" : "queued", error: null };
+  const last = db().prepare("SELECT result, error FROM sync_history WHERE connection_id = ? AND result <> 'cancelled' ORDER BY finished DESC LIMIT 1").get(c.id) as { result: string; error: string | null } | undefined;
+  if (last && last.result !== "ok") return { status: "broker-error", error: last.error };
+  if (!c.synced) return { status: "connected", error: null };
+  const used = liveLeases().find((l) => l.connection === c.id)?.used ?? 0;
+  return { status: now() - c.synced > interval(used) + 5 * 60e3 ? "stale" : "synced", error: null };
+}
+
+const money = (micro: number | bigint) => fromMicro(BigInt(micro));
+
+export function accountView(c: Conn): AccountView {
+  const s = db().prepare("SELECT * FROM account_snapshots WHERE connection_id = ? ORDER BY kh_date DESC LIMIT 1").get(c.id) as any;
+  return {
+    id: c.id,
+    broker: c.broker,
+    server: c.server,
+    account: c.login_masked || "",
+    currency: c.currency || "",
+    real: c.account_type === "real",
+    simulated: c.provider === SELF_SIM,
+    provider: isSelf(c.provider) ? "self-hosted" : "MetaApi",
+    live: isSelf(c.provider) ? isLive(c.id, c.user) : true,
+    ...statusOf(c),
+    lastSync: c.synced,
+    nextSync: nextScheduled(c),
+    sessionEnds: liveLeases().find((l) => l.connection === c.id)?.ends ?? null,
+    snapshot: s ? { at: s.at, balance: money(s.balance_micro), equity: money(s.equity_micro), floating: money(s.floating_micro), credit: money(s.credit_micro) } : null,
+  };
+}
+/** Every account this member has linked, in a fixed order. */
+export const accountViews = (user: string) =>
+  linked(user)
+    .filter((c) => c.state === "verified")
+    .sort((a, b) => a.created - b.created)
+    .map(accountView);
+
+/** End the session and keep the history (self-hosted only). */
+export function disconnectAccount(c: Conn) {
+  if (!isSelf(c.provider)) return false;
+  endSession(c.user, c.id);
+  return true;
+}
+/** Remove the account and everything stored for it. */
+export async function deleteAccount(c: Conn) {
+  if (isSelf(c.provider)) removeAccount(c.user, c.id);
+  else await cancelConnection(c);
+}
+
+/** Realized P&L between two Cambodia dates, from the daily totals. Amounts are exact decimals in the account's currency. */
+export function pnl(c: Conn, from: string, to: string): Pnl {
+  const rows = db().prepare("SELECT * FROM daily_pnl WHERE connection_id = ? AND kh_date BETWEEN ? AND ? ORDER BY kh_date").all(c.id, from, to) as any[];
+  const sum = (k: string) => rows.reduce((t, r) => t + BigInt(r[k]), 0n);
+  const count = (k: string) => rows.reduce((t, r) => t + Number(r[k]), 0) as number;
+  const months = new Map<string, { net: bigint; trades: number }>();
+  for (const r of rows) {
+    const m = months.get(r.kh_date.slice(0, 7)) || { net: 0n, trades: 0 };
+    months.set(r.kh_date.slice(0, 7), { net: m.net + BigInt(r.net_micro), trades: m.trades + r.trades });
+  }
+  const [gain, loss, trades, wins] = [sum("gain_micro"), sum("loss_micro"), count("trades"), count("wins")];
+  const pick = (better: (a: number, b: number) => boolean) => rows.reduce((best, r) => (!best || better(r.net_micro, best.net_micro) ? r : best), null);
+  const day = (r: any) => r && { date: r.kh_date, net: money(r.net_micro) };
+  return {
+    currency: c.currency || "",
+    from,
+    to,
+    days: rows.map((r) => ({ date: r.kh_date, net: money(r.net_micro), trades: r.trades })),
+    months: [...months].map(([month, v]) => ({ month, net: fromMicro(v.net), trades: v.trades })),
+    totals: {
+      net: fromMicro(sum("net_micro")),
+      profit: fromMicro(sum("profit_micro")),
+      gain: fromMicro(gain),
+      loss: fromMicro(loss),
+      commission: fromMicro(sum("commission_micro")),
+      swap: fromMicro(sum("swap_micro")),
+      fee: fromMicro(sum("fee_micro")),
+      deals: count("deals"),
+      trades,
+      wins,
+      losses: count("losses"),
+      winRate: trades ? Math.round((wins / trades) * 1000) / 10 : null,
+      profitFactor: loss < 0n ? Math.round((Number(gain) / -Number(loss)) * 100) / 100 : null,
+      best: day(pick((a, b) => a > b)),
+      worst: day(pick((a, b) => a < b)),
+    },
+    missing: monthsBetween(from.slice(0, 7), to.slice(0, 7)).filter((m) => !monthState(c, m).lastOk),
+  };
 }
 
 export function connectionView(c: Conn | undefined) {
@@ -174,103 +263,45 @@ export async function verifyConnection(user: string) {
 async function cancelConnection(c: Conn) {
   if (c.provider_account) await mp.deleteAccount(c.provider_account);
   tx(() => {
-    db().prepare("DELETE FROM broker_deals WHERE connection_id = ?").run(c.id);
-    db().prepare("DELETE FROM broker_sync WHERE connection_id = ?").run(c.id);
+    for (const t of ["broker_deals", "broker_sync", "daily_pnl"]) db().prepare(`DELETE FROM ${t} WHERE connection_id = ?`).run(c.id);
   });
   setState(c.id, "disconnected", null, { expires: null });
 }
 
-/** Revoke: delete the provider account (releases its resources) and the cached history. */
+/** Remove the account used last, with its stored history. */
 export async function disconnect(user: string) {
   const c = activeConnection(user);
-  if (!c || isSelf(c.provider)) {
-    disconnectSelf(user, c?.id); // also ends a sign-in that has not finished
-    return !!c;
-  }
-  await cancelConnection(c);
-  return true;
+  if (c) await deleteAccount(c);
+  return !!c;
 }
 
 // ---------- P&L sync ----------
 
-type SyncRow = { connection_id: string; month: string; state: string; last_try: number | null; last_ok: number | null; deals: number; error: string | null; notes: string | null };
-
 function lastSync(connectionId: string) {
-  const r = db().prepare("SELECT * FROM broker_sync WHERE connection_id = ? ORDER BY last_try DESC LIMIT 1").get(connectionId) as SyncRow | undefined;
+  const r = db().prepare("SELECT * FROM broker_sync WHERE connection_id = ? ORDER BY last_try DESC LIMIT 1").get(connectionId) as any;
   return r ? { month: r.month, state: r.state, lastOk: r.last_ok, lastTry: r.last_try, error: r.error } : null;
 }
 
 const running = new Map<string, Promise<void>>();
 
-/** Fetch every page of the month (Cambodia boundaries), store idempotently by provider + account + ticket. */
+/** MetaApi only: fetch every page of the month (Cambodia boundaries) and store it by provider + account + ticket. */
 export async function syncMonth(c: Conn, month: string, force = false) {
   const key = c.id + "|" + month;
-  const row = db().prepare("SELECT * FROM broker_sync WHERE connection_id = ? AND month = ?").get(c.id, month) as SyncRow | undefined;
-  const self = isSelf(c.provider);
-  if (self) touch(c.id, c.user);
   if (running.has(key)) return running.get(key);
-  // Repeated refreshes are combined: at most one request a minute, or one every 5 s when asked for.
-  if (row?.last_try && now() - row.last_try < (force ? (self ? 5e3 : 0) : 60e3)) return;
+  const row = syncRow(c.id, month);
+  if (row?.last_try && now() - row.last_try < (force ? 0 : 60e3)) return; // at most one request a minute unless asked for
   const job = (async () => {
     const [start, end] = khMonthRange(month);
-    const t = now();
-    db()
-      .prepare(
-        `INSERT INTO broker_sync (connection_id, month, state, last_try, deals) VALUES (?, ?, 'syncing', ?, 0)
-         ON CONFLICT (connection_id, month) DO UPDATE SET state = 'syncing', last_try = excluded.last_try`,
-      )
-      .run(c.id, month, t);
     try {
-      const got = self ? await selfDeals(c, start, end) : { deals: await mp.historyDeals(c.provider_account!, start, end, c.region), complete: true, notes: null };
-      const raw = got.deals;
+      const raw = await mp.historyDeals(c.provider_account!, start, end, c.region);
       const deals = raw.map(normalize).filter((d): d is NormalDeal => !!d && d.timeUtc >= start && d.timeUtc < end);
       // Still connected and still the same user's connection? Then store.
       const still = db().prepare("SELECT state, user FROM broker_connections WHERE id = ?").get(c.id) as { state: string; user: string } | undefined;
       if (still?.state !== "verified" || still.user !== c.user) return;
-      tx(() => {
-        // The broker's answer for this month replaces ours, so a deal it corrected or removed does not linger.
-        if (self && got.complete) db().prepare("DELETE FROM broker_deals WHERE connection_id = ? AND time_utc >= ? AND time_utc < ?").run(c.id, start, end);
-        const up = db().prepare(
-          `INSERT INTO broker_deals (provider, account, ticket, connection_id, user, time_utc, kh_date, type, included, symbol, volume,
-             profit_micro, commission_micro, swap_micro, fee_micro, net_micro, title)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (provider, account, ticket) DO UPDATE SET time_utc = excluded.time_utc, kh_date = excluded.kh_date, type = excluded.type,
-             included = excluded.included, symbol = excluded.symbol, volume = excluded.volume, profit_micro = excluded.profit_micro,
-             commission_micro = excluded.commission_micro, swap_micro = excluded.swap_micro, fee_micro = excluded.fee_micro, net_micro = excluded.net_micro`,
-        );
-        for (const d of deals)
-          up.run(
-            c.provider,
-            c.provider_account,
-            d.ticket,
-            c.id,
-            c.user,
-            d.timeUtc,
-            d.khDate,
-            d.type,
-            d.included ? 1 : 0,
-            d.symbol,
-            d.volume,
-            String(d.profit),
-            String(d.commission),
-            String(d.swap),
-            String(d.fee),
-            String(d.net),
-            (d.symbol || d.type.replace("DEAL_TYPE_", "")).slice(0, 40),
-          );
-        db().prepare("UPDATE broker_sync SET state = ?, last_ok = COALESCE(?, last_ok), deals = ?, error = ?, notes = ? WHERE connection_id = ? AND month = ?").run(
-          got.complete ? "ok" : "partial",
-          got.complete ? now() : null,
-          deals.length,
-          got.complete ? null : "history-incomplete",
-          got.notes && JSON.stringify(got.notes),
-          c.id,
-          month,
-        );
-      });
+      storeMonths(c, month, month, deals, true, false, null);
+      db().prepare("UPDATE broker_connections SET synced = ? WHERE id = ?").run(now(), c.id);
     } catch (e) {
-      const code = e instanceof mp.ProviderError || e instanceof HostError ? e.code : "sync-failed";
-      db().prepare("UPDATE broker_sync SET state = 'error', error = ? WHERE connection_id = ? AND month = ?").run(code, c.id, month);
+      markFailed(c, month, month, e instanceof mp.ProviderError ? e.code : "sync-failed");
     }
   })().finally(() => running.delete(key));
   running.set(key, job);
@@ -309,11 +340,20 @@ export function monthDeals(c: Conn, month: string) {
       net: BigInt(r.net_micro),
     })),
   );
-  const s = db().prepare("SELECT * FROM broker_sync WHERE connection_id = ? AND month = ?").get(c.id, month) as SyncRow | undefined;
+  const s = syncRow(c.id, month);
   const left = db()
     .prepare("SELECT type, COUNT(*) AS n FROM broker_deals WHERE connection_id = ? AND user = ? AND included = 0 AND time_utc >= ? AND time_utc < ? GROUP BY type")
     .all(c.id, c.user, start, end) as { type: string; n: number }[];
   const notes = s?.notes ? JSON.parse(s.notes) : {};
+  const kept = monthState(c, month, s);
+  let sync = { state: kept.state, lastOk: kept.lastOk, lastTry: kept.lastTry, error: kept.error, complete: kept.state === "ok", refreshing: false };
+  if (isSelf(c.provider)) {
+    const job = jobState(c.id, month);
+    const now = statusOf(c);
+    // The stored copy is shown at once; "refreshing" says that a newer one is on its way.
+    if (job) sync = { ...sync, state: kept.lastOk ? "ok" : "syncing", complete: !!kept.lastOk, error: null, refreshing: true };
+    else if (!isLive(c.id, c.user)) sync = { ...sync, state: "error", complete: false, error: now.error || c.ended || "session-expired" };
+  }
   return {
     live: isSelf(c.provider) ? isLive(c.id, c.user) : true,
     simulated: c.provider === SELF_SIM,
@@ -323,12 +363,13 @@ export function monthDeals(c: Conn, month: string) {
       adjustments: left.filter((x) => !FUNDING_TYPES.has(x.type)).map((x) => ({ type: x.type.replace(/^DEAL_(TYPE_)?/, ""), count: x.n })),
       missingCosts: Number(notes.missingCosts) || 0,
       zoneVerified: notes.zoneVerified !== false,
+      balanced: typeof notes.balanced === "boolean" ? notes.balanced : null,
     },
     account: c.login_masked,
     currency: c.currency,
     deals,
     totals: sum,
-    sync: s ? { state: s.state, lastOk: s.last_ok, lastTry: s.last_try, error: s.error, complete: s.state === "ok" } : { state: "never", lastOk: null, lastTry: null, error: null, complete: false },
+    sync,
   };
 }
 

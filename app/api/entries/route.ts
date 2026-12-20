@@ -43,7 +43,12 @@ export async function GET(req: Request) {
   return json(rows.map(toEntry));
 }
 
-const validDate = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + "T00:00:00Z").toISOString().startsWith(d);
+/** A real calendar date. "2026-13-45" has no time value; "2026-02-30" would roll over to another date. */
+const validDate = (d: unknown) => {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = new Date(d + "T00:00:00Z");
+  return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(d);
+};
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function POST(req: Request) {

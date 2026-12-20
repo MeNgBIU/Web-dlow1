@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "atc-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
-    { "name": "atc-mt5-sim", "runtimeExecutable": "npm", "runtimeArgs": ["run", "mt5:sim"], "port": 3105 }
+    { "name": "atc-mt5-sim", "runtimeExecutable": "npm", "runtimeArgs": ["run", "mt5:sim"], "port": 3105 },
+    { "name": "atc-mt5-pilot", "runtimeExecutable": "npm", "runtimeArgs": ["run", "mt5:pilot"], "port": 3010 }
   ]
 }

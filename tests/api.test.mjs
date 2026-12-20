@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 
 const PORT = 3101;
 const BASE = "http://127.0.0.1:" + PORT;
-const LIRUNEX = "https://client.lirunextrd.com/auth/signup?partnerId=365519&affiliateId=68247";
+const LIRUNEX = "https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020";
 let server;
 let dir;
 
@@ -60,6 +60,19 @@ test("guest sees exactly one published Lirunex card, seeded once, with the sign-
   assert.equal(a.brokers[0].url, LIRUNEX);
   assert.equal(a.canManage, false);
   assert.equal(a.signIn, "/signin-with-chatgpt?return_to=%2F%23brokers");
+});
+
+test("public pages carry the website name Dlowfinancial and not the old one", async () => {
+  const home = await (await fetch(BASE + "/")).text();
+  assert.match(home, /<title>Dlowfinancial \| /);
+  assert.match(home, /<meta name="application-name" content="Dlowfinancial"/);
+  assert.match(home, /<meta property="og:site_name" content="Dlowfinancial"/);
+  assert.match(home, /<b>Dlowfinancial<\/b>/, "text wordmark in the header");
+  assert.doesNotMatch(home, /favicon\.svg|og:image|twitter:image|rel="manifest"|apple-touch-icon/);
+  assert.equal((await fetch(BASE + "/favicon.svg")).status, 404);
+  const signIn = await (await fetch(BASE + "/signin-with-chatgpt")).text();
+  assert.match(signIn, /· Dlowfinancial<\/title>/);
+  for (const page of [home, signIn]) assert.doesNotMatch(page, /trading community/i);
 });
 
 test("guest cannot read records or change brokers", async () => {
@@ -136,4 +149,33 @@ test("market news endpoint answers with items[] and at", async () => {
   assert.ok(Array.isArray(j.items));
   assert.ok(j.items.length <= 12);
   assert.equal(typeof j.at, "number");
+});
+
+// Phase 01: bad input gets a clear refusal, never a server error.
+test("impossible dates are refused with 400", async () => {
+  const user = await signIn("user");
+  const trade = (date) => post("/api/entries", user, { id: "d1", kind: "trade", title: "XAUUSD", date, amount: 1, currency: "USD" }, "editor");
+  for (const date of ["2026-13-45", "2026-00-10", "2026-02-30", "2027-02-29", "2026-12-32", "", null]) assert.equal((await trade(date)).status, 400, String(date));
+  assert.equal((await trade("2028-02-29")).status, 200, "a real leap day is accepted");
+});
+
+test("a damaged session cookie counts as signed out", async () => {
+  for (const value of ["%E0%A4%A", "%", "%zz.abc", "a.b", "", "."]) {
+    const headers = { Cookie: "atc_session=" + value };
+    const brokers = await fetch(BASE + "/api/brokers", { headers });
+    assert.equal(brokers.status, 200, value);
+    assert.equal((await brokers.json()).canManage, false);
+    assert.equal((await fetch(BASE + "/api/entries", { headers })).status, 401, value);
+  }
+});
+
+test("sign-in from a blank, unreadable or foreign origin is refused with 403", async () => {
+  const send = (origin) =>
+    fetch(BASE + "/signin-with-chatgpt", { method: "POST", redirect: "manual", headers: { Origin: origin }, body: new URLSearchParams({ as: "user" }) });
+  for (const origin of ["null", "not a url", "https://evil.example"]) {
+    const r = await send(origin);
+    assert.equal(r.status, 403, origin);
+    assert.equal(r.headers.get("set-cookie"), null);
+  }
+  assert.equal((await send(BASE)).status, 303, "the site's own sign-in page still works");
 });
