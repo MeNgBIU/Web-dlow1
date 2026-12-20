@@ -13,6 +13,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 |---|---|---|
 | Eleven pages, Khmer and English, three themes (redesign V2) | COMPLETE AND VERIFIED | `npm run test:ui` 15/15 with simulated accounts; no sideways scrolling at six widths. Physical phones: NOT TESTED |
 | Public chart (TradingView widget) | COMPLETE AND VERIFIED | Loads XAUUSD 1h |
+| Lirunex account in the P&L calendar | PARTLY VERIFIED | 2026-12-20 17:16: one real demo account connected; balance, equity and the deposit PASS. Closed trades, report comparison and broker time zone PENDING |
 | Native chart for guests | ON 3010, PRIVATE NETWORK | 2026-12-20 16:18: on 3010 since 2026-12-20 16:41, real history PASS. Live ticks PENDING. Public address: BLOCKED until Lirunex gives written permission |
 | Native real-time chart | PARTLY VERIFIED | 2026-12-20: the whole way from the VPS program to the browser passed with invented prices. The same day real Lirunex demo history reached the website in nine timeframes. All 21 MT5 timeframes: real history PASS after the VPS update to bridge 1.1.0. Live ticks PENDING |
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |

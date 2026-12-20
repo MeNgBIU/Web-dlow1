@@ -40,3 +40,4 @@ handover log and file dates.
 | 2026-12-20 16:41 | Pilot site and market data server restarted with the native chart open to guests in the private network |
 | 2026-12-20 17:01 | Chart settings reduced to four controls; native chart first for everyone; About & Licenses; on 3010 |
 | 2026-12-20 17:02 | Guest access on 3010 switched on again |
+| 2026-12-20 17:16 | First real Lirunex demo account connected on the pilot site (read-only) |

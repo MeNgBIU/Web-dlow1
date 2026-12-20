@@ -3,6 +3,12 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 17:16: first real Lirunex demo account connected
+
+- The owner approved one login (ending 442) for their website account and connected it at the private HTTPS address at 17:13, with the investor password typed by themselves.
+- **PASS, real broker data:** sign-in, balance and equity (100,000.00 USD each, floating 0), history of December (one deal, the opening deposit, not counted in P&L), first sync 1.2 s, sync on viewing the page 1.5 s, no refusal.
+- **PENDING:** closed trades, so also P&L, commission, swap and the comparison with an MT5 report; the scheduled sync; the broker's time zone (`zoneVerified` is false, so the day of a trade is not proven yet).
+
 ## 2026-12-20 17:01: simpler Chart settings, native chart first for everyone (owner's request)
 
 - **Chart settings** has four rows and the close button: Volume, Timezone, Save PNG, Reset view. Gone from it: symbol information with bid, ask and spread, chart source, the storage note, the licence line and
