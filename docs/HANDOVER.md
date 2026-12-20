@@ -20,7 +20,9 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 - Not added: line width, fill and a choice of timeframes for one drawing. There is no settings dialog for drawings, and line width and fill were never settings. Undo, lock and hide are not kept after a reload, as before.
 - **Found, not changed:** after about ten quick reloads the chart can say "Too many charts are open right now" for some seconds: the market data server counts reloaded pages for a while. Seen once in the tests.
 - Files: `lib/{drawings,chartTime}.ts` (new), `lib/chartEngine.ts`, `components/{Chart,App}.tsx`, `lib/server/auth.ts`, `app/api/broker/[action]/route.ts`, `package.json` (test list), `tests/drawings.unit.test.ts` (new), `tests/{market-ui.test,browser}.mjs`.
-- Pictures and film (FIXTURE): `docs/screenshots/drawing-sync/`. Tests: `TEST_REPORT.md`. **Committed on `main` (local, not pushed). Not on 3010.** Port 3000 already shows it.
+- Pictures and film (FIXTURE): `docs/screenshots/drawing-sync/`. Tests: `TEST_REPORT.md`. Committed as `4db5505` on `main` (local, not pushed).
+- **On 3010 since 2026-12-20 20:43** (owner approved): pilot backup of 20:42 checked, build PASS, only 3010 restarted, tailnet only, PILOT, real closed. Seen there as a guest in a temporary browser profile with real history: a rectangle and a trend line kept the same record on 21 of 21 timeframes, an old H1 record was copied once and stayed as it was, no page errors. Counts after the restart are the same, except one more audit event (next line).
+- **MT5 after the restart:** the restart ended the open session. Two new sign-ins of the member were refused: 20:43:59 `identity-mismatch` (also seen after the two restarts before) and 20:46:30 `timeout`. The connector is back and its slot was free at 20:46:41. Cause not examined; this change does not touch the MT5 code. A successful sign-in after the restart was NOT seen.
 
 ### Codex review prompt
 

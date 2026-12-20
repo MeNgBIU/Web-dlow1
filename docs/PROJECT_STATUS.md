@@ -16,7 +16,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Lirunex account in the P&L calendar | PARTLY VERIFIED | 2026-12-20 17:16: one real demo account connected; balance, equity and the deposit PASS. Closed trades, report comparison and broker time zone PENDING |
 | Native chart for guests | ON 3010, PRIVATE NETWORK | 2026-12-20 16:18: on 3010 since 2026-12-20 16:41, real history PASS. Live ticks PENDING. Public address: BLOCKED until Lirunex gives written permission |
 | Native real-time chart | PARTLY VERIFIED | 2026-12-20: the whole way from the VPS program to the browser passed with invented prices. The same day real Lirunex demo history reached the website in nine timeframes. All 21 MT5 timeframes: real history PASS after the VPS update to bridge 1.1.0. Live ticks PENDING |
-| Drawings on every timeframe | VERIFIED on a copy, FIXTURE; real history seen | 2026-12-20 20:37. Committed, not on 3010. Live ticks and phones NOT TESTED |
+| Drawings on every timeframe | VERIFIED on a copy, FIXTURE; real history seen | 2026-12-20 20:37. On 3010 since 20:43. Live ticks and phones NOT TESTED |
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |
 | Manual P&L calendar | COMPLETE AND VERIFIED | Record added in the browser, totals correct |
 | Broker page and owner editing | COMPLETE AND VERIFIED | Lirunex only since 2026-12-20; another broker is refused by the API |

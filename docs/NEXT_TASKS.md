@@ -5,7 +5,7 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 ## Drawings on every timeframe (2026-12-20 20:37)
 
 1. Done: fix, migration, tests and commit (local, `main`).
-2. **Owner:** approve the update of 3010 (pilot backup, build, restart; it ends the open MT5 session). Then sign in **before** opening the chart, so the old drawings go to your account and not to the guest.
+2. Done: backup, build and restart of 3010 (2026-12-20 20:43). **Owner:** sign in to the website **before** opening the chart there, so the old drawings go to your account and not to the guest. Then sign in to the MT5 demo account again; if it is refused with `timeout` twice, look at the connector on the VPS.
 3. Codex review: prompt in `HANDOVER.md`.
 4. When the market is open: draw on H1 on a computer and a phone, and switch while prices arrive.
 
