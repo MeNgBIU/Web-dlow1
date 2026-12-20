@@ -224,14 +224,43 @@ test("connect a simulated MT5 account in the form, then read its P&L", { skip },
   await p.close();
 });
 
-test("the dashboard shows the connected account and links into it", { skip }, async () => {
-  const p = await browser.page(BASE, { cookie: owner });
-  await p.until(`document.querySelectorAll(".stats > div").length === 5`);
-  const text = await p.ev(`document.querySelector(".content").innerText`);
-  assert.match(text, /SIMULATED/);
-  assert.match(text, /DEMO/);
-  await p.click("a", "Open the P&L calendar");
-  await at(p, "calendar");
+test("the dashboard is the same page for everyone; only the heading and the button of the banner change", { skip }, async () => {
+  const name = "Sok <b>Dara</b>"; // shown as it is written, never as a tag
+  const fields = new URLSearchParams({ email: "banner@example.test", name, password: "a-long-test-phrase-9" });
+  const r = await fetch(BASE + "/account/register", { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: fields });
+  const fresh = r.headers.get("set-cookie").split(";")[0];
+  const PARTS = `[...document.querySelector(".dash").children].map((e) => e.className + ":" + e.querySelector("h2").id).join()`;
+  for (const width of [1440, 390]) {
+    const seen = [];
+    // the owner's simulated account was connected by an earlier test
+    for (const [cookie, heading, button] of [["", "Connect your MT5 account", "Connect MT5"], [fresh, "Welcome, " + name, "Connect MT5"], [owner, "Welcome, Local test owner", "View P&L Calendar"]]) {
+      const p = await browser.page(BASE, { cookie, width });
+      await p.until(`document.querySelector(".mt5hero h2")?.textContent === ${JSON.stringify(heading)}`);
+      assert.equal(await p.ev(`[...document.querySelectorAll(".mt5hero .primary")].map((b) => b.textContent.trim()).join()`), button);
+      assert.equal(await p.ev(`document.querySelectorAll(".mt5hero svg").length`), 1, "the button's own icon, no shield");
+      const text = await p.ev(`document.querySelector(".content").innerText`);
+      assert.doesNotMatch(text, /Read-only access|Balance|Equity|Net P&L|Closed trades|Win rate/);
+      assert.equal(await p.ev(`document.querySelectorAll(".stats, .mt5chip").length`), 0);
+      seen.push(await p.ev(PARTS));
+      await p.click(".mt5hero .primary");
+      if (cookie === owner) await at(p, "calendar");
+      else await p.until(`!!document.querySelector("dialog[open]")`);
+      assert.deepEqual(p.errors, []);
+      await p.close();
+    }
+    assert.equal(seen[0], "mt5hero:mt5hero,:quickcharts,dashgrid:upcoming,block academyline:nextlesson");
+    assert.deepEqual(seen, [seen[0], seen[0], seen[0]], "same parts, same order");
+  }
+  // Khmer, and the figures are still on the pages they belong to
+  const p = await browser.page(BASE, { cookie: owner, hash: "calendar" });
+  await p.until(`/Net P&L/.test(document.querySelector(".stats")?.innerText)`);
+  await p.ev(`location.hash = "analytics"`);
+  await p.until(`["Balance", "Equity", "Win rate"].every((x) => document.querySelector(".content").innerText.includes(x))`);
+  await p.ev(`location.hash = "dashboard"`);
+  await p.click(".topbar .lang");
+  await p.until(`document.querySelector(".mt5hero h2")?.textContent === "សូមស្វាគមន៍ Local test owner"`);
+  assert.match(await p.ev(`document.querySelector(".mt5hero .primary").textContent`), /មើលប្រតិទិន P&L/);
+  assert.doesNotMatch(await p.ev(`document.querySelector(".dash").innerText`), /អានតែប៉ុណ្ណោះ/);
   await p.close();
 });
 

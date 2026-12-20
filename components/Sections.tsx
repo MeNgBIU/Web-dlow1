@@ -2,7 +2,7 @@
 import { Building2, Check, Copy, Info, Landmark, Plus, SquarePen, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { load, save, youtubeId, type Route, type Session } from "@/lib/data";
+import { load, save, youtubeId, type Person, type Route, type Session } from "@/lib/data";
 import type { EconEvent } from "@/lib/newsView";
 import type { ChartTheme } from "@/lib/themes";
 import type { Entry } from "./Calendar";
@@ -24,6 +24,7 @@ export default function Sections({
   detail,
   t,
   session,
+  person,
   checked,
   setSession,
   connect,
@@ -35,6 +36,7 @@ export default function Sections({
   detail: string;
   t: T;
   session: Session | null;
+  person: Person | null;
   checked: boolean;
   setSession: (s: Session) => void;
   connect: (manage?: boolean) => void;
@@ -172,7 +174,7 @@ export default function Sections({
         )}
         {failed && kind && <div className="warning">{t("មិនអាចផ្ទុកកំណត់ត្រាបាន។ សូមព្យាយាមម្ដងទៀត។", "Unable to load entries. Please try again.")}</div>}
         {route === "dashboard" ? (
-          <Dashboard t={t} session={session} checked={checked} entries={entries.filter((e) => e.kind === "trade")} connect={connect} openCalendar={openCalendar} symbols={symbols} select={select} />
+          <Dashboard t={t} person={person} linked={!!session} checked={checked} connect={() => connect()} openCalendar={openCalendar} symbols={symbols} select={select} />
         ) : route === "economy" ? (
           <EconCalendar t={t} start={event} />
         ) : kind === "lesson" ? (

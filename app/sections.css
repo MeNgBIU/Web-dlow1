@@ -405,9 +405,6 @@
   margin: 16px 0;
   display: grid;
 }
-.stats.five {
-  grid-template-columns: repeat(5, 1fr);
-}
 .stats b small {
   white-space: nowrap;
 }
@@ -577,61 +574,6 @@
   background: var(--muted);
 }
 /* ---------- dashboard ---------- */
-.dashaccount {
-  color: var(--text);
-  align-items: center;
-  gap: 14px;
-  padding: 14px 20px;
-  display: flex;
-}
-.dashaccount:hover {
-  border-color: var(--stroke);
-}
-.dashaccount > span {
-  min-width: 0;
-}
-.dashaccount > span:first-of-type {
-  flex: 1;
-}
-.dashaccount > span:first-of-type > small {
-  overflow-wrap: anywhere;
-  display: block;
-}
-.dashaccount b {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  display: flex;
-}
-.dashaccount em {
-  font-size: var(--t12);
-  font-style: normal;
-}
-.dashaccount > svg {
-  color: var(--muted);
-}
-.dashstate {
-  text-align: right;
-  justify-items: end;
-  gap: 4px;
-  display: grid;
-}
-.chartlinks {
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin: 8px 0 -8px;
-  font-size: var(--t14);
-  font-weight: 500;
-  display: flex;
-}
-.chartlinks a {
-  align-items: center;
-  min-height: 44px;
-  display: inline-flex;
-}
-.chartlinks a:hover {
-  text-decoration: underline;
-}
 .inner:has(> .dash) {
   max-width: 1640px;
   padding-top: 20px;
@@ -693,6 +635,7 @@
   mask: linear-gradient(90deg, #0000, #000 26%);
 }
 .dash .mt5hero h2 {
+  overflow-wrap: anywhere;
   font-size: var(--t30);
   line-height: 1.3;
 }
@@ -704,36 +647,20 @@
   color: #d5e0f8;
   font-size: 1.0625rem;
 }
-.herobuttons {
-  align-items: center;
-  margin-top: 16px;
-  display: flex;
-}
-.herobuttons .primary {
+.mt5hero .primary {
   background: #1854ff;
+  margin-top: 16px;
   color: #fff;
   gap: 10px;
   min-height: 46px;
   padding: 8px 24px;
   font-size: var(--t16);
 }
-.herobuttons .primary:hover {
+.mt5hero .primary:hover {
   background: #3a6dff;
 }
-.herobuttons .primary:focus-visible {
+.mt5hero .primary:focus-visible {
   outline-color: #fff;
-}
-.herobuttons > span {
-  color: #e6edfc;
-  white-space: nowrap;
-  border-left: 1px solid #ffffff4d;
-  align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  margin-left: 20px;
-  padding-left: 22px;
-  font-size: var(--t15);
-  display: inline-flex;
 }
 /* five symbols, one press from their chart */
 .instruments {
@@ -1106,15 +1033,6 @@ img.round {
   }
 }
 @media (max-width: 1000px) {
-  .stats.five {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .stats.five > * {
-    grid-column: span 2;
-  }
-  .stats.five > :nth-child(-n + 2) {
-    grid-column: span 3;
-  }
   .mt5hero > div {
     max-width: 64%;
   }
@@ -1123,10 +1041,6 @@ img.round {
   }
   .dash .mt5hero h2, .kh .dash .mt5hero h2 {
     font-size: 1.5rem;
-  }
-  .herobuttons > span {
-    margin-left: 12px;
-    padding-left: 14px;
   }
 }
 /* These follow the room beside the menu, which is open or folded, not the size of the window. */
@@ -1171,7 +1085,7 @@ img.round {
   .nextline {
     padding-inline: 16px;
   }
-  .stats, .stats.five {
+  .stats {
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     margin: 12px 0;
@@ -1181,12 +1095,6 @@ img.round {
   }
   .stats b {
     font-size: 1.1875rem;
-  }
-  .stats.five > :nth-child(n) {
-    grid-column: auto;
-  }
-  .stats.five > :nth-child(3):nth-last-child(odd) {
-    grid-column: 1 / -1;
   }
   .inner:has(> .dash) {
     padding-top: 12px;
@@ -1207,7 +1115,7 @@ img.round {
   .mt5hero > img {
     object-position: 80% 50%;
     width: 52%;
-    height: 122px;
+    height: 88px;
     top: auto;
     bottom: 0;
     -webkit-mask: linear-gradient(90deg, #0000, #000 30%) intersect, linear-gradient(#0000, #000 24%);
@@ -1219,22 +1127,9 @@ img.round {
   .mt5hero p {
     font-size: var(--t15);
   }
-  .herobuttons {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
+  .mt5hero .primary {
     margin-top: 14px;
-  }
-  .herobuttons .primary {
     padding-inline: 18px;
-  }
-  .herobuttons > span {
-    border-left: 0;
-    gap: 8px;
-    min-height: 24px;
-    margin: 0;
-    padding: 0;
-    font-size: var(--t14);
   }
   /* gold first on its own line, then two by two */
   .instruments {
@@ -1310,23 +1205,6 @@ img.round {
     gap: 14px;
     margin: 0;
     padding: 0;
-  }
-  .dashaccount {
-    gap: 4px 12px;
-    flex-wrap: wrap;
-    padding: 12px 12px 12px 16px;
-  }
-  .dashaccount > span:first-of-type {
-    flex: 1 1 0;
-  }
-  .dashstate {
-    text-align: left;
-    order: 3;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding-left: 52px;
-    display: flex;
   }
   .segments button, .subtabs a, .mode button {
     min-height: 40px;

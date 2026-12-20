@@ -1,3 +1,19 @@
+# Test report: one Dashboard for everyone, 2026-12-20 18:50
+
+| Check | Result |
+|---|---|
+| Type check, build | PASS |
+| `npm test`, `test:api` | PASS, 111/111 and 30/30 |
+| `test:mt5`, `test:ui` | PASS, 29/29 + 27/27 and 18/18, SIMULATED |
+| `test:market`, `test:market-ui` | PASS, 24/24 + 21/21 and 18/18, FIXTURE |
+| Guest, user without MT5, with a demo account, with a real account: heading, name, button and where it leads | PASS, SIMULATED accounts |
+| Same parts at the same place and height in all four states; 1440, 768 and 390 pixels, Khmer and English | PASS |
+| No "Read-only access", balance, equity, P&L, trades or win rate on the Dashboard | PASS |
+| Balance, equity, win rate and P&L still on P&L calendar and Analytics | PASS |
+| Real Lirunex real-money account, physical phones | NOT TESTED |
+
+After the full run only the height of the phone picture and one line of a test changed; type check, build and `test:ui` were run again.
+
 # Test report: roles, admin dashboard, modes, 2026-12-20 17:51
 
 On a copy with temporary databases. Nothing here is proof of a broker connection.

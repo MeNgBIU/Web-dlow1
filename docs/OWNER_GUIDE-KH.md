@@ -72,10 +72,10 @@
 7. **ប្រៀបធៀប P&L៖** ក្នុង MT5 (ភាសាអង់គ្លេស) History → All History → Report → HTML រួច៖
 
    ```powershell
-   node scripts/mt5-pilot.mjs reconcile "C:\PATH\ReportHistory.html" --zone UTC --member USER-ID
+   node scripts/mt5-pilot.mjs reconcile "C:\PATH\ReportHistory.html" --zone UTC+2 --member USER-ID
    ```
 
-   បើម៉ោង Server ខុស ពាក្យបញ្ជានឹងប្រាប់។ ដាក់ម៉ោងត្រឹមត្រូវជំនួស `UTC`។
+   ម៉ោង Server របស់ Lirunex Demo គឺ UTC+2 (វាស់នៅ 2026-12-20)។ ត្រូវដាក់ម៉ោងដូចគ្នាលើ VPS ជាមុន (RUNBOOK ផ្នែក E)។ Server Real ត្រូវពិនិត្យម៉ោងដាច់ដោយឡែក។
 
 បិទ Real វិញគ្រប់ពេល៖ `node scripts/mt5-pilot.mjs real off` រួចបើកគេហទំព័រឡើងវិញ។
 

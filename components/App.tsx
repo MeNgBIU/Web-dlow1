@@ -272,7 +272,7 @@ export default function App() {
   };
   const help = t("ជំនួយ", "Help");
   const sections = route && (
-    <Sections route={route} detail={detail} theme={theme} t={t} session={session} checked={checked} setSession={setSession} connect={openConnect} symbols={symbols} select={select} />
+    <Sections route={route} detail={detail} theme={theme} t={t} session={session} person={person} checked={checked} setSession={setSession} connect={openConnect} symbols={symbols} select={select} />
   );
 
   return (
@@ -308,7 +308,7 @@ export default function App() {
           <img alt="" src={khmer ? "/flags/kh.svg" : "/flags/gb.svg"} />
           {khmer ? "ខ្មែរ" : "EN"}
         </button>
-        {/* The dashboard has its own button and account card. */}
+        {/* The banner of the dashboard has this button. */}
         {!route || route === "dashboard" ? null : session ? (
           <a className="mt5chip" href="#accounts" aria-label={"MT5 " + session.account}>
             <span>{session.account}</span>

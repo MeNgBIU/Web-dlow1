@@ -3,6 +3,29 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-20 18:52: first closed trades of the real Lirunex demo account, and its server clock
+
+- Signed in again at 18:32 (the refusal of 18:23, `terminal-unavailable`, did not come back). 41 deals: the deposit and 20 closed `BTCUSD.std` trades, all losses, net -9,586.00 USD, no commission or swap reported.
+- **PASS, real broker data:** 100,000.00 - 9,586.00 = 90,414.00, equal to the balance MT5 reports. Still not compared with an MT5 HTML report.
+- **Found: trade times are 2 hours too late on the website.** The last trade is shown at 20:21, but it was read at 18:32. The server clock is therefore UTC+2 today, while `server_timezone` on the VPS is empty (UTC).
+  A trade between 22:00 and 24:00 Cambodia time would land on the next day. Today's total is not affected. Whether the clock follows New York (`NY+7`) or Europe (`Europe/Athens`) in summer is unknown.
+- **Do not run `reconcile --zone UTC` now:** both sides would have the same wrong clock and could be called a match. First set the zone on the VPS (RUNBOOK part E), sign in again, then use the same zone in the command.
+- A scheduled sync has not run yet: an open Dashboard (old version), calendar or analytics page starts its own sync first. The owner chose not to wait for it before the restart of 19:13.
+
+## 2026-12-20 18:50: one Dashboard for everyone (owner's request)
+
+- The approved Dashboard V5 (banner, watchlist, events, news, Academy) no longer gives way to trading figures after a sign-in or an MT5 connection. Only the banner's heading and button change:
+  guest "Connect your MT5 account" / Connect MT5; signed in "Welcome, <name>" / Connect MT5; with a linked MT5 account "Welcome, <name>" / View P&L Calendar. The name comes from the account.
+- Gone from the Dashboard: the "Read-only access" label with shield and line, the account card, the five figures and the P&L graph. They stay on P&L calendar, Analytics and MT5 accounts. No calculation, stored data,
+  server, Hybrid Sync or connector code was changed. The connection itself stays read-only.
+- **To know:** the Dashboard no longer asks for account data, so opening it does not start a sync any more. Opening the P&L calendar does, and the scheduled sync is as before.
+- "Linked" also covers an account whose MT5 session has ended: its history is still in the calendar, which shows that a new sign-in is needed.
+- Phone: the picture in the banner is 88 instead of 122 pixels high, because the banner lost a line and the candles would have touched the text.
+- Files: `components/{Dashboard,Sections,App}.tsx`, `app/sections.css`, `tests/ui.test.mjs`. Pictures before and after: `docs/screenshots/dashboard-same-for-all/` (SIMULATED).
+- **On 3010 since 2026-12-20 19:13** (owner approved): backup 19:12 checked, build PASS, only 3010 restarted, records unchanged, VPS connector online, tailnet only, PILOT, real closed. Guest Dashboard seen there. The restart ended the MT5 session. Committed on branch `dlowfinancial-dashboard`, not pushed.
+- **Codex review prompt:** review the commit "One Dashboard for everyone" on branch `dlowfinancial-dashboard` against `AGENTS.md`. Look for: an account figure or "Read-only access" left on the Dashboard; a figure that can no longer
+  be found on the P&L pages; a wrong heading or button for a guest, a user without MT5 or a linked account; a name shown as HTML; a style removed that another page uses. Report file, line and a way to reproduce. Do not edit code.
+
 ## 2026-12-20 17:51: clear roles, admin dashboard, pilot and production mode (owner's request)
 
 **What was unclear (audit):** four different things looked like one. A website role (admin or member), an earlier "pilot member" with an access code, the approval of one MT5 number, and the lock on

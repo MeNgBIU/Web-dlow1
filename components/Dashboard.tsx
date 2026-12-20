@@ -1,156 +1,37 @@
 "use client";
-import { ArrowUpRight, ChevronRight, Play, PlugZap, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Play, PlugZap } from "lucide-react";
 import { useEffect, useState } from "react";
-import { dailyTotals, DEFAULT_WATCHLIST, khDate, load, mt5Get, signed, SYMBOLS, type Session } from "@/lib/data";
+import { DEFAULT_WATCHLIST, load, SYMBOLS, type Person } from "@/lib/data";
 import { artOf, COUNTRIES, type EconEvent, type NewsItem } from "@/lib/newsView";
-import { journalStats } from "@/lib/pnlView";
-import type { AccountView, Pnl } from "@/lib/status";
-import { khDayStart, khParts } from "@/lib/time";
-import { clock, StatusPill, tone } from "./Analytics";
-import { BrokerLogo, TypeBadge } from "./BrokerParts";
-import type { Entry } from "./Calendar";
+import { khParts } from "@/lib/time";
 import { dayName, Waiting } from "./Parts";
-import PnlChart, { type Bar } from "./PnlChart";
 import { Asset, type T } from "./ui";
 import { impactName, useUpcoming } from "./Upcoming";
 
-/** What the page knows about this month. Null figures are unknown and shown as "—", never as zero. */
-type Month = { bars: Bar[]; net: number | null; trades: number | null; winRate: number | null; unit: string };
-
-/** The start page: the account and this month at a glance, what comes next, the latest news, the next lesson. */
+/** The start page, the same for everyone: the banner, the watchlist, what comes next, the latest news, the next lesson.
+ *  Only the heading and the button of the banner follow the visitor. Account figures are on the P&L calendar and MT5 accounts. */
 export default function Dashboard({
   t,
-  session,
+  person,
+  linked,
   checked,
-  entries,
   connect,
   openCalendar,
   symbols,
   select,
 }: {
   t: T;
-  session: Session | null;
+  person: Person | null;
+  linked: boolean;
   checked: boolean;
-  entries: Entry[];
-  connect: (manage?: boolean) => void;
+  connect: () => void;
   openCalendar: (e?: EconEvent) => void;
   symbols: string[];
   select: (s: string) => void;
 }) {
-  const today = khDate();
-  const month = today.slice(0, 7);
-  const [account, setAccount] = useState<AccountView | null>(null);
-  const [data, setData] = useState<Month | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setAccount(null);
-    setData(null);
-    setFailed(false);
-    if (!session) return;
-    let dead = false;
-    let first = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const self = session.provider === "self-hosted";
-    async function poll() {
-      let wait = 3e4;
-      try {
-        if (document.hidden) wait = 5e3;
-        else if (self) {
-          const r = await fetch(`/api/mt5/pnl?account=${session!.id}&from=${month}-01&to=${today}${first ? "&open=1" : ""}`, { cache: "no-store", signal: AbortSignal.timeout(2e4) });
-          if (!r.ok) throw Error();
-          const j: { pnl: Pnl; account: AccountView } = await r.json();
-          if (dead) return;
-          first = false;
-          const known = !j.pnl.missing.length || j.pnl.months.length > 0;
-          setAccount(j.account);
-          setData({
-            bars: j.pnl.days.map((d) => ({ key: d.date, value: Number(d.net) })),
-            net: known ? Number(j.pnl.totals.net) : null,
-            trades: known ? j.pnl.totals.trades : null,
-            winRate: known ? j.pnl.totals.winRate : null,
-            unit: j.account.currency,
-          });
-          if (["queued", "connecting", "synchronizing"].includes(j.account.status)) wait = 3e3;
-        } else {
-          const r = await mt5Get(session!, "deals?month=" + month);
-          if (dead) return;
-          if (!Array.isArray(r.deals)) throw Error();
-          const ready = session!.kind === "bridge" || r.sync?.complete;
-          const days = dailyTotals(r.deals);
-          const net = Object.values(days).reduce((s, v) => s + Math.round(v * 1e6), 0) / 1e6;
-          setData({ bars: Object.entries(days).map(([key, value]) => ({ key, value })), net: ready ? net : null, trades: null, winRate: null, unit: session!.currency });
-        }
-        if (!dead) setFailed(false);
-      } catch {
-        if (!dead) setFailed(true);
-      }
-      if (!dead) timer = setTimeout(poll, wait);
-    }
-    poll();
-    return () => {
-      dead = true;
-      clearTimeout(timer);
-    };
-  }, [session, month, today]);
-
-  // Without a linked account, the member's own journal fills the page when it has entries this month.
-  const own = entries.filter((e) => e.date?.startsWith(month + "-"));
-  const unit = own.some((e) => e.currency === "USD") ? "USD" : "USC";
-  const journal = own.filter((e) => e.currency === unit);
-  const days = dailyTotals(journal);
-  const shown: Month | null = session
-    ? data
-    : journal.length
-      ? {
-          bars: Object.entries(days).map(([key, value]) => ({ key, value })),
-          net: Object.values(days).reduce((s, v) => s + Math.round(v * 1e6), 0) / 1e6,
-          trades: journal.length,
-          winRate: journalStats(journal.map((e) => e.amount || 0)).winRate,
-          unit,
-        }
-      : null;
-  const snap = account?.snapshot;
-  const dash = (v: string | null | undefined) => (v == null ? "—" : Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  const latest = shown?.bars
-    .map((b) => b.key)
-    .sort()
-    .at(-1);
-  const tiles: [string, string, string?][] = !shown
-    ? []
-    : [
-        ...(session?.provider === "self-hosted" ? ([[t("សមតុល្យ", "Balance"), dash(snap?.balance)], ["Equity", dash(snap?.equity)]] as [string, string][]) : []),
-        [t("ចំណេញខាតសុទ្ធខែនេះ", "Net P&L this month"), shown.net == null ? "—" : signed(shown.net), tone(shown.net || 0)],
-        ...(shown.trades == null ? [] : ([[session ? t("ការជួញដូរបានបិទ", "Closed trades") : t("កំណត់ត្រា", "Entries"), String(shown.trades)]] as [string, string][])),
-        ...(session?.provider === "self-hosted" || !session ? ([[t("អត្រាឈ្នះ", "Win rate"), shown.winRate == null ? "—" : shown.winRate + "%"]] as [string, string][]) : []),
-      ];
-
   return (
     <div className="dash">
-      {session ? (
-        <a className="block dashaccount" href="#accounts">
-          <BrokerLogo name={session.broker || "MT5"} />
-          <span>
-            <b>
-              {session.broker || "MetaTrader 5"} {(session.kind === "cloud" || session.real) && <TypeBadge real={!!session.real} />}
-              {(session.simulated || account?.simulated) && <em className="neg">SIMULATED</em>}
-            </b>
-            <small>
-              {session.account}
-              {session.server && " · " + session.server}
-            </small>
-          </span>
-          <span className="dashstate">
-            {account && <StatusPill t={t} account={account} />}
-            {account?.lastSync && (
-              <small>
-                {t("សមកាលកម្ម", "Synced")} {clock(account.lastSync)}
-              </small>
-            )}
-          </span>
-          <ChevronRight size={18} />
-        </a>
-      ) : checked ? (
+      {checked ? (
         <section className="mt5hero" aria-labelledby="mt5hero">
           <img
             src="/art/hero.webp"
@@ -162,55 +43,21 @@ export default function Dashboard({
             fetchPriority="high"
           />
           <div>
-            <h2 id="mt5hero">{t("ភ្ជាប់គណនី MT5 របស់អ្នក", "Connect your MT5 account")}</h2>
+            <h2 id="mt5hero">{person ? t(`សូមស្វាគមន៍ ${person.name}`, `Welcome, ${person.name}`) : t("ភ្ជាប់គណនី MT5 របស់អ្នក", "Connect your MT5 account")}</h2>
             <p>{t("តាមដាន P&L ប្រចាំថ្ងៃ និងប្រវត្តិជួញដូរ។", "Track your daily P&L and trade history.")}</p>
-            <div className="herobuttons">
-              <button className="primary" onClick={() => connect()}>
+            {person && linked ? (
+              <a className="primary" href="#calendar">
+                <CalendarDays size={20} /> {t("មើលប្រតិទិន P&L", "View P&L Calendar")}
+              </a>
+            ) : (
+              <button className="primary" onClick={connect}>
                 <PlugZap size={20} /> {t("ភ្ជាប់ MT5", "Connect MT5")}
               </button>
-              <span title={t("គេហទំព័រមិនអាចជួញដូរ ដាក់ ឬដកប្រាក់បានទេ។", "The website cannot trade, deposit or withdraw.")}>
-                <ShieldCheck size={22} /> {t("អានតែប៉ុណ្ណោះ", "Read-only access")}
-              </span>
-            </div>
+            )}
           </div>
         </section>
       ) : (
         <div className="mt5hero blank" role="status" aria-label={t("កំពុងផ្ទុក…", "Loading…")} />
-      )}
-
-      {session && !shown && !failed && <Waiting t={t} rows={3} />}
-      {session && failed && (
-        <p className="notice" role="status">
-          {data
-            ? t("គេហទំព័រមិនឆ្លើយតប។ កំពុងបង្ហាញទិន្នន័យដែលទទួលបានចុងក្រោយ។", "The website is not answering. Showing the last data received.")
-            : t("មិនអាចទាញទិន្នន័យគណនីបាន — នេះមិនមែនចំណេញខាតសូន្យទេ។", "The account data could not be loaded. This is not zero P&L.")}
-        </p>
-      )}
-
-      {shown && (
-        <>
-          <div className="stats five">
-            {tiles.map(([label, value, cls]) => (
-              <div key={label}>
-                <small>{label}</small>
-                <b className={cls || ""}>
-                  {value} {!value.endsWith("%") && value !== "—" && value !== String(shown.trades) && <small>{shown.unit}</small>}
-                </b>
-              </div>
-            ))}
-          </div>
-          <section className="block padded">
-            <PnlChart t={t} bars={shown.bars} unit={shown.unit} month={month} />
-            <div className="chartlinks">
-              <a href="#calendar">{t("បើកប្រតិទិន P&L", "Open the P&L calendar")}</a>
-              {latest && (
-                <a href={"#calendar/" + latest}>
-                  {t("ថ្ងៃជួញដូរចុងក្រោយ", "Latest trading day")}: {dayName(t, khDayStart(latest), "day")}
-                </a>
-              )}
-            </div>
-          </section>
-        </>
       )}
 
       <section aria-labelledby="quickcharts">

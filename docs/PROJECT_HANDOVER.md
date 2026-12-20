@@ -24,6 +24,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Simple News, Economic Calendar, P&L screens | Complete, on all three sites | Browser checks on SIMULATED accounts. With a real account: NOT TESTED |
 | Native real-time chart | Code complete, real history PASS | Real Lirunex demo history (`XAUUSD.std`) reaches 3010. All 21 timeframes: PASS with real history. Live ticks: PENDING. Guests may watch on 3010 (private network only). `NATIVE_CHART_ARCHITECTURE.md` |
 | Dashboard redesign V5 | Complete, on 3000, 3010 and 3105 | `HANDOVER.md`, 2026-12-20 12:15 |
+| Same Dashboard for everyone | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 18:50. SIMULATED |
 | Frontend redesign V2 | Complete, on 3000, 3010 and 3105 | `FRONTEND_REDESIGN_V2.md`. Tested with SIMULATED accounts |
 | Name Dlowfinancial and new Lirunex link | Complete, on all three sites | Browser checks on all pages. A credited registration: NOT TESTED |
 | No paid MetaApi needed | Complete | MetaApi is off and optional |

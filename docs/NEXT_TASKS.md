@@ -2,6 +2,12 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Now: clock of the Lirunex server (2026-12-20 18:52)
+
+1. Open: the first scheduled sync with the real demo account (after signing in, close all pages of the site for 15 to 20 minutes).
+2. **Owner, on the VPS:** `server_timezone` of `lirunex-demo` from empty to `UTC+2` (RUNBOOK part E), restart the connector. 3010 was restarted on 2026-12-20 19:13, so no session is open: do it before signing in again.
+3. Sign in again, check that the 20 trades of 2026-12-20 are shown around 18:21, then `reconcile` with the HTML report and `--zone UTC+2`.
+
 ## Now: roles, admin and the real test (guide: `OWNER_GUIDE-KH.md`)
 
 1. Done: backup, build and restart of 3010 (2026-12-20 18:00). **Owner:** sign in to the demo account again with the investor password.
