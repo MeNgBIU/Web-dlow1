@@ -3,6 +3,35 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-21 23:20: Market News redesign (owner's reference picture)
+
+**Not committed, not on 3010.** Branch `ict-liquidity-fvg` (the other session's ICT files were not touched). Details: `NEWS_REDESIGN.md`.
+- Two columns (about 65/35, one column under 1101 px): search, category chips (only those with real stories), source list, Clear filters,
+  "Updated … (Cambodia time, UTC+7)", featured card (drawing left, category, headline, source, date, "Read article"), Latest news cards
+  with a picture of one size and "Load more"; right: Upcoming economic events (date/time UTC+7, flag, currency, impact badge, countdown,
+  "View calendar") and TradingView's Top stories with its attribution. English and Khmer, all three themes, phone order kept.
+- Same data as before: `/api/market-news` (Fed, ECB; headlines only), `/api/econ`, TradingView widget. No API changed, no summary or
+  picture invented: pictures are our own drawings (`artOf`) labelled "Illustration"; categories from the source and the publisher's own words.
+- Found and fixed before the end: the first CSS reused `.eventline`, `.badge`, `.events` and `.thumb`, which belong to the Dashboard, the
+  Economic calendar and the Academy. All new names now start with `news`/`nevent`/`nbadge`. Dashboard rows and badges measured identical to 3010.
+- Files: `components/News.tsx`, `components/Upcoming.tsx` (only News uses its panel; Dashboard uses only `useUpcoming`/`impactName`, unchanged),
+  `app/clean.css` (news block), `lib/newsView.ts` (`CATEGORIES`, `categoriesOf`), `tests/views.unit.test.ts`, `docs/NEWS_REDESIGN.md`,
+  `docs/screenshots/news-redesign/` (reference, 2 before, 12 after).
+- Tests on a copy without `data/` and `.env.local` (built with `ATC_MARKET_PORT=3121`): tsc PASS; `npm test` 197/197; build PASS;
+  `test:api` 31/31; `test:mt5` 29 + 27/27; `test:ui` 27/28; `test:market-ui` 41/43.
+  - `test:ui` failure "a quick tap right after a dialog closed is not lost" (Settings page, before News opens): also fails 3/3 with my five
+    files put back to `HEAD`. Pre-existing, not caused by this work.
+  - `test:market-ui` failure "Dlow ICT Liquidity & FVG: added from the menu…" (0 gaps painted): also fails with my files back at `HEAD`, so
+    it comes from the uncommitted ICT work; "guests and members watch one shared feed" fails because the test before it left no page.
+  - News tests in `ui.test.mjs` ("say when a feed is missing", "no page is wider than the screen at six widths") PASS.
+- Browser checks (copy, real feeds, 375/768/1440 px): search, chips, source, Clear filters, Load more, details sheet, Read article link
+  (publisher, new tab), loading skeleton, feed error, empty feed, countdown (GDP 23 Dec 20:30 UTC+7 matched), no sideways scrolling.
+- NOT TESTED: physical iPhone, iPad, Android; Safari and Firefox. The TradingView widget still scrolls inside its frame and is in English.
+- Codex review prompt: review the uncommitted News page changes (`components/News.tsx`, `components/Upcoming.tsx`, the news block of
+  `app/clean.css`, `lib/newsView.ts`) against `AGENTS.md` and `docs/NEWS_REDESIGN.md`. Look for: any invented headline, summary, picture or
+  event; a category that could be wrong or empty; CSS that reaches other pages; a filter or Load more state that hides stories; missing
+  Khmer labels; contrast in midnight and emerald; anything that changes `/api/market-news` or `/api/econ`.
+
 ## 2026-12-21 15:15: ICT indicator "Dlow ICT Liquidity & FVG" on 3010
 
 **On 3010 since 15:10 (owner asked "Put the ICT indicator on 3010"). Not committed:** 3010 runs the working tree on top of `22b00f2`.

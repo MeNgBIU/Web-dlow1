@@ -2,6 +2,14 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Market News redesign (2026-12-21 23:20, not committed, not on 3010)
+
+1. Done: layout, filters, featured card, Latest news, events panel, Top stories, English/Khmer, three themes; tests on a copy (`HANDOVER.md`).
+2. **Owner:** look at the screenshots in `docs/screenshots/news-redesign/`; approve a commit and, separately, putting it on 3010.
+3. Later: look on a real iPhone, iPad and Android; more news sources only with publisher permission and an approved API change.
+4. Pre-existing test failures seen on the copy (not from this work): `test:ui` "a quick tap right after a dialog closed is not lost";
+   `test:market-ui` "Dlow ICT Liquidity & FVG: added from the menu…" (fails with the uncommitted ICT work).
+
 ## 3010 and 3020 started again (2026-12-21 12:2x, owner approved)
 
 1. Done: both had stopped (no Node process on the PC). Started from the approved build of 00:55 (`f754101`), no rebuild: market server 3020

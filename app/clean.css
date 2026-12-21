@@ -1,19 +1,34 @@
 /* News, Economic Calendar and the three P&L pages. Controls people tap are at least 40 px high, 44 px on a phone. */
-/* ---------- news ---------- */
+/* ---------- news (redesign 2026-12-21, after the owner's reference) ----------
+   Two columns on a wide screen: news (about 65 %) and the side (events, top stories). One column below 1100 px.
+   Only theme tokens: the light theme gets the owner's colours below, midnight and emerald keep theirs. */
+.inner:has(> .newsgrid) {
+  max-width: 1640px;
+  padding-top: 20px;
+}
+.app[data-theme="light"] .newsgrid {
+  --accent: #2563eb;
+  --focus: #2563eb;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --stroke: #bfd3fb;
+  --tint: #eaf1fe;
+}
 .newsgrid {
-  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1.86fr) minmax(320px, 1fr);
   align-items: start;
   gap: 24px;
   display: grid;
 }
 .newsmain {
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
   display: grid;
 }
 .newsmain > * {
   min-width: 0;
+  margin: 0;
 }
 .newstools {
   gap: 8px;
@@ -22,6 +37,81 @@
 .newstools .finder {
   flex: 1;
   min-width: 0;
+  min-height: 48px;
+}
+.newstools .outline.icon {
+  min-height: 48px;
+  width: 48px;
+}
+.newsfilters {
+  align-items: center;
+  gap: 12px;
+  display: flex;
+}
+.newsfilters .pills {
+  flex: 1;
+  min-width: 0;
+}
+.newsfilters .pills button {
+  transition:
+    background-color var(--motion-normal),
+    border-color var(--motion-normal),
+    color var(--motion-normal),
+    scale var(--motion-fast);
+}
+/* the bold chosen chip keeps its width, so its neighbours do not move */
+.newsfilters .pills button[data-text] {
+  flex-direction: column;
+  justify-content: center;
+  display: inline-flex;
+}
+.newsfilters .pills button[data-text]:after {
+  content: attr(data-text);
+  visibility: hidden;
+  height: 0;
+  font-weight: 600;
+  overflow: hidden;
+}
+.sourcepick select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  min-height: 40px;
+  padding: 0 32px 0 16px;
+  color: var(--icon);
+  font: 500 var(--t14) / 1.4 var(--font);
+  cursor: pointer;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position:
+    right 18px top 50%,
+    right 13px top 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  transition: border-color var(--motion-normal);
+}
+@media (hover: hover) {
+  .sourcepick select:hover {
+    border-color: var(--stroke);
+  }
+}
+.newsstate {
+  color: var(--muted);
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: var(--t13);
+  display: flex;
+}
+.newsstate .clearall {
+  gap: 4px;
+  min-height: 36px;
+  font-size: var(--t13);
+}
+.newsmain > .notice {
+  margin: 0;
 }
 .quiet {
   clip-path: inset(50%);
@@ -30,65 +120,429 @@
   position: absolute;
   overflow: hidden;
 }
+/* featured: a large picture on the left, the story on the right */
 .leadstory {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  box-shadow: var(--shadow);
-  color: var(--text);
-  text-align: left;
-  justify-items: start;
-  gap: 12px;
-  padding: 24px 28px 28px;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: stretch;
   display: grid;
+  border-radius: 14px;
+  transition:
+    border-color var(--motion-normal),
+    box-shadow var(--motion-normal);
 }
 @media (hover: hover) {
   .leadstory:hover {
     border-color: var(--stroke);
+    box-shadow: var(--shadow), 0 6px 20px #0f172a0f;
   }
 }
+.leadart {
+  background: var(--soft);
+  color: var(--muted);
+  place-items: center;
+  min-height: 260px;
+  display: grid;
+  position: relative;
+  overflow: hidden;
+}
+.leadart img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.leadart small {
+  background: #0f172ab3;
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: var(--t12);
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+}
+.leadbody {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 28px 28px;
+  display: flex;
+}
+.newstag {
+  background: var(--tint);
+  color: var(--focus);
+  border-radius: 6px;
+  padding: 2px 10px;
+  font-size: var(--t13);
+  font-weight: 600;
+}
+.newstag.small {
+  padding: 0 6px;
+  font-size: var(--t12);
+  font-weight: 500;
+}
+.leadbody h3 {
+  margin: 0;
+}
+.leadbody h3 button {
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  overflow: hidden;
+  transition: color var(--motion-normal);
+}
 @media (hover: hover) {
-  .leadstory:hover b {
+  .leadbody h3 button:hover {
     color: var(--focus);
   }
 }
-.leadstory small {
+.newssum {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  font-size: var(--t14);
+  line-height: 1.6;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.newsmeta {
+  color: var(--muted);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--t13);
+  display: flex;
+}
+.newsmeta .srcflag {
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 0 1px var(--line);
+}
+svg.srcflag {
+  box-shadow: none;
+  color: var(--focus);
+}
+.newsmeta .newstz {
+  font-size: var(--t12);
+}
+.newsmeta .newsnowrap {
+  white-space: nowrap;
+}
+/* the featured card: source on one line, date and time below it */
+.leadmeta .newsstamp {
+  flex-basis: 100%;
+  padding-left: 28px;
+}
+.leadbody .primary {
+  margin-top: auto;
+}
+/* latest news: separate cards with a picture of the same size */
+.newshead {
+  font-size: var(--t18);
+  font-weight: 700;
+  margin-top: 4px !important;
+}
+.newslist {
+  gap: 10px;
+  display: grid;
+}
+.newsrow.newscard {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  align-items: center;
+  gap: 16px;
+  min-height: 0;
+  padding: 10px 14px 10px 10px;
+  transition:
+    border-color var(--motion-normal),
+    background-color var(--motion-normal),
+    box-shadow var(--motion-normal);
+}
+* + .newsrow.newscard {
+  border-top: 1px solid var(--line);
+}
+@media (hover: hover) {
+  .newsrow.newscard:hover {
+    background: var(--panel);
+    border-color: var(--stroke);
+    box-shadow: var(--shadow), 0 4px 14px #0f172a0d;
+  }
+  .newsrow.newscard:hover b {
+    color: var(--focus);
+  }
+}
+.newsrow .newsthumb {
+  background: var(--soft);
+  color: var(--muted);
+  border-radius: 8px;
+  flex: none;
+  place-items: center;
+  width: 176px;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  position: relative;
+  overflow: hidden;
+}
+.newsrow .newsthumb img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.newsrow .rowtext {
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  display: flex;
+}
+.newsrow b {
+  -webkit-line-clamp: 2;
+  font-size: var(--t16);
+  font-weight: 600;
+  line-height: 1.45;
+  transition: color var(--motion-normal);
+}
+.newsrow .newssum {
+  -webkit-line-clamp: 2;
+}
+.newsrow > svg:last-child {
+  flex: none;
+}
+img.newsart {
+  opacity: 0;
+  transition: opacity var(--motion-normal) var(--ease-out);
+}
+img.newsart.ready {
+  opacity: 1;
+}
+.loadmore {
+  justify-self: center;
+  min-width: 200px;
+}
+.newsmain > .nothing {
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  justify-items: center;
+  gap: 12px;
+  display: grid;
+}
+/* waiting: the shape of the featured card and of the rows */
+.newswait {
+  gap: 10px;
+  display: grid;
+  animation: atc-fade var(--motion-normal) 0.15s both;
+}
+.newswait i {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  height: 100px;
+  position: relative;
+  overflow: hidden;
+}
+.newswait i.lead {
+  border-radius: 14px;
+  height: 260px;
+  margin-bottom: 16px;
+}
+.newswait i:before {
+  content: "";
+  background: var(--hover);
+  border-radius: 8px;
+  width: 176px;
+  animation: atc-wait 1.2s ease-in-out infinite alternate;
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+}
+.newswait i.lead:before {
+  border-radius: 0;
+  width: 53%;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+.newsside {
+  gap: 20px;
+  min-width: 0;
+  display: grid;
+}
+.newsside .block {
+  border-radius: 14px;
+}
+.newsside .blockhead h2 {
+  font-size: var(--t18);
+  font-weight: 700;
+}
+/* upcoming economic events */
+.newsevents .nextline {
   align-items: center;
   gap: 8px;
   display: flex;
 }
-.leadstory img {
-  object-fit: cover;
-  box-shadow: 0 0 0 1px var(--line);
-  border-radius: 50%;
+.newsevents .nextline svg {
+  color: var(--focus);
+  flex: none;
 }
-.leadstory b {
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  letter-spacing: -0.02em;
-  font-size: 1.625rem;
-  line-height: 1.35;
+.eventlist {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
 }
-.newsside {
-  gap: 16px;
-  min-width: 0;
+.eventlist li + li {
+  border-top: 1px solid var(--subline);
+}
+.nevent {
+  color: var(--text);
+  text-align: left;
+  border-radius: 10px;
+  grid-template-columns: 64px 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 8px;
   display: grid;
+  transition: background-color var(--motion-normal);
 }
-.newsmain > .more {
-  background: var(--panel);
-  border: 1px solid var(--line);
+@media (hover: hover) {
+  .nevent:hover {
+    background: var(--hover);
+  }
+}
+.nevent:active {
+  background: color-mix(in srgb, var(--focus) 9%, transparent);
+}
+.nevent .when {
+  border-right: 1px solid var(--line);
+  width: auto;
+  flex-direction: column;
+  padding-right: 8px;
+  display: flex;
+}
+.nevent .when b {
+  font-size: var(--t14);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nevent .when small, .nevent .what small {
+  color: var(--muted);
+  font-size: var(--t12);
+  font-variant-numeric: tabular-nums;
+}
+.nevent img, .nevent .noflag {
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.nevent .what {
+  flex-direction: column;
+  min-width: 0;
+  display: flex;
+}
+.nevent .what b {
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--t14);
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.nbadge {
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: var(--t12);
+  font-weight: 600;
+}
+.nbadge.high {
+  background: var(--fall);
+  color: var(--down);
+}
+.nbadge.medium {
+  background: var(--warnbg);
+  color: var(--warn);
+}
+.nbadge.low {
+  background: var(--soft);
+  color: var(--muted);
+}
+.tzline {
+  color: var(--muted);
+  padding: 8px 20px 0;
+  font-size: var(--t12);
+}
+.viewcal {
+  background: var(--tint);
+  color: var(--focus);
   border-radius: var(--rc);
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 32px);
   min-height: 44px;
+  margin: 10px 16px 16px;
+  font-size: var(--t15);
+  font-weight: 600;
+  display: flex;
+  transition:
+    background-color var(--motion-normal),
+    scale var(--motion-fast);
+}
+@media (hover: hover) {
+  .viewcal:hover {
+    background: color-mix(in srgb, var(--tint) 80%, var(--focus));
+  }
+}
+.viewcal:active {
+  scale: 0.98;
+}
+.newsevents .notice {
+  margin: 0 16px 12px;
+}
+/* top stories: TradingView's widget, with its attribution below */
+.major {
+  position: relative;
+}
+.majorwait {
+  color: var(--muted);
+  text-align: center;
+  font-size: var(--t13);
+  position: absolute;
+  top: 48px;
+  left: 20px;
+  right: 20px;
+  animation: atc-fade var(--motion-normal) 0.15s both;
 }
 .major iframe {
-  background: var(--soft);
+  background: transparent;
   color-scheme: normal;
   border: 0;
   width: 100%;
-  height: 460px;
+  height: 520px;
   display: block;
 }
 .majorlinks {
+  border-top: 1px solid var(--subline);
   align-items: center;
   gap: 0 16px;
   padding: 0 20px;
@@ -100,6 +554,108 @@
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
+}
+@media (max-width: 1280px) {
+  .leadstory {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .leadbody h3 button {
+    font-size: 1.5rem;
+  }
+}
+@media (max-width: 1100px) {
+  .newsgrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .newsside {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 760px) {
+  .inner:has(> .newsgrid) {
+    padding-top: 12px;
+  }
+  .newsmain {
+    gap: 12px;
+  }
+  .newsfilters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .sourcepick select {
+    width: 100%;
+    min-height: 44px;
+  }
+  .leadstory {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .leadart {
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+  }
+  .leadbody {
+    gap: 10px;
+    padding: 16px 16px 20px;
+  }
+  .leadbody h3 button {
+    font-size: var(--t22);
+  }
+  .leadbody .primary {
+    width: 100%;
+  }
+  .newsrow.newscard {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px;
+  }
+  .newsrow .newsthumb {
+    width: 104px;
+  }
+  .newsrow b {
+    -webkit-line-clamp: 3;
+    font-size: var(--t15);
+  }
+  .newsrow > svg:last-child {
+    display: none;
+  }
+  .newsrow .newstag {
+    display: none;
+  }
+  /* on a phone the date goes under the source, without a dot */
+  .newsrow .newssep {
+    display: none;
+  }
+  .newsrow .newsmeta .newsnowrap {
+    flex-basis: 100%;
+    padding-left: 22px;
+  }
+  .newsrow .newsmeta {
+    gap: 2px 6px;
+  }
+  .newswait i:before {
+    width: 104px;
+  }
+  .newsside {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .eventlist {
+    padding: 0 8px;
+  }
+  .nevent {
+    grid-template-columns: 58px 24px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .nevent img, .nevent .noflag {
+    width: 24px;
+    height: 24px;
+  }
+  .major iframe {
+    height: 460px;
+  }
 }
 /* ---------- economic calendar ---------- */
 .econ {
@@ -784,10 +1340,6 @@ td.rowactions {
   table {
     font-size: var(--t13);
   }
-  .newsgrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
   .eventrow {
     grid-template-columns: 56px 64px minmax(0, 1fr) repeat(3, 70px) 18px;
     gap: 10px;
@@ -821,17 +1373,6 @@ td.rowactions {
   }
   .acctstate small em {
     display: none;
-  }
-  .newsside {
-    gap: 12px;
-  }
-  .leadstory {
-    gap: 8px;
-    padding: 16px 16px 20px;
-  }
-  .leadstory b {
-    font-size: var(--t18);
-    line-height: 1.45;
   }
   .eventrow.head {
     display: none;

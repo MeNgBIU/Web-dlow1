@@ -30,6 +30,37 @@ export function artOf(item: { source: string; url: string }): string {
   return `/art/news-${art}.webp`;
 }
 
+/** Sources that are central banks. Their releases are the "Central banks" category. */
+export const CENTRAL_BANKS = ["Federal Reserve", "ECB"];
+
+export type NewsCategory = "gold" | "forex" | "banks" | "crypto" | "economy";
+/** The categories of the News page, in the order the chips show them. */
+export const CATEGORIES: [NewsCategory, Words][] = [
+  ["gold", ["មាស", "Gold"]],
+  ["forex", ["Forex", "Forex"]],
+  ["banks", ["ធនាគារកណ្ដាល", "Central banks"]],
+  ["crypto", ["គ្រីបតូ", "Crypto"]],
+  ["economy", ["ព័ត៌មានសេដ្ឋកិច្ច", "Economic news"]],
+];
+// Words the publisher itself wrote in the headline (or a community post). Nothing else decides a category.
+const WORDS: [NewsCategory, RegExp][] = [
+  ["gold", /\b(gold|bullion|xau|precious metals?)\b/i],
+  ["forex", /\b(forex|fx|foreign exchange|exchange rates?|currenc(y|ies)|swap lines?|eur\/?usd|usd\/?jpy|gbp\/?usd)\b/i],
+  ["crypto", /\b(crypto(-?assets?|currenc(y|ies))?|bitcoin|ethereum|stablecoins?|digital euro|digital assets?|blockchain|tokeni[sz]\w*)\b/i],
+  [
+    "economy",
+    /\b(econom(y|ic|ies)|inflation|prices?|gdp|growth|wages?|employment|unemployment|jobs|labou?r|payrolls?|consumer|retail|output|recession|projections?|outlook|monetary policy)\b/i,
+  ],
+];
+/** The categories one story belongs to: a central bank source, or words in its own text. Empty when nothing matches. */
+export function categoriesOf(item: { source: string; title: string; url?: string; body?: string }): NewsCategory[] {
+  const text = item.title + " " + (item.body || "");
+  const out = WORDS.filter(([, re]) => re.test(text)).map(([c]) => c);
+  if (topicOf({ source: item.source, url: item.url || "" })?.[1] === "Monetary policy" && !out.includes("economy")) out.push("economy");
+  if (CENTRAL_BANKS.includes(item.source)) out.push("banks");
+  return CATEGORIES.map(([c]) => c).filter((c) => out.includes(c));
+}
+
 export type EconEvent = {
   id: string;
   source: string;

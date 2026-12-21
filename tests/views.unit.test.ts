@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
-import { artOf, askFor, topicOf, viewRange } from "../lib/newsView.ts";
+import { artOf, askFor, categoriesOf, topicOf, viewRange } from "../lib/newsView.ts";
 import { routeOf } from "../lib/data.ts";
 import { dayCosts, dealParts, journalStats, niceScale, shortMoney } from "../lib/pnlView.ts";
 
@@ -86,4 +86,21 @@ test("every headline gets a drawing that exists", () => {
     assert.equal(artOf({ source, url }), `/art/news-${art}.webp`);
     assert.ok(files.has(artOf({ source, url })));
   }
+});
+
+test("a story's categories come from its source and its own words, never from a guess", () => {
+  const fed = "https://www.federalreserve.gov/newsevents/pressreleases/";
+  const ecb = "https://www.ecb.europa.eu/press/pr/date/2026/html/x.en.html";
+  // Real headlines of 2026-12 (Federal Reserve and ECB feeds).
+  assert.deepEqual(categoriesOf({ source: "ECB", title: "ECB wage tracker at 2.7% in 2027", url: ecb }), ["banks", "economy"]);
+  assert.deepEqual(categoriesOf({ source: "ECB", title: "ECB selects design for new euro banknotes", url: ecb }), ["banks"]);
+  assert.deepEqual(categoriesOf({ source: "ECB", title: "Monetary policy decisions", url: ecb }), ["banks", "economy"]);
+  assert.deepEqual(categoriesOf({ source: "Federal Reserve", title: "Federal Reserve Board issues enforcement action with former employee of Heritage State Bank", url: fed + "enforcement20261217a.htm" }), ["banks"]);
+  assert.deepEqual(categoriesOf({ source: "Federal Reserve", title: "Federal Reserve issues FOMC statement", url: fed + "monetary20261209a.htm" }), ["banks", "economy"]);
+  // "fixed-dollar thresholds" is not about currencies.
+  assert.deepEqual(categoriesOf({ source: "Federal Reserve", title: "Board invites comment on fixed-dollar thresholds to reflect changes in the economy", url: fed + "bcreg20261217a.htm" }), ["banks", "economy"]);
+  // Words only, in the chips' order; a community post is never a central bank.
+  assert.deepEqual(categoriesOf({ source: "community", title: "Gold and the dollar index", body: "Bitcoin and stablecoins fell; exchange rates moved" }), ["gold", "forex", "crypto"]);
+  assert.deepEqual(categoriesOf({ source: "community", title: "Weekly plan", body: "" }), []);
+  assert.deepEqual(categoriesOf({ source: "community", title: "Goldman notes", body: "" }), [], "a word inside another word does not count");
 });
