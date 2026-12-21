@@ -30,6 +30,7 @@ import { THEMES, themeId, type ThemeId } from "@/lib/themes";
 import { TypeBadge } from "./BrokerParts";
 import Credits from "./Credits";
 import { Waiting } from "./Parts";
+import { useFoldSlide, useSlide } from "./motion";
 import Sections from "./Sections";
 import { Modal } from "./ui";
 import { SymbolPicker, TradingViewChart, useQuotes, Watch } from "./Watch";
@@ -59,6 +60,8 @@ export default function App() {
   const [source, setSource] = useState<Source>("native");
   const tradingView = source === "public";
   const [fold, setFold] = useState(false);
+  const [moved, setMoved] = useState(false); // the menu was folded or opened by hand: only then it moves
+  const folding = useFoldSlide<HTMLElement>(fold);
   const [dialog, setDialog] = useState("");
   const [full, setFull] = useState(false);
   // Beside the public chart the list has no prices, so it starts closed and leaves the room to the chart.
@@ -100,6 +103,8 @@ export default function App() {
   ];
   const tabs: Route[] = ["dashboard", "chart", "calendar", "news"];
   const here = route && homeOf(route);
+  const sidebar = useSlide<HTMLElement>("a.active", here);
+  const tabbar = useSlide<HTMLElement>(".active", here);
   const title = route ? pages[route][0] : "";
   const closeDialog = () => setDialog("");
 
@@ -290,8 +295,9 @@ export default function App() {
 
   return (
     <main
+      ref={folding.app}
       data-theme={themeKey}
-      className={"app " + (khmer ? "kh " : "en ") + (route === "dashboard" || !route ? "home " : route === "chart" ? "charting " : "") + (fold ? "fold " : "") + (full ? "full " : "") + (watchOpen ? "" : "nowatch ") + (drawer ? "narrow " : "")}
+      className={"app " + (khmer ? "kh " : "en ") + (route === "dashboard" || !route ? "home " : route === "chart" ? "charting " : "") + (fold ? "fold " : "") + (moved ? "moved " : "") + (full ? "full " : "") + (watchOpen ? "" : "nowatch ") + (drawer ? "narrow " : "")}
     >
       {drawer && <button aria-label={t("បិទបញ្ជី", "Close list")} className="veil" onClick={() => setDrawer(false)} />}
       <a className="brand" href="#dashboard">
@@ -303,6 +309,8 @@ export default function App() {
         aria-label={fold ? t("ពង្រីកម៉ឺនុយ", "Expand menu") : t("បង្រួមម៉ឺនុយ", "Collapse menu")}
         title={fold ? t("ពង្រីកម៉ឺនុយ", "Expand menu") : t("បង្រួមម៉ឺនុយ", "Collapse menu")}
         onClick={() => {
+          folding.note();
+          setMoved(true);
           setFold(!fold);
           save("fold", !fold);
         }}
@@ -338,7 +346,7 @@ export default function App() {
           <CircleUserRound />
         </a>
       </header>
-      <aside className="sidebar">
+      <aside className="sidebar" ref={sidebar}>
         <nav aria-label={t("ម៉ឺនុយមេ", "Main menu")}>{menu.map(([group, routes]) => [group && <small key={group}>{group}</small>, ...routes.map(link)])}</nav>
         <div className="grow" />
         <button title={help} onClick={() => setDialog("help")}>
@@ -424,7 +432,7 @@ export default function App() {
           sections
         )}
       </div>
-      <nav className="tabbar" aria-label={t("ម៉ឺនុយមេ", "Main menu")}>
+      <nav className="tabbar" ref={tabbar} aria-label={t("ម៉ឺនុយមេ", "Main menu")}>
         {tabs.map((r) => {
           const [name, short, Icon] = pages[r];
           return (

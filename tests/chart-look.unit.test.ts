@@ -43,7 +43,7 @@ test("every setting of a drawing is kept exactly, for the symbol and not for a t
   a.change([FULL]);
   const again = new Drawings(GOLD, box);
   assert.deepEqual(again.list, [FULL]);
-  assert.equal(JSON.parse(box.getItem(again.key)!).v, 3);
+  assert.equal(JSON.parse(box.getItem(again.key)!).v, 4);
   assert.equal([...box.items.keys()].filter((k) => k.startsWith("atc:drawings")).length, 1);
   a.undo();
   assert.deepEqual(new Drawings(GOLD, box).list, [line], "one step back takes the settings away");
@@ -59,7 +59,7 @@ test("records of version 2 are read as they are, and nothing is set aside", () =
   assert.equal(box.getItem(keyOf(GOLD)), raw, "reading changes nothing");
   d.change([...d.list, { ...line, id: "c", type: "arrow" }]);
   const file = JSON.parse(box.getItem(keyOf(GOLD))!);
-  assert.deepEqual([file.v, file.drawings.slice(0, 2), file.imported], [3, old.drawings, old.imported]);
+  assert.deepEqual([file.v, file.drawings.slice(0, 2), file.imported], [4, old.drawings, old.imported]);
   assert.equal(box.getItem(keyOf(GOLD) + ":damaged"), null);
 });
 
@@ -127,8 +127,10 @@ test("the text of a rectangle: nine places in it, and beside it", () => {
 });
 
 test("each tool has only the settings that fit it", () => {
-  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].fill), ["channel", "rect", "ellipse", "circle", "measure"]);
-  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].extend), ["trend", "channel", "rect", "fib"]);
+  for (const k of ["channel", "rect", "ellipse", "circle", "measure", "triangle", "rotrect", "long"]) assert.ok(CAN[k].fill, k);
+  for (const k of ["trend", "ray", "level", "fib", "text", "brush", "vwap"]) assert.ok(!CAN[k].fill, k);
+  for (const k of ["trend", "channel", "rect", "fib"]) assert.ok(CAN[k].extend, k);
+  for (const k of ["ray", "arrow", "extended", "level", "ellipse", "text"]) assert.ok(!CAN[k].extend, k);
   assert.deepEqual([CAN.level.time, CAN.vline.price, CAN.brush.text, CAN.brush.time], [undefined, undefined, undefined, undefined]);
 });
 

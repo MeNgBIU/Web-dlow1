@@ -1,11 +1,13 @@
 "use client";
-import { LoaderCircle, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mt5Post as post, sessionOf, type Session } from "@/lib/data";
 import type { AccountView } from "@/lib/status";
 import { pickServers, type AccountType, type ServerRecord } from "@/lib/mt5Brokers";
 import { TypeBadge } from "./BrokerParts";
-import type { T } from "./ui";
+import { useSlide } from "./motion";
+import { Waiting } from "./Parts";
+import { Spinner, type T } from "./ui";
 
 type Config = { enabled: boolean; ready: boolean; reason: string | null; simulated: boolean; realOpen: boolean; pilot: boolean; address: string; servers: ServerRecord[]; signedIn: boolean; connection: { provider: string; live: boolean } | null };
 
@@ -66,6 +68,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
   const [error, setError] = useState("");
   const secret = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
+  const types = useSlide<HTMLDivElement>(".chosen", type);
 
   useEffect(() => {
     alive.current = true;
@@ -133,7 +136,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
     }
   }
 
-  if (!cfg) return <p className="muted">…</p>;
+  if (!cfg) return <Waiting t={t} rows={3} />;
   if (!cfg.ready)
     return (
       <p className="hint">
@@ -174,7 +177,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
       </div>
       <div className="field">
         {t("ប្រភេទគណនី", "Account type")}
-        <div className="mode types" role="radiogroup" aria-label={t("ប្រភេទគណនី", "Account type")}>
+        <div className="mode types" ref={types} role="radiogroup" aria-label={t("ប្រភេទគណនី", "Account type")}>
           {(["real", "demo"] as const).map((v) => (
             <button
               type="button"
@@ -243,17 +246,24 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
             </span>
           </p>
           {step && (
-            <small role="status">
-              <LoaderCircle size={14} className="spin" /> {step}
-            </small>
+            <div className="step" role="status">
+              {/* One bar for each step of the server. No percentage: nobody knows how long the broker takes. */}
+              <div className="steps" aria-hidden="true">
+                {[1, 2, 3].map((n) => (
+                  <i key={n} className={n < +step[0] || step[0] === "3" ? "done" : n === +step[0] ? "now" : ""} />
+                ))}
+              </div>
+              <small>{step}</small>
+            </div>
           )}
           {error && (
             <small className="neg" role="alert">
               {error}
             </small>
           )}
-          <button className="primary" disabled={!!step || !chosen?.free}>
-            {step ? "…" : t("ភ្ជាប់គណនី", "Connect Account")}
+          <button className="primary" disabled={!!step || !chosen?.free} aria-busy={!!step}>
+            {step && <Spinner />}
+            {step ? t("កំពុងភ្ជាប់…", "Connecting…") : t("ភ្ជាប់គណនី", "Connect Account")}
           </button>
           {step && (
             <button type="button" className="outline" onClick={() => post("cancel", {})}>

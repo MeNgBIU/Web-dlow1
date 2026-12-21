@@ -340,6 +340,18 @@ const MIGRATIONS: string[] = [
      updated INTEGER NOT NULL,
      PRIMARY KEY (user, key)
    ) WITHOUT ROWID;`,
+  // 7: the drawings of a signed-in person, for each source and symbol. `rev` counts the changes there; `data` is NULL for a deleted one
+  `CREATE TABLE IF NOT EXISTS chart_drawings (
+     user TEXT NOT NULL,
+     source TEXT NOT NULL,
+     symbol TEXT NOT NULL,
+     id TEXT NOT NULL,
+     rev INTEGER NOT NULL,
+     edited INTEGER NOT NULL,
+     data TEXT,
+     PRIMARY KEY (user, source, symbol, id)
+   ) WITHOUT ROWID;
+   CREATE INDEX IF NOT EXISTS chart_drawings_rev ON chart_drawings (user, source, symbol, rev);`,
 ];
 
 function migrate(d: DatabaseSync) {

@@ -10,6 +10,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { chrome, launch, sleep } from "./browser.mjs";
 import { SECRET } from "./market-fixture.mjs";
+import { TOOLS } from "../lib/draw/tools.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PORT = "3109";
@@ -56,7 +57,18 @@ const shot = async (p, name) => {
   writeFileSync(path.join(SHOTS, name + ".jpg"), Buffer.from(data, "base64"));
 };
 const open = (o = {}) => browser.page(BASE, { cookie: owner, hash: "chart", ...o });
+/** Drawings and the tool settings (magnet, cursor, ...) now follow the account. A test that opens a new page begins with none and with the usual ones. */
+const clean = async () => {
+  const db = new (await import("node:sqlite")).DatabaseSync(path.join(dir, "site.db"));
+  for (const sql of ["DELETE FROM chart_drawings", "DELETE FROM user_settings WHERE key = 'chart-tools'"]) {
+    try {
+      db.exec(sql);
+    } catch {} // the tables are made on the first request
+  }
+  db.close();
+};
 const native = async (o) => {
+  if (!o?.beside) await clean();
   const p = await open(o);
   await p.until(`!!document.querySelector(".native .plot canvas") && !document.querySelector(".native .loading.notice")`);
   return p;
@@ -71,9 +83,19 @@ async function drag(p, from, to) {
   for (let i = 1; i <= 5; i++) await mouse("mouseMoved", at([from[0] + ((to[0] - from[0]) * i) / 5, from[1] + ((to[1] - from[1]) * i) / 5]));
   await mouse("mouseReleased", at(to));
 }
+/** Chooses a drawing tool from the list of its group, as a person does. `press`: how a button is pressed. */
+async function pick(p, name, press = p.click) {
+  const { group } = Object.values(TOOLS).find((x) => x.en === name || x.km === name);
+  await press(`.draw [data-group="${group}"]`);
+  await press(`.toolmenu [role="menuitemradio"]`, name);
+  await p.until(`!document.querySelector(".toolmenu:not(.leaving)")`);
+}
 /** The drawings of a symbol as this browser keeps them, for whoever is (or was last) at the chart. */
 const KEPT = (symbol = "XAUUSD.x", who = "") => `(JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("atc:drawings:v2:${who}") && k.endsWith(":${symbol}"))?.[1] || "{}").drawings || [])`;
 const drawings = (p, symbol, who) => p.ev(KEPT(symbol, who));
+/** What lies over the label that says the prices are invented. It must stay readable, so the answer must be empty. */
+const COVERED = `(() => { const f = document.querySelector(".fixture"); if (!f) return ["no FIXTURE label"]; const a = f.getBoundingClientRect();
+  return [...document.querySelectorAll(".toolhint, .drawbar:not(.leaving), .unseen")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top }).map((e) => e.className) })()`;
 /** Goes to a timeframe and waits until its candles are on screen. */
 async function on(p, tf) {
   await p.click('.times [title="Timeframes"]');
@@ -109,9 +131,9 @@ async function press(p, ...points) {
 /** What time and price the chart itself has at a point: asked with a new vertical and horizontal line, taken back with Undo. */
 async function ask(p, [x, y]) {
   const before = JSON.stringify(await drawings(p));
-  await p.click(".draw button", "Vertical Line");
+  await pick(p, "Vertical Line");
   await press(p, [x, y]);
-  await p.click(".draw button", "Horizontal Line");
+  await pick(p, "Horizontal Line");
   await press(p, [x, y]);
   const [v, h] = (await drawings(p)).slice(-2);
   for (let i = 0; i < 2; i++) await p.click('.edits [title="Undo"]');
@@ -162,12 +184,12 @@ async function twoDrawings(p) {
   const newest = Math.floor((Date.now() / 1e3 + 7200) / 3600) * 3600; // the fixture's clock is two hours ahead
   const [start, first, end] = [await x(newest - 30 * 3600), await x(newest - 12 * 3600), await x(newest)];
   await color(p, RED);
-  await p.click(".draw button", "Rectangle");
+  await pick(p, "Rectangle");
   await press(p, [first, height * 0.25], [end, height * 0.55]);
   await color(p, GREEN); // the rectangle is selected: this gives it the colour too
   await p.click('.edits [title="Undo"]');
   await p.click(".draw button", "Magnet");
-  await p.click(".draw button", "Trend Line");
+  await pick(p, "Trend Line");
   await press(p, [start, height * 0.5], [end, height * 0.5]);
   await p.click(".draw button", "Magnet");
   const [rect, trend] = await drawings(p);
@@ -210,7 +232,7 @@ after(async () => {
 });
 
 /** Picks a chart source: Settings has the choice, the other charts have a button too. */
-const pick = async (p, name) => {
+const pickSource = async (p, name) => {
   await p.ev(`location.hash = "settings"`);
   await p.click(".settings .option", "Chart source");
   await p.click("dialog .option", name);
@@ -220,11 +242,11 @@ const pick = async (p, name) => {
 test("the native chart comes first; the widget is a choice in Settings, and a choice is kept", { skip }, async () => {
   const p = await open();
   await p.until(`!!document.querySelector(".native") && !document.querySelector(".tv, .tv iframe")`);
-  await pick(p, "Public Market Widget");
+  await pickSource(p, "Public Market Widget");
   await p.until(`!!document.querySelector(".tv iframe") && !document.querySelector(".native")`);
   await p.open("/?again#chart");
   await p.until(`!!document.querySelector(".tv") && !document.querySelector(".native")`);
-  await pick(p, "Native Chart");
+  await pickSource(p, "Native Chart");
   await p.until(`!!document.querySelector(".native") && !document.querySelector(".tv")`);
   assert.deepEqual(p.errors, []);
   await p.close();
@@ -248,13 +270,13 @@ test("the clean layout: five things are gone from the chart, everything else is 
 });
 
 test("Chart settings: volume, timezone, PNG, reset view and close; each one works, in both languages", { skip }, async () => {
-  const labels = { en: ["Volume", "Timezone", "Save PNG", "Reset view"], km: ["បរិមាណ (Volume)", "តំបន់ពេលវេលា", "រក្សាទុក PNG", "កំណត់ទិដ្ឋភាពឡើងវិញ"] };
+  const labels = { en: ["Volume", "Timezone", "Keyboard shortcuts", "Save PNG", "Reset view"], km: ["បរិមាណ (Volume)", "តំបន់ពេលវេលា", "គ្រាប់ចុចរហ័ស", "រក្សាទុក PNG", "កំណត់ទិដ្ឋភាពឡើងវិញ"] };
   for (const [lang, width, height] of [["en", 1440, 900], ["km", 1440, 900], ["en", 390, 844], ["km", 390, 844], ["km", 360, 740]]) {
     const p = await native({ lang, width, height });
     await p.until(`!!document.querySelector(".legends [title]")`); // live: the server clock is known, so both timezones can be chosen
     await p.click(".config");
     assert.deepEqual(await p.ev(`[...document.querySelectorAll("dialog .chartset span")].map((e) => e.textContent)`), labels[lang]);
-    assert.deepEqual(await p.ev(`[document.querySelectorAll("dialog button").length, document.querySelectorAll("dialog input").length, document.querySelectorAll("dialog select").length, document.querySelectorAll("dialog a, dialog p, dialog small").length, document.querySelectorAll("dialog .chartset svg").length]`), [6, 1, 1, 0, 4], "three sections, and what was there before");
+    assert.deepEqual(await p.ev(`[document.querySelectorAll("dialog button").length, document.querySelectorAll("dialog input").length, document.querySelectorAll("dialog select").length, document.querySelectorAll("dialog a, dialog p, dialog small").length, document.querySelectorAll("dialog .chartset svg").length]`), [8, 1, 1, 0, 5], "four sections, and what was there before");
     assert.doesNotMatch(await p.ev(`document.querySelector("dialog").innerText`), /Bid|Ask|Spread|Widget|TradingView|Native|Apache/);
     assert.deepEqual(await p.ev(`(() => { const d = document.querySelector("dialog"), rows = [...d.querySelectorAll(".chartset > *")]; return [d.scrollWidth <= d.clientWidth, rows.every((e) => e.scrollWidth <= e.clientWidth && e.offsetHeight >= 44), d.querySelector(".chartset select").offsetWidth > 120, d.scrollHeight <= d.clientHeight] })()`), [true, true, true, true], `${lang} ${width}`);
     await shot(p, `2-settings-${lang}-${width}`);
@@ -424,12 +446,12 @@ test("drawing tools: draw, select, move, delete, undo, and found again after a r
   await p.click(".times button", "H1");
   const made = [["Trend Line", "trend", [0.2, 0.3], [0.4, 0.5]], ["Horizontal Line", "level", [0.5, 0.2], [0.5, 0.2]], ["Vertical Line", "vline", [0.6, 0.4], [0.6, 0.4]], ["Rectangle", "rect", [0.65, 0.55], [0.8, 0.75]], ["Fibonacci Retracement", "fib", [0.05, 0.85], [0.18, 0.35]], ["Measure", "measure", [0.84, 0.3], [0.95, 0.6]]];
   for (const [label, , from, to] of made) {
-    await p.click(".draw button", label);
+    await pick(p, label);
     await drag(p, from, to);
   }
-  await p.click(".draw button", "Text");
+  await pick(p, "Text");
   await drag(p, [0.3, 0.12], [0.3, 0.12]);
-  await p.type('dialog input[name="txt"]', "Note");
+  await p.type('dialog textarea[name="txt"]', "Note");
   await p.click("dialog .primary");
   await p.until(`${KEPT()}.length === 7`);
   assert.deepEqual((await drawings(p)).map((d) => d.type), [...made.map((m) => m[1]), "text"]);
@@ -451,7 +473,7 @@ test("drawing tools: draw, select, move, delete, undo, and found again after a r
   assert.equal((await drawings(p)).length, 7);
   // Another timeframe has the same drawings, and one made there belongs to all of them.
   await on(p, "H3");
-  await p.click(".draw button", "Trend Line");
+  await pick(p, "Trend Line");
   await drag(p, [0.2, 0.3], [0.4, 0.5]);
   await p.until(`${KEPT()}.length === 8`);
   await p.open("/?h3#chart");
@@ -492,7 +514,7 @@ test("a trend line and a rectangle made on H1 are on all 21 timeframes, at the s
 test("every drawing tool is painted on every timeframe, with its own colour", { skip }, async () => {
   const p = await watched(await native());
   await on(p, "H1");
-  await p.click(".draw button", "Horizontal Line");
+  await pick(p, "Horizontal Line");
   await drag(p, [0.5, 0.5], [0.5, 0.5]);
   const now = Math.floor(Date.now() / 1e3 + 7200);
   const [from, to] = [now - 2400, now - 600]; // on M1 both ends are on screen
@@ -598,7 +620,7 @@ test("a symbol has its own drawings; a second tab on another timeframe shares th
   await symbol("EURUSD.x");
   await sleep(1200);
   assert.deepEqual(await p.ev(`[seen["${GREEN}"], seen["${RED}"]].filter(Boolean)`), []);
-  await p.click(".draw button", "Horizontal Line");
+  await pick(p, "Horizontal Line");
   await drag(p, [0.5, 0.5], [0.5, 0.5]);
   assert.deepEqual([(await drawings(p, "EURUSD.x")).length, (await drawings(p)).length], [1, 2]);
   await symbol("XAUUSD.x");
@@ -608,11 +630,11 @@ test("a symbol has its own drawings; a second tab on another timeframe shares th
   const q = await watched(await native({ beside: p }));
   await on(q, "H4");
   await painted(q, GREEN);
-  await q.click(".draw button", "Horizontal Line");
+  await pick(q, "Horizontal Line");
   await drag(q, [0.5, 0.3], [0.5, 0.3]);
   await p.s("Page.bringToFront"); // a browser does not paint a tab that lies behind another one
   await color(p, PURPLE);
-  await p.click(".draw button", "Vertical Line");
+  await pick(p, "Vertical Line");
   await drag(p, [0.3, 0.5], [0.3, 0.5]);
   for (const x of [p, q]) assert.deepEqual((await drawings(x)).map((d) => d.type), ["rect", "trend", "level", "vline"]);
   await on(p, "M15");
@@ -627,8 +649,8 @@ test("a symbol has its own drawings; a second tab on another timeframe shares th
 
 test("drawings that begin before the loaded candles: the missing ones are loaded, the view stays, far ones are kept", { skip }, async () => {
   const p = await watched(await native());
-  await on(p, "H1");
-  await p.click(".draw button", "Horizontal Line");
+  await on(p, "M1"); // the timeframe the drawings are looked at on below, so their price is on screen
+  await pick(p, "Horizontal Line");
   await drag(p, [0.5, 0.5], [0.5, 0.5]);
   const now = Math.floor(Date.now() / 1e3 + 7200);
   const price = (await drawings(p))[0].points[0].p;
@@ -744,7 +766,7 @@ test("a trend line: opened with two clicks; colour, width, dashes, opacity and i
   await p.ev(`(() => { const W = WebSocket; window.sockets = 0; window.WebSocket = class extends W { constructor(...a) { super(...a); sockets++ } } })()`);
   await twice(p, halfway(await lineAt(p, GREEN)));
   assert.equal(await p.ev(`document.querySelector("dialog h2").textContent`), "Trend Line");
-  assert.equal(await tabsOf(p), "Style,Text,Coordinates,Visibility");
+  assert.equal(await tabsOf(p), "Style,Text,Coordinates,Visibility,Presets");
   assert.equal(await p.ev(`document.querySelector("dialog").innerText.includes("Fill")`), false, "a line has no fill");
   await swatch(p, "Line color", "#0A0B21");
   await p.click('dialog .segments[aria-label="Width"] button', "4");
@@ -767,7 +789,10 @@ test("a trend line: opened with two clicks; colour, width, dashes, opacity and i
   await shot(p, "c2-text");
   await done(p);
   const look = { style: { width: 4, dash: "dashed", opacity: 0.8 }, label: { color: "#c2185b", size: 18, bold: true, italic: true }, text: "Support" };
-  assert.deepEqual(await drawings(p), [rect, { ...trend, color: BLUE, ...look }], "the anchors are untouched");
+  // `edited` is the moment of the change, so only it may be new.
+  const [, now] = await drawings(p);
+  assert.deepEqual(await drawings(p), [rect, { ...trend, color: BLUE, ...look, edited: now.edited }], "the anchors are untouched");
+  assert.ok(now.edited >= trend.edited);
   await away(p);
   await shot(p, "c3-trend-text");
 
@@ -887,8 +912,9 @@ test("the bar of the selected drawing: colour, style, width, lock, hide, delete;
   const line = async () => (await drawings(p)).find((d) => d.id === trend.id);
   const tool = (name) => p.click(`.drawbar .ic[aria-label="${name}"]`);
   const INK = "#0a0b24";
-  const visible = async () => (await repaint(p), p.ev(`!!lines["${INK}"]`));
-  assert.deepEqual(await p.ev(`[...document.querySelectorAll(".drawbar .ic")].map((b) => b.getAttribute("aria-label"))`), ["Color", "Line style", "Line width", "Angle alignment 45°", "Settings", "Lock", "Hide", "Delete"]);
+  // Still drawings are painted with the candles, not with the crosshair: wait for a whole picture (more than the crosshair) before looking.
+  const visible = async () => (await repaint(p), await p.until("Object.keys(lines).length > 1", 8000), p.ev(`!!lines["${INK}"]`));
+  assert.deepEqual(await p.ev(`[...document.querySelectorAll(".drawbar .ic")].map((b) => b.getAttribute("aria-label"))`), ["Move the bar", "Color", "Text", "Line style", "Line width", "Angle alignment 45°", "Magnet", "Settings", "Duplicate", "Lock", "Hide", "Delete", "More"]);
   await tool("Color");
   await p.click(`.drawbar .colordot[aria-label="${PURPLE}"]`);
   await p.type('.drawbar [aria-label="HEX"]', INK);
@@ -935,7 +961,7 @@ test("the bar of the selected drawing: colour, style, width, lock, hide, delete;
   assert.deepEqual((await line()).off, ["H4"]);
   for (const [tf, there] of [["H4", false], ["M30", true], ["H1", true]]) {
     await on(p, tf);
-    assert.equal(await visible(), there, tf);
+    assert.equal(await visible(), there, tf + " " + (await p.ev(`JSON.stringify(Object.keys(lines))`)));
   }
   await press(p, halfway(await lineAt(p, INK)));
   await tool("Delete");
@@ -944,10 +970,10 @@ test("the bar of the selected drawing: colour, style, width, lock, hide, delete;
   assert.equal((await drawings(p)).length, 2);
 
   // Every tool has settings of its own kind only.
-  const all = "Style,Text,Coordinates,Visibility";
-  const tabs = { Ray: all, Arrow: all, "Horizontal Line": all, "Vertical Line": all, "Fibonacci Retracement": "Style,Coordinates,Visibility", Brush: "Style,Visibility", Measure: "Style,Coordinates,Visibility" };
+  const all = "Style,Text,Coordinates,Visibility,Presets";
+  const tabs = { Ray: all, Arrow: all, "Horizontal Line": all, "Vertical Line": all, "Fibonacci Retracement": "Style,Coordinates,Visibility,Presets", Brush: "Style,Visibility,Presets", Measure: "Style,Coordinates,Visibility,Presets" };
   for (const [name, list] of Object.entries(tabs)) {
-    await p.click(".draw button", name);
+    await pick(p, name);
     await drag(p, [0.3, 0.75], [0.45, 0.9]);
     await tool("Settings");
     assert.equal(await tabsOf(p), list, name);
@@ -960,13 +986,13 @@ test("the bar of the selected drawing: colour, style, width, lock, hide, delete;
     await p.click('.draw [title="Delete selected"]');
   }
   assert.equal((await drawings(p)).length, 2);
-  await p.click(".draw button", "Text");
+  await pick(p, "Text");
   await drag(p, [0.3, 0.15], [0.3, 0.15]);
-  await p.type('dialog input[name="txt"]', "Liquidity");
+  await p.type('dialog textarea[name="txt"]', "Liquidity");
   await done(p);
   const t = await said(p, "Liquidity");
   await twice(p, [t.x + 10, t.y - 5]);
-  assert.equal(await tabsOf(p), "Text,Coordinates,Visibility");
+  assert.equal(await tabsOf(p), "Text,Coordinates,Visibility,Presets");
   await select(p, "Font size", "28");
   await fill(p, `document.querySelector("dialog textarea")`, "", "HTMLTextAreaElement");
   await done(p);
@@ -1057,11 +1083,12 @@ test("candles and appearance: six colours, backgrounds, light, dark, custom, def
     async () => (await p.ev(`location.hash = "news"`), await sleep(300), await p.ev(`location.hash = "chart"`)),
     async () => (await p.click(".pair"), await p.click("dialog .option", "EURUSD.x")),
   ];
-  for (const go of visits) {
+  for (const [i, go] of visits.entries()) {
     await go();
     await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
     await back("255, 248, 225");
-    assert.ok((await pixels("#fff8e1")) > 1e5 && (await pixels(six["Body · Bullish"])) > 20);
+    const n = [await pixels("#fff8e1"), await pixels(six["Body · Bullish"])];
+    assert.ok(n[0] > 1e5 && n[1] > 20, `visit ${i}: ${n}`);
   }
   assert.deepEqual(await p.ev(KEPT_LOOK()), look);
 
@@ -1157,23 +1184,21 @@ async function reachOf(p) {
 const close = (a, b, what, by = 0.75) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`);
 /** Where an anchor of the newest drawing is on the screen: the middle of its painted handle. */
 async function spotOf(p, d, n) {
-  await p.ev(`(() => { const c = CanvasRenderingContext2D.prototype; if (window.knobs) return (knobs.length = 0); window.knobs = []; const f = c.arc; c.arc = function (...a) { if (a[2] === 4) knobs.push([a[0], a[1]]); return f.apply(this, a) } })()`);
+  await p.ev(`(() => { const c = CanvasRenderingContext2D.prototype; if (window.knobs) return (knobs.length = 0); window.knobs = []; const f = c.arc; c.arc = function (...a) { if (a[2] === 4 || a[2] === 6) knobs.push([a[0], a[1]]); return f.apply(this, a) } })()`);
   const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
   await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0] + 30 + Math.random() * 9, y: r[1] + 60 });
   await p.until(`knobs.length >= ${d.points.length}`);
   return p.ev(`knobs.slice(-${d.points.length})[${n}]`);
 }
 const shapeTool = async (p, name) => {
-  await p.click(".draw .shapepick");
-  await p.click(".shapes button", name);
-  await p.until(`!document.querySelector(".shapes")`);
+  await pick(p, name);
 };
 
 test("angle alignment: eight directions, new and existing lines, Shift, and off again; saved anchors never move by themselves", { skip }, async () => {
   const p = await watched(await native());
   await on(p, "H1");
   assert.equal(await angleOn(p), "no button", "only with a drawing or a tool it belongs to");
-  await p.click(".draw button", "Trend Line");
+  await pick(p, "Trend Line");
   assert.equal(await angleOn(p), "false");
   // Free.
   const A = [420, 300];
@@ -1186,12 +1211,13 @@ test("angle alignment: eight directions, new and existing lines, Shift, and off 
   await angle(p, true);
   assert.deepEqual(await drawings(p), [free]);
   await shot(p, "a1-angle-on");
+  await p.still(".drawbar .angle"); // the colour changes softly
   const color = await p.ev(`getComputedStyle(document.querySelector('.drawbar .angle')).backgroundColor`);
   assert.equal(color, "rgb(24, 84, 255)", "filled while it is on");
   // Eight directions, with the hand 12 degrees beside each.
   for (let step = 0; step < 8; step++) {
     const rad = ((step * 45 + 12) * Math.PI) / 180;
-    await p.click(".draw button", "Trend Line");
+    await pick(p, "Trend Line");
     assert.equal(await angleOn(p), "true", "still on for the next drawing");
     await sweep(p, [A, [A[0] + 160 * Math.cos(rad), A[1] - 160 * Math.sin(rad)]]);
     const d = await newest(p);
@@ -1242,19 +1268,19 @@ test("angle alignment: eight directions, new and existing lines, Shift, and off 
   await p.open("/?angle#chart");
   await p.until(`!!document.querySelector(".native .ohlc")`);
   assert.equal(JSON.stringify(await drawings(p)), saved);
-  await p.click(".draw button", "Ray");
+  await pick(p, "Ray");
   assert.equal(await angleOn(p), "true", "on after a reload");
   await angle(p, false);
   await sweep(p, [[300, 420], [480, 380]]);
   d = await newest(p);
   assert.notEqual(d.points[0].p, d.points[1].p, "free again");
   // Shift: for as long as it is down.
-  await p.click(".draw button", "Arrow");
+  await pick(p, "Arrow");
   await sweep(p, [[300, 450], [480, 430]], { shift: true });
   d = await newest(p);
   assert.deepEqual([d.type, d.points[0].p], ["arrow", d.points[1].p]);
   await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 900, y: 30 });
-  await p.click(".draw button", "Trend Line");
+  await pick(p, "Trend Line");
   assert.equal(await angleOn(p), "false", "Shift does not switch it on for good");
   await sweep(p, [[300, 480], [480, 440]], { end: false });
   await shiftKey(p, "keyDown");
@@ -1274,7 +1300,8 @@ test("angle alignment of shapes: square, round ellipse, circle, channel; the mag
   await on(p, "H1");
   for (const [name, type] of [["Ellipse", "ellipse"], ["Circle", "circle"], ["Rectangle", "rect"]]) {
     await shapeTool(p, name);
-    assert.equal(await p.ev(`document.querySelector(".shapepick").getAttribute("aria-label")`), name);
+    await p.until(`document.querySelector('.draw [data-group="shapes"]').getAttribute("aria-label") === ${JSON.stringify(name)}`, 3000).catch(() => {});
+  assert.equal(await p.ev(`document.querySelector('.draw [data-group="shapes"]').getAttribute("aria-label")`), name);
     await sweep(p, [[400, 180], [520, 240]]);
     const d = await newest(p);
     assert.equal(d.type, type);
@@ -1320,7 +1347,7 @@ test("angle alignment of shapes: square, round ellipse, circle, channel; the mag
   close(dx, -dy, "the second line is at 45 degrees as well");
   await shot(p, "a3-channel");
   await p.click('.drawbar [aria-label="Settings"]');
-  assert.equal(await tabsOf(p), "Style,Text,Coordinates,Visibility");
+  assert.equal(await tabsOf(p), "Style,Text,Coordinates,Visibility,Presets");
   await section(p, "Text");
   await p.type("dialog textarea", "Channel");
   await section(p, "Coordinates");
@@ -1347,14 +1374,22 @@ test("angle alignment of shapes: square, round ellipse, circle, channel; the mag
   await on(p, "H1");
   // The magnet: a level line keeps the price of its first anchor, an upright one ends at a price of its candle. Neither mode switches the other.
   await p.click(".draw button", "Magnet");
-  await p.click(".draw button", "Trend Line");
+  await pick(p, "Trend Line");
   assert.deepEqual([await angleOn(p), await p.ev(`document.querySelector('.draw [aria-label="Magnet"]').className.includes("chosen")`)], ["true", true]);
   await sweep(p, [[700, 300], [860, 330]]);
   let m = await newest(p);
+  // The strong magnet puts the first anchor on the nearest price of its candle, which can be far above or below the press; the angle is
+  // measured from that anchor. So the lines are drawn again from the anchor itself, and the result no longer depends on the invented prices.
+  const from = await spotOf(p, m, 0);
+  await p.click('.edits [title="Undo"]');
+  await p.until(`!${KEPT()}.some((d) => d.id === "${m.id}")`);
+  await pick(p, "Trend Line");
+  await sweep(p, [from, [from[0] + 160, from[1] + 30]]);
+  m = await newest(p);
   assert.equal(m.points[0].p, m.points[1].p);
   assert.equal(m.points[1].t % 3600, 0);
-  await p.click(".draw button", "Trend Line");
-  await sweep(p, [[700, 300], [712, 120]]);
+  await pick(p, "Trend Line");
+  await sweep(p, [from, [from[0] + 12, from[1] + (from[1] > 200 ? -180 : 180)]]);
   m = await newest(p);
   assert.equal(m.points[0].t, m.points[1].t);
   assert.ok(Math.abs(m.points[1].p * 100 - Math.round(m.points[1].p * 100)) < 1e-6, "a price of a candle has two digits");
@@ -1381,8 +1416,8 @@ test("angle alignment with a finger: phone and tablet sizes, both directions of 
       await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
     const bar = () =>
-      p.ev(`(() => { const e = document.querySelector(".drawbar"), area = document.querySelector(".plotarea").getBoundingClientRect(), r = e.getBoundingClientRect(); return [r.left >= area.left, r.right <= area.right, e.scrollWidth <= e.clientWidth + 1, ...[...e.querySelectorAll("button")].map((b) => b.getBoundingClientRect()).map((q) => q.width >= 34 && q.height >= 34 && q.right <= r.right && q.left >= r.left)].every(Boolean) })()`);
-    await tap('.draw [aria-label="Trend Line"]');
+      p.ev(`(() => { const e = document.querySelector(".drawbar"), area = document.querySelector(".plotarea").getBoundingClientRect(), r = e.getBoundingClientRect(); return [r.left >= area.left, r.right <= area.right, e.scrollWidth <= e.clientWidth + 1, ...[...e.querySelectorAll("button:not(.grab)")].map((b) => b.getBoundingClientRect()).filter((q) => q.width).map((q) => q.width >= 34 && q.height >= 34 && q.right <= r.right && q.left >= r.left)].every(Boolean) })()`);
+    await pick(p, lang === "km" ? TOOLS.trend.km : "Trend Line", tap);
     assert.equal(await pressed(), "false");
     assert.ok(await bar(), "the button of the tool at " + width);
     await tap(".drawbar .angle");
@@ -1391,29 +1426,33 @@ test("angle alignment with a finger: phone and tablet sizes, both directions of 
     const r = await p.ev(`(() => { const c = document.querySelector(".plot tr td:nth-child(2) canvas"); return [c.clientWidth, c.clientHeight] })()`);
     const A = [r[0] * 0.25, r[1] * 0.45];
     const far = r[0] * 0.4;
+    const up = Math.min(far, A[1] * 0.8); // how far the end may go up and to the right and stay inside the plot
     await sweep(p, [A, [A[0] + far, A[1] + 14]], { touch: true });
-    await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar .barwidth")`);
+    await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar .barcolor")`);
     let d = await newest(p);
     assert.equal(d.points[0].p, d.points[1].p, "level at " + width);
     assert.equal(await pressed(), "true");
     assert.ok(await bar(), "the bar of the drawing at " + width);
+    assert.deepEqual(await p.ev(COVERED), [], "the FIXTURE label beside the bar of the drawing at " + width);
     await shot(p, "a5-" + name);
     // The end, dragged with a finger: 45 degrees, then upright.
     const first = d.points[0];
-    await sweep(p, [await spotOf(p, d, 1), [A[0] + far * 0.8, A[1] - far * 0.7]], { touch: true });
+    await sweep(p, [await spotOf(p, d, 1), [A[0] + up * 0.8, A[1] - up * 0.7]], { touch: true });
     d = await newest(p);
     const [dx, dy] = await reachOf(p);
     close(dx, -dy, "45 degrees at " + width);
-    await sweep(p, [await spotOf(p, d, 1), [A[0] + 6, A[1] - far * 0.7]], { touch: true });
+    await sweep(p, [await spotOf(p, d, 1), [A[0] + 6, A[1] - up * 0.7]], { touch: true });
     d = await newest(p);
     assert.deepEqual([d.points[0], d.points[1].t], [first, first.t], "upright at " + width);
     // A channel with three touches: one line, then a tap for the width.
-    await tap(".draw .shapepick");
+    await tap('.draw [data-group="channels"]');
     assert.deepEqual(await p.ev(`(() => { const r = document.querySelector(".shapes").getBoundingClientRect(), a = document.querySelector(".plotarea").getBoundingClientRect(); return [r.top >= a.top, r.bottom <= a.bottom, r.right <= a.right] })()`), [true, true, true]);
     if (name === "phone") await shot(p, "a6-phone-shapes");
-    await tap(".shapes button:nth-child(4)");
+    await tap('.toolmenu [role="menuitemradio"]');
     await sweep(p, [[A[0], A[1] + 40], [A[0] + far, A[1] + 46]], { touch: true });
     await p.until(`!!document.querySelector(".toolhint")`);
+    assert.deepEqual(await p.ev(COVERED), [], "the FIXTURE label beside the hint of the tool at " + width);
+    if (name === "phone") await shot(p, "a7-phone-hint");
     await sweep(p, [[A[0] + 30, A[1] + 90]], { touch: true });
     await p.until(`${KEPT()}.length === 2`);
     d = await newest(p);
@@ -1443,7 +1482,7 @@ test("on a phone: fingers select, open the settings with two taps and change a d
     /** Elements that stick out of the screen or are too small for a finger. */
     const bad = (e) =>
       p.ev(`(() => { const e = document.querySelector("${e}"), r = e.getBoundingClientRect(); const out = [...e.querySelectorAll("button, select, textarea, input:not([type=checkbox])")].filter((b) => { const q = b.getBoundingClientRect(); return q.width && (q.left < -1 || q.right > innerWidth + 1 || q.height < 30) }).map((b) => (b.getAttribute("aria-label") || b.textContent) + " " + JSON.stringify(b.getBoundingClientRect())); if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1) out.push(JSON.stringify(r) + e.scrollWidth); return out })()`);
-    await p.click('.draw [aria-label="Trend Line"]');
+    await pick(p, lang === "km" ? TOOLS.trend.km : "Trend Line");
     await touch([0.2, 0.3], [0.5, 0.4], [0.8, 0.5]);
     await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar")`);
     assert.deepEqual(await bad(".drawbar"), [], "the bar at " + width);
@@ -1451,6 +1490,8 @@ test("on a phone: fingers select, open the settings with two taps and change a d
     await touch([0.5, 0.4]);
     await p.until(`!!document.querySelector("dialog.side .setlist")`);
     const tabs = await p.ev(`document.querySelectorAll("dialog .settabs button").length`);
+    // The row fits, and no tab is squeezed until its own words are cut.
+    assert.deepEqual(await p.ev(`(() => { const e = document.querySelector("dialog .settabs .segments"); return [e.scrollWidth <= e.clientWidth + 1, ...[...e.querySelectorAll("button")].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)] })()`), [true], "every tab of the settings fits in one row at " + width + " " + lang);
     for (let i = 1; i <= tabs; i++) {
       await p.click(`dialog .settabs button:nth-child(${i})`);
       assert.deepEqual(await bad("dialog"), [], `section ${i} at ${width}`);
@@ -1473,6 +1514,313 @@ test("on a phone: fingers select, open the settings with two taps and change a d
       assert.deepEqual(await bad("dialog"), [], `colours ${i} at ${width}`);
       await shot(p, `c9-phone-${width}-chart-${i}`);
     }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
+/** The tool settings kept in the account, as the server has them. */
+const PREFS = `fetch("/api/market/tools").then((r) => r.json()).then((r) => r.tools)`;
+/** Ctrl (or Command) and a click on the price pane, in pixels. */
+async function ctrlPress(p, [x, y]) {
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await p.s("Input.dispatchMouseEvent", { type, x: r[0] + x, y: r[1] + y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1, modifiers: 2 });
+}
+/** A finger on the price pane, in parts of its width and height. `hold`: milliseconds before it lets go (a long press). */
+const fingers = async (p) => {
+  await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y, r.width - 80, r.height] })()`);
+  const at = ([x, y]) => [{ x: r[0] + r[2] * x, y: r[1] + r[3] * y }];
+  return async (points, hold = 0) => {
+    await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(points[0]) });
+    for (const q of points.slice(1)) await p.s("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(q) });
+    if (hold) await sleep(hold);
+    await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+};
+/** Text and icons in these boxes whose colour is too close to the colour behind them (WCAG: 4.5 for text, 3 for icons). Colours a person chose are left out. */
+const FAINT = (sel) => `(() => {
+  const lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b };
+  const behind = (e) => { for (; e; e = e.parentElement) { const m = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g); if (m && (m.length < 4 || +m[3] > 0.5)) return getComputedStyle(e).backgroundColor } return "rgb(255, 255, 255)" };
+  const out = [];
+  for (const box of document.querySelectorAll(${JSON.stringify(sel)}))
+    for (const e of box.querySelectorAll("*")) {
+      const icon = e.tagName === "svg";
+      if (!e.getClientRects().length || e.closest(":disabled, [style*=color], .colordot, .swatch, .recent") || (!icon && ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))) continue;
+      const [a, b] = [lum(getComputedStyle(e).color), lum(behind(e))];
+      const r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (r < (icon ? 3 : 4.5)) out.push((icon ? "icon of " + (e.closest("[aria-label]")?.getAttribute("aria-label") || e.parentElement.textContent.trim().slice(0, 24)) : e.textContent.trim().slice(0, 24)) + " " + r.toFixed(2));
+    }
+  return [...new Set(out)] })()`;
+/** Boxes that stick out of the screen, and controls in them that are too small for a finger. */
+const OUT = (sel) => `(() => { const out = []; for (const e of document.querySelectorAll(${JSON.stringify(sel)})) { const r = e.getBoundingClientRect(); if (!r.width) continue;
+  if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 1) out.push(e.className + " " + JSON.stringify(r));
+  for (const b of e.querySelectorAll("button, select, input:not([type=checkbox])")) { const q = b.getBoundingClientRect(); if (q.width && (q.left < -1 || q.right > innerWidth + 1 || q.height < 30)) out.push((b.getAttribute("aria-label") || b.textContent.trim()) + " " + Math.round(q.height)) } } return out })()`;
+
+test("the object manager: search, rename, hide, lock, order, delete several with undo", { skip }, async () => {
+  const p = await native();
+  await pick(p, "Trend Line");
+  await press(p, [200, 150], [600, 250]);
+  await pick(p, "Rectangle");
+  await press(p, [700, 120], [900, 260]);
+  await pick(p, "Vertical Line");
+  await press(p, [1000, 200]);
+  await p.until(`${KEPT()}.length === 3`);
+  await p.key("Escape");
+  await p.click('.draw [aria-label="Object manager"]');
+  await p.until(`document.querySelectorAll("dialog .objlist li").length === 3`);
+  const names = () => p.ev(`[...document.querySelectorAll("dialog .objlist .objname b")].map((b) => b.textContent)`);
+  const find = (words) => fill(p, `document.querySelector("dialog .toolsearch input")`, words);
+  const one = async (type) => (await drawings(p)).find((d) => d.type === type);
+  assert.deepEqual(await names(), ["Vertical Line", "Rectangle", "Trend Line"], "the one in front first");
+  assert.match(await p.ev(`document.querySelector("dialog .objhead").textContent`), /XAUUSD\.x · 3 drawings/);
+  await find("rect");
+  assert.deepEqual(await names(), ["Rectangle"], "search");
+  await find("nothing like it");
+  await p.until(`document.querySelector("dialog").textContent.includes("Nothing found.")`);
+  await find("");
+  await p.click('dialog [aria-label="Rename: Trend Line"]');
+  await p.type("dialog .objlist form input", "Support");
+  await p.key("Enter");
+  await p.until(`${KEPT()}.find((d) => d.type === "trend")?.name === "Support"`);
+  assert.deepEqual(await names(), ["Vertical Line", "Rectangle", "Support"]);
+  await p.click('dialog [aria-label="Hide: Rectangle"]');
+  await p.until(`${KEPT()}.find((d) => d.type === "rect")?.hidden === true`);
+  await p.click('dialog [aria-label="Show: Rectangle"]');
+  await p.until(`!${KEPT()}.find((d) => d.type === "rect")?.hidden`);
+  await p.click('dialog [aria-label="Lock: Support"]');
+  await p.until(`${KEPT()}.find((d) => d.type === "trend")?.locked === true`);
+  assert.equal(await p.ev(`document.querySelector('dialog [aria-label="Delete: Support"]').disabled`), true, "a locked drawing cannot be deleted");
+  await p.click('dialog [aria-label="Select: Vertical Line"]');
+  await p.click('dialog .objbar [aria-label="Send backward"]');
+  await p.until(`[...document.querySelectorAll("dialog .objlist .objname b")].map((b) => b.textContent).join() === "Rectangle,Vertical Line,Support"`);
+  assert.deepEqual((await drawings(p)).map((d) => d.type), ["trend", "vline", "rect"], "the order is kept with the drawings");
+  await shot(p, "e1-object-manager");
+  await p.click("dialog .objbar .setcheck input");
+  await p.until(`document.querySelector("dialog .objbar .setcheck").textContent.startsWith("3 selected")`);
+  await p.click('dialog .objbar [aria-label="Delete selected drawings"]');
+  await p.until(`${KEPT()}.length === 1 && document.querySelector("dialog .objundo")?.textContent.includes("Deleted 2")`);
+  assert.equal((await one("trend")).locked, true, "the locked one stays");
+  await p.click("dialog .objundo button", "Undo");
+  await p.until(`${KEPT()}.length === 3 && !document.querySelector("dialog .objundo")`);
+  assert.deepEqual((await drawings(p)).map((d) => d.type), ["trend", "vline", "rect"], "undo brings them back in their places");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("the tool library and favorites: search, star, order, the favorites bar; kept in the account", { skip }, async () => {
+  const p = await native();
+  await p.click('.draw [aria-label="All drawing tools"]');
+  await fill(p, `document.querySelector("dialog .toolsearch input")`, "fib");
+  const rows = () => p.ev(`[...document.querySelectorAll("dialog .toolset .toolrow > button:first-child")].map((b) => b.textContent)`);
+  const found = await rows();
+  assert.ok(found.length >= 5 && found.every((x) => /fib/i.test(x)), "only Fibonacci tools: " + found);
+  await p.click('dialog [aria-label="Add to favorites: Fibonacci Retracement"]');
+  await fill(p, `document.querySelector("dialog .toolsearch input")`, "");
+  await p.click('dialog [aria-label="Add to favorites: Trend Line"]');
+  await p.click('dialog [aria-label="Move down: Fibonacci Retracement"]');
+  await p.until(`${PREFS}.then((t) => t?.stars.join() === "trend,fib")`);
+  await shot(p, "e2-tool-library");
+  await p.key("Escape");
+  await closed(p);
+  const bar = () => p.ev(`[...document.querySelectorAll(".starbar > div button")].map((b) => b.getAttribute("aria-label"))`);
+  assert.deepEqual(await bar(), ["Trend Line", "Fibonacci Retracement"], "the bar in the order of the list");
+  await p.click('.starbar [aria-label="Fibonacci Retracement"]');
+  await p.until(`document.querySelector(".toolhint")?.textContent.includes("Fibonacci Retracement")`);
+  await press(p, [300, 120], [700, 300]);
+  await p.until(`${KEPT()}.length === 1 && ${KEPT()}[0].type === "fib"`);
+  await p.key("Escape");
+  await p.click('.starbar [aria-label="Hide the bar"]');
+  await p.until(`!document.querySelector(".starbar")`);
+  await p.until(`${PREFS}.then((t) => t?.bar === false)`);
+  await p.open("/#chart");
+  await p.until(`!!document.querySelector(".native .ohlc")`);
+  assert.equal(await p.ev(`!!document.querySelector(".starbar")`), false, "hidden after a reload");
+  await p.click('.draw [aria-label="All drawing tools"]');
+  await p.click("dialog .setrow", "Show the favorites bar");
+  await p.key("Escape");
+  await closed(p);
+  assert.deepEqual(await bar(), ["Trend Line", "Fibonacci Retracement"], "the stars came back from the account");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("templates of a tool: save, use, rename, the look of new drawings, factory look, delete", { skip }, async () => {
+  const p = await native();
+  const tool = (name) => p.click(`.drawbar .ic[aria-label="${name}"]`);
+  const settings = async () => (await tool("Settings"), await p.until(`!!document.querySelector("dialog.side .setlist")`), await section(p, "Presets"));
+  await pick(p, "Trend Line");
+  await press(p, [200, 150], [600, 250]);
+  await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar")`);
+  await tool("Line style");
+  await tool("Dotted");
+  await tool("Line width");
+  await tool("6px");
+  await settings();
+  await p.type('dialog [aria-label="Template name"]', "Wide dots");
+  await p.click("dialog .setlist button", "Save");
+  await p.until(`document.querySelector("dialog .template")?.textContent.includes("Wide dots")`);
+  await done(p);
+  await tool("Line style");
+  await tool("Solid");
+  await p.until(`${KEPT()}[0].style?.dash === "solid"`);
+  await settings();
+  await p.click("dialog .template .btn-flat", "Wide dots");
+  await done(p);
+  await p.until(`(({ dash, width } = {}) => dash === "dotted" && width === 6)(${KEPT()}[0].style)`);
+  await settings();
+  await p.click('dialog [aria-label="Rename: Wide dots"]');
+  await p.type("dialog .template input", "Dots");
+  await p.key("Enter");
+  await p.until(`document.querySelector("dialog .template")?.textContent.includes("Dots")`);
+  await p.click("dialog .setrow", "Use this look for new drawings");
+  await shot(p, "e3-templates");
+  await done(p);
+  await p.until(`${PREFS}.then((t) => t?.templates.length === 1 && t.templates[0].name === "Dots" && t.defaults.trend?.style?.width === 6)`);
+  await p.key("Escape");
+  await pick(p, "Trend Line");
+  await press(p, [200, 400], [600, 350]);
+  await p.until(`${KEPT()}.length === 2`);
+  assert.deepEqual((await drawings(p))[1].style, { dash: "dotted", width: 6 }, "a new drawing has the usual look");
+  await settings();
+  await p.click("dialog .addlevel", "Factory look of this tool");
+  await done(p);
+  await p.until(`!${KEPT()}[1].style`);
+  await p.until(`${PREFS}.then((t) => !t?.defaults.trend)`);
+  await p.key("Escape");
+  await pick(p, "Trend Line");
+  await press(p, [200, 500], [600, 450]);
+  await p.until(`${KEPT()}.length === 3`);
+  assert.equal((await drawings(p))[2].style, undefined, "after the factory look, new drawings look as at first");
+  await settings();
+  await p.click('dialog [aria-label="Delete: Dots"]');
+  await p.until(`!document.querySelector("dialog .template")`);
+  await done(p);
+  await p.until(`${PREFS}.then((t) => t?.templates.length === 0)`);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("Fibonacci levels: the ICT OTE set, a level off, added, removed, prices and reverse; saved with the drawing", { skip }, async () => {
+  const p = await native();
+  await pick(p, "Fibonacci Retracement");
+  await press(p, [300, 120], [700, 300]);
+  await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar")`);
+  await p.click('.drawbar .ic[aria-label="Settings"]');
+  await p.until(`!!document.querySelector("dialog .levels")`);
+  await p.ev(`(() => { const e = document.querySelector('dialog select[aria-label="Level set"]'); e.value = [...e.options].find((o) => o.textContent === "ICT OTE").value; e.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+  const values = () => p.ev(`[...document.querySelectorAll("dialog .levelv")].map((e) => e.value)`);
+  assert.deepEqual(await values(), ["0", "0.236", "0.382", "0.5", "0.62", "0.705", "0.79", "1"]);
+  await p.click('dialog [aria-label="Show level 0.5"]');
+  await p.click('dialog [aria-label="Remove level 0.236"]');
+  await p.click("dialog .addlevel", "Add level");
+  await fill(p, `[...document.querySelectorAll("dialog .levelv")].at(-1)`, "1.272");
+  await p.ev(`[...document.querySelectorAll("dialog .levelv")].at(-1).dispatchEvent(new FocusEvent("focusout", { bubbles: true }))`);
+  await p.until(`[...document.querySelectorAll("dialog .levelv")].at(-1).value === "1.272"`);
+  await p.click("dialog .setrow", "Show prices");
+  await p.click("dialog .setrow", "Reverse levels");
+  await shot(p, "e4-fib-levels");
+  await done(p);
+  const [fib] = await drawings(p);
+  assert.deepEqual(fib.levels.list.map((x) => [x.v, x.on !== false]), [[0, true], [0.382, true], [0.5, false], [0.62, true], [0.705, true], [0.79, true], [1, true], [1.272, true]]);
+  assert.deepEqual([fib.levels.price, fib.levels.back], [true, true]);
+  await on(p, "H4");
+  assert.deepEqual((await drawings(p))[0].levels, fib.levels, "the same levels on another timeframe");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test("several drawings at once: Ctrl+Click with a mouse, Select several with a finger; group, lock, duplicate, delete", { skip }, async () => {
+  const p = await native();
+  await pick(p, "Trend Line");
+  await press(p, [200, 150], [600, 250]);
+  await pick(p, "Trend Line");
+  await press(p, [200, 400], [600, 350]);
+  await p.until(`${KEPT()}.length === 2`);
+  const ids = (await drawings(p)).map((d) => d.id);
+  await p.key("Escape");
+  await press(p, [400, 200]);
+  await ctrlPress(p, [400, 375]);
+  await p.until(`document.querySelector(".drawbar .barcount")?.textContent === "2"`);
+  const tool = (name) => p.click(`.drawbar .ic[aria-label="${name}"]`);
+  await tool("Group");
+  await p.until(`(([a, b]) => !!a.group && a.group === b.group)(${KEPT()})`);
+  await tool("Lock");
+  await p.until(`${KEPT()}.every((d) => d.locked)`);
+  assert.equal(await p.ev(`document.querySelector('.drawbar [aria-label="Delete"]').disabled`), true);
+  await tool("Unlock");
+  await tool("Ungroup");
+  await p.until(`${KEPT()}.every((d) => !d.locked && !d.group)`);
+  await shot(p, "e5-several");
+  await tool("Duplicate");
+  await p.until(`${KEPT()}.length === 4`);
+  await tool("Delete");
+  await p.until(`${KEPT()}.length === 2`);
+  assert.deepEqual((await drawings(p)).map((d) => d.id), ids, "the copies were the ones selected and deleted");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+
+  const f = await native({ width: 390, height: 844 });
+  const touch = await fingers(f);
+  for (const line of [[[0.2, 0.3], [0.5, 0.4], [0.8, 0.5]], [[0.2, 0.75], [0.5, 0.7], [0.8, 0.65]]]) {
+    await pick(f, "Trend Line");
+    await touch(line);
+  }
+  await f.until(`${KEPT()}.length === 2`);
+  await f.key("Escape");
+  await touch([[0.5, 0.4]], 900);
+  await f.until(`!!document.querySelector(".ctxmenu")`);
+  assert.deepEqual(await f.ev(OUT(".ctxmenu")), [], "the menu from the bottom fits");
+  await f.click(".ctxmenu button", "Select several");
+  await f.until(`document.querySelector(".toolhint")?.textContent.includes("Select several")`);
+  await touch([[0.5, 0.7]]);
+  await f.until(`document.querySelector(".drawbar .barcount")?.textContent === "2"`);
+  assert.deepEqual(await f.ev(OUT(".drawbar")), [], "the bar for several at 390");
+  assert.deepEqual(await f.ev(COVERED), [], "the FIXTURE label stays readable");
+  await shot(f, "e6-several-phone");
+  await f.click(".toolhint button", "Select several");
+  await f.until(`!document.querySelector(".toolhint")`);
+  assert.deepEqual(f.errors, []);
+  await f.close();
+});
+
+test("the dark theme on phone sizes: bars, the menu from the bottom, the object list and the library fit and can be read", { skip }, async () => {
+  for (const [width, height, lang] of [[390, 844, "en"], [360, 740, "km"]]) {
+    const p = await native({ width, height, lang, theme: "midnight" }); // the dark theme of the website
+    // The page is really dark: a light page would pass every check below without testing the dark one.
+    assert.equal(await p.ev(`document.querySelector(".app")?.dataset.theme`), "midnight", "the page is dark at " + width);
+    const t = (km, en) => (lang === "km" ? km : en);
+    const touch = await fingers(p);
+    const look = async (sel, what) => {
+      await p.still(sel); // a sheet from the bottom is measured where it stops
+      assert.deepEqual(await p.ev(OUT(sel)), [], `${what} fits at ${width}`);
+      assert.deepEqual(await p.ev(FAINT(sel)), [], `${what} can be read at ${width} (dark)`);
+    };
+    await pick(p, lang === "km" ? TOOLS.trend.km : "Trend Line");
+    await look(".drawbar.ready", "the bar of the chosen tool");
+    await touch([[0.2, 0.3], [0.5, 0.4], [0.8, 0.5]]);
+    await p.until(`${KEPT()}.length === 1 && !!document.querySelector(".drawbar:not(.ready)")`);
+    await look(".drawbar", "the bar of the drawing");
+    await shot(p, `e7-dark-${width}-bar`);
+    await p.key("Escape");
+    await touch([[0.5, 0.4]], 900);
+    await p.until(`!!document.querySelector(".ctxmenu")`);
+    await look(".ctxmenu", "the menu of a drawing");
+    await shot(p, `e7-dark-${width}-menu`);
+    await p.key("Escape");
+    await p.until(`!document.querySelector(".ctxmenu")`);
+    await p.click(".draw button", t("បញ្ជីគំនូរ", "Object manager"));
+    await p.until(`document.querySelectorAll("dialog .objlist li").length === 1`);
+    await look("dialog[open]", "the object list");
+    await shot(p, `e7-dark-${width}-objects`);
+    await p.key("Escape");
+    await closed(p);
+    await p.click(".draw button", t("ឧបករណ៍ទាំងអស់", "All drawing tools"));
+    await p.until(`!!document.querySelector("dialog .toolset")`);
+    await look("dialog[open]", "the tool library");
+    await shot(p, `e7-dark-${width}-library`);
+    await p.key("Escape");
+    await closed(p);
     assert.deepEqual(p.errors, []);
     await p.close();
   }
@@ -1637,7 +1985,7 @@ test("drawings belong to a guest or to one member; in one browser nobody sees an
   };
   const add = async (label, c) => {
     await color(p, c);
-    await p.click(".draw button", label);
+    await pick(p, label);
     await drag(p, [0.5, 0.4], [0.7, 0.6]);
   };
   await p.ev(`localStorage.setItem("atc:Native:FIXTURE:Fixture-Demo:XAUUSD.x:H1", '[{"type":"level","color":"#0a0b10","points":[{"t":1765800000,"p":1001}]}]')`);

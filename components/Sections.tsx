@@ -8,7 +8,7 @@ import type { ChartTheme } from "@/lib/themes";
 import type { Entry } from "./Calendar";
 import Dashboard from "./Dashboard";
 import { Waiting } from "./Parts";
-import { Modal, type T } from "./ui";
+import { Modal, Spinner, type T } from "./ui";
 
 const placeholder = () => <Waiting t={(km) => km} rows={4} />;
 const Calendar = dynamic(() => import("./Calendar"), { ssr: false, loading: placeholder });
@@ -332,8 +332,9 @@ export default function Sections({
                 </small>
               )}
               {error && <small className="neg">{error}</small>}
-              <button className="primary" disabled={busy}>
-                {busy ? "…" : t("រក្សាទុក", "Save")}
+              <button className="primary" disabled={busy} aria-busy={busy}>
+                {busy && <Spinner />}
+                {busy ? t("កំពុងរក្សាទុក…", "Saving…") : t("រក្សាទុក", "Save")}
               </button>
             </form>
           </Modal>
@@ -342,7 +343,8 @@ export default function Sections({
           <Modal title={t("លុបកំណត់ត្រានេះ?", "Delete this entry?")} close={close}>
             <p>{deleting.title}</p>
             {error && <small className="neg">{error}</small>}
-            <button disabled={busy} className="primary" onClick={() => store(deleting, true)}>
+            <button disabled={busy} aria-busy={busy} className="primary" onClick={() => store(deleting, true)}>
+              {busy && <Spinner />}
               {t("បញ្ជាក់ការលុប", "Confirm delete")}
             </button>
           </Modal>
@@ -368,7 +370,8 @@ export default function Sections({
               </a>
             )}
             {error && <small className="neg">{error}</small>}
-            <button className="primary" disabled={busy} onClick={() => store({ ...playing, done: !playing.done })}>
+            <button className="primary" disabled={busy} aria-busy={busy} onClick={() => store({ ...playing, done: !playing.done })}>
+              {busy && <Spinner />}
               {playing.done ? t("សម្គាល់ថាមិនទាន់ចប់", "Mark incomplete") : t("សម្គាល់ថារៀនចប់", "Mark complete")}
             </button>
           </Modal>

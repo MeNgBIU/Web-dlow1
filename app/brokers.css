@@ -9,7 +9,7 @@
   max-width: 1080px;
   margin-inline: auto;
   padding: 24px 24px 48px;
-  animation: atc-page var(--slow) var(--ease);
+  animation: atc-page var(--motion-normal) var(--ease-out);
 }
 [data-theme="midnight"] .brokers {
   --b-air: #1b355a;
@@ -94,12 +94,14 @@
 }
 .br-card {
   flex-direction: column;
-  transition: border-color var(--fast);
+  transition: border-color var(--motion-normal);
   display: flex;
   position: relative;
 }
-.br-grid .br-card:hover {
-  border-color: var(--stroke);
+@media (hover: hover) {
+  .br-grid .br-card:hover {
+    border-color: var(--stroke);
+  }
 }
 .brokers [data-accent="blue"] {
   --swatch: #1e61e8;
@@ -228,8 +230,10 @@
   font-size: var(--t14);
   font-weight: 500;
 }
-.br-text:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .br-text:hover {
+    background: var(--hover);
+  }
 }
 .br-controls .ic {
   width: 40px;
@@ -238,9 +242,11 @@
 .br-controls .ic svg {
   width: 18px;
 }
-.br-controls .br-delete:hover {
-  color: var(--down);
-  background: var(--fall);
+@media (hover: hover) {
+  .br-controls .br-delete:hover {
+    color: var(--down);
+    background: var(--fall);
+  }
 }
 .br-grid.single .br-card {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -314,9 +320,11 @@
   font-size: var(--t13);
   font-weight: 500;
 }
-.br-owner:hover {
-  color: var(--focus);
-  text-decoration: underline;
+@media (hover: hover) {
+  .br-owner:hover {
+    color: var(--focus);
+    text-decoration: underline;
+  }
 }
 .br-personal {
   background: var(--panel);
@@ -384,8 +392,10 @@
   color: #fff;
   background: #c22d44;
 }
-.br-confirm-remove:not(:disabled):hover {
-  background: #a41d33;
+@media (hover: hover) {
+  .br-confirm-remove:not(:disabled):hover {
+    background: #a41d33;
+  }
 }
 @media (max-width: 1000px) {
   .brokerArt {

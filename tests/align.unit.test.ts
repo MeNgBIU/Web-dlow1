@@ -93,7 +93,8 @@ test("the new shapes are kept like the others; the second line of a channel goes
 });
 
 test("only the tools that were asked for follow the alignment; a text has its place in the new shapes", () => {
-  assert.deepEqual(Object.keys(CAN).filter((k) => CAN[k].align).sort(), ["arrow", "channel", "circle", "ellipse", "ray", "rect", "trend"]);
+  for (const k of ["arrow", "channel", "circle", "ellipse", "ray", "rect", "trend", "extended", "triangle", "polyline"]) assert.ok(CAN[k].align, k);
+  for (const k of ["level", "vline", "fib", "brush", "text", "measure", "long", "vwap"]) assert.ok(!CAN[k].align, k);
   const [size, view] = [{ w: 40, h: 16 }, { w: 1000, h: 600 }];
   const [a, z] = [{ x: 100, y: 100 }, { x: 300, y: 200 }];
   for (const type of ["ellipse", "circle"]) assert.deepEqual(labelPlace(type, undefined, a, z, size, view), { x: 200, y: 150, angle: 0 });

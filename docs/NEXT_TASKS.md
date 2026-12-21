@@ -2,6 +2,37 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## 3010 and 3020 started again (2026-12-21 12:2x, owner approved)
+
+1. Done: both had stopped (no Node process on the PC). Started from the approved build of 00:55 (`f754101`), no rebuild: market server 3020
+   (bridge secret found), pilot 3010 (PILOT, real-money OFF, connector secret found). The chart opens with real Lirunex history; status DISCONNECTED, last price 08:39:57.
+2. Done 12:53: the chart on 3010 is LIVE again (XAUUSD live, new prices, candle countdown). Cause: Tailscale on the VPS was not connected;
+   the bridge itself was running (`gaierror` in its log). The owner ran `tailscale.exe up` in a normal (not administrator) Command Prompt
+   as `angkor-mt5`; Tailscale there belongs to that user, so an administrator window gets "401 Unauthorized". Earlier note: the Windows VPS was offline on Tailscale (last seen about 3 h before 12:28). Bring it back (Tailscale on the VPS), then
+   `C:\DlowMarketData\STATUS.cmd` and, if needed, `START.cmd` (`market-data/RUNBOOK-KH.md`, part ង). Send the output.
+3. **Owner:** sign in to the website, then to the MT5 demo account again.
+4. Done 12:34 (owner asked "Start with Windows"): Windows task **Dlowfinancial pilot** runs `scripts/autostart-pilot.ps1` 30 s after the
+   owner signs in. It starts 3020, waits for Tailscale (up to 5 minutes), then 3010, each in a minimized window (closing it stops it); never a second
+   copy; it never builds, so it serves only the build already in `.next`. Log: `data/mt5-pilot/autostart.log`. Tested by running the task:
+   both started, 3010 answered 200, chart opened. A real sign-in after a restart: NOT TESTED.
+   Off: `Disable-ScheduledTask -TaskName "Dlowfinancial pilot"`. Remove: `Unregister-ScheduledTask -TaskName "Dlowfinancial pilot"`.
+   Note: an approved new build in this folder is served at the next sign-in; test builds stay in copies (`CLAUDE.md`).
+
+## Chart upgrade, Task O (2026-12-21, in progress, not committed)
+
+1. Done: code; all test suites on a copy (market-ui 34/34 after five test fixes). Details: `CHART_UPGRADE_PROGRESS.md`.
+2. Done 14:10: dark theme at 390/360 px, six new browser tests (market-ui 40/40 on the copy), speed old against new, test and speed reports.
+5. Claude, next: faster panning with more than 100 drawings; the slow frames on prices with 250 drawings; the few tests still missing (see `CHART_UPGRADE_PROGRESS.md`).
+3. Done (owner approved): the FIXTURE label is no longer covered on phones. The Khmer tab was not cut (misread picture); no change.
+4. **Owner:** approve the commit, and separately the build and restart of 3010.
+
+## Motion and small interactions (2026-12-21)
+
+1. Done: audit, code, tests, films, pictures, commit on `main`, local (`MOTION_AUDIT.md`, `MOTION_SYSTEM.md`).
+2. Done: backup, build and restart of 3010 (2026-12-21 00:57). **Owner:** connect the MT5 demo account again if its session has ended.
+3. **Owner, on the iPhone (Safari) and the iPad:** open and close a few dialogs, pull a sheet down, switch tabs, fold the menu, draw a line right after a list closed.
+4. Codex review: prompt in `HANDOVER.md`.
+
 ## Drawings in steps of 45 degrees (2026-12-20 22:30)
 
 1. Done: code, tests, films and commit (local, `main`).

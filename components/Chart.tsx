@@ -1,6 +1,5 @@
 "use client";
 import {
-  Brush,
   Camera,
   ChartArea,
   ChartCandlestick,
@@ -11,6 +10,9 @@ import {
   Clock3,
   Eye,
   EyeOff,
+  Keyboard,
+  LayoutGrid,
+  Layers,
   Lock,
   LockOpen,
   Magnet,
@@ -18,15 +20,13 @@ import {
   Minimize,
   PanelRight,
   Redo2,
+  Repeat,
   RotateCcw,
-  Ruler,
   Settings2,
   SlidersHorizontal,
-  Square,
   Star,
   Trash2,
   TriangleAlert,
-  Type,
   Undo2,
   WifiOff,
 } from "lucide-react";
@@ -35,6 +35,10 @@ import { BRAND } from "@/lib/brand";
 import { paintOf } from "@/lib/chartLook";
 import { Drawings, keyOf, mark, type Old, type Scope } from "@/lib/drawings";
 import { CAN } from "@/lib/drawingStyle";
+import { syncDrawings, type SyncState } from "@/lib/drawingSync";
+import { GROUPS, toolOf, type Group } from "@/lib/draw/tools";
+import { keysOf, keyText } from "@/lib/shortcuts";
+import type { Cursor } from "@/lib/toolPrefs";
 import { createEngine, DEFAULT_TOOLS, type ChartOptions, type Engine, type ToolState } from "@/lib/chartEngine";
 import { demoBars, fmt, INTERVALS, inkOn, load, mergeBars, mt5Get, save, signed, SYMBOLS, type Bar, type Quote, type Session } from "@/lib/data";
 import { lengthOf, STUDIES, type StudyId } from "@/lib/indicators";
@@ -43,15 +47,19 @@ import type { Tick } from "@/lib/market/protocol";
 import { warningOf } from "@/lib/feedWarning";
 import { closesIn, MarketFeed, stateOf, type Candles, type Feed } from "@/lib/marketFeed";
 import type { ChartTheme } from "@/lib/themes";
-import { AngleButton, AppearanceSettings, DrawingBar, DrawingSettings, SymbolSettings } from "./ChartStyle";
+import { AngleButton, AppearanceSettings, DrawingSettings, SymbolSettings } from "./ChartStyle";
+import { DrawingBar, MagnetButton, ManyBar } from "./DrawBar";
+import { ContextMenu, CURSORS, CursorMenu, FavoritesBar, groupTools, Library, MagnetMenu, ObjectManager, RAIL, ShortcutGuide, ToolMenu, toolName, type Menu } from "./DrawTools";
+import { ScaleSettings } from "./LookParts";
 import { Segments } from "./Parts";
 import { frameName, TimeframeList, useFavorites, useFit } from "./Timeframes";
-import { Asset, DrawIcon, Modal, type T } from "./ui";
-import { useLook } from "./useLook";
+import { Asset, DrawIcon, Modal, Pop, type T } from "./ui";
+import { useSlide } from "./motion";
+import { ToolIcon } from "./ToolIcon";
+import { useLook, usePrefs } from "./useKept";
 
-const TOOLS = ["cross", "trend", "ray", "arrow", "level", "vline", "fib", "rect", "brush", "text", "measure", "magnet", "locked", "hidden", "clear", "ellipse", "circle", "channel"];
-/** These share one place in the toolbar, so every tool still fits on the screen. It shows the one that was used last. */
-const SHAPES = ["rect", "ellipse", "circle", "channel"];
+/** The tool behind each button of the toolbar until another one of its group is used. */
+const FIRST: Record<Group, string> = { lines: "trend", channels: "channel", fib: "fib", shapes: "rect", notes: "text", measure: "measure", patterns: "vwap" };
 const DEFAULT_OPTIONS: ChartOptions = { style: "candle", zone: 7, volume: true, sma: false, ema: false };
 // Range button, timeframe, bars to show
 const RANGES: [string, string, number][] = [
@@ -158,31 +166,15 @@ function NativeNotice({ t, feed, state, sym, tf, bars, loading, priced, select, 
 }
 
 export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, session, workspace, choose, setTF, full, expand, watch, native = false, select }: Props) {
-  const names = [
-    t("ទ្រនិច", "Crosshair"),
-    "Trend Line",
-    t("កាំរស្មី (Ray)", "Ray"),
-    t("ព្រួញ", "Arrow"),
-    "Horizontal Line",
-    "Vertical Line",
-    "Fibonacci Retracement",
-    t("ចតុកោណ", "Rectangle"),
-    t("ជក់", "Brush"),
-    t("អក្សរ", "Text"),
-    t("វាស់ចម្ងាយ", "Measure"),
-    t("ឆក់ជាប់តម្លៃ", "Magnet"),
-    t("ចាក់សោគំនូរ", "Lock drawings"),
-    t("លាក់គំនូរ", "Hide drawings"),
-    t("លុបគំនូរ", "Remove drawings"),
-    t("អេលីប", "Ellipse"),
-    t("រង្វង់", "Circle"),
-    t("ឆានែលស្រប", "Parallel Channel"),
-  ];
   const [opts, setOpts] = useState<ChartOptions>(DEFAULT_OPTIONS);
   const [tools, setTools] = useState<ToolState>(DEFAULT_TOOLS);
   const [dialog, setDialog] = useState("");
-  const [shape, setShape] = useState("rect");
-  const [shapes, setShapes] = useState<number | null>(null); // the list of shapes is open, at this height
+  const [used, setUsed] = useState(FIRST); // the last tool of each group
+  const [list, setList] = useState<{ of: Group | "cursor" | "magnet"; top: number } | null>(null); // the list of a group is open, at this height
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [tab, setTab] = useState<string>(); // of the settings of a drawing
+  const [mine, setMine] = useState<Drawings>(); // the drawings on screen
+  const [saved, setSaved] = useState<SyncState>("off");
   const align = useRef<boolean | null>(null); // angle alignment stays on until it is switched off, also after a reload
   const [status, setStatus] = useState("loading");
   const [last, setLast] = useState<Bar | null>(null);
@@ -194,9 +186,12 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const [choices, setChoices] = useState<string[]>([]);
   const [picked, setPicked] = useState(0); // bumps after the user resolves an ambiguous broker symbol
   const [look, setLook] = useLook(workspace);
+  const [prefs, setPrefs] = usePrefs(workspace);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
   const paint = useMemo(() => paintOf(look, theme), [look, theme]);
   const paintRef = useRef(paint);
-  const [part, setPart] = useState<"general" | "symbol" | "scene">("general"); // of the chart settings
+  const [part, setPart] = useState<"general" | "symbol" | "scene" | "scale">("general"); // of the chart settings
   const who = workspace ?? "?";
   const plot = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
@@ -233,7 +228,18 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     person.current = workspace;
     const mine = board();
     if (mine) engine.current?.attach(mine);
+    setMine(mine);
   }, [workspace]);
+  useEffect(() => (mine ? syncDrawings(mine, setSaved) : undefined), [mine]);
+  // The magnet and the cursor as the person left them, also when their account answers after the chart is there.
+  useEffect(() => {
+    const e = engine.current;
+    if (!e) return;
+    if (tools.magnet !== prefs.magnet || tools.pull !== prefs.pull) e.action("magnet", prefs.magnet ? prefs.pull : "off");
+    if (tools.keep !== prefs.keep) e.action("keep");
+    if (tools.cursor !== prefs.cursor) e.action("cursor", prefs.cursor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs, mine]);
 
   // ---------- native chart ----------
   const [ntf, setNtf] = useState<Tf>("H1");
@@ -281,6 +287,10 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     setDialog("text");
   };
   const closeDialog = () => setDialog("");
+  const openDrawing = (tab?: string) => {
+    setTab(tab);
+    setDialog("drawing");
+  };
   const openSettings = (p: typeof part = "general") => {
     setPart(p);
     setDialog("settings");
@@ -337,7 +347,15 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             credit: native, // the Credits page and Chart settings name TradingView and link to it
             onEdge: native ? () => market.current?.older() : undefined,
             onValues: setValues,
-            onSettings: () => setDialog("drawing"),
+            magnet: prefsRef.current.magnet,
+            pull: prefsRef.current.pull,
+            keep: prefsRef.current.keep,
+            cursor: prefsRef.current.cursor,
+            looks: (type) => prefsRef.current.defaults[type],
+            point: native ? feedRef.current.status?.symbols.find((s) => s.symbol === sym)?.point : undefined,
+            onSettings: () => openDrawing(),
+            onMenu: (at, id) => setMenu({ ...at, id }),
+            onHelp: () => setDialog("keys"),
             drawings: board(),
             tf: native ? ntf : tf,
             shutAtWeekends: !["BTCUSD", "ETHUSD"].includes(sym),
@@ -345,6 +363,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           },
         );
         keyNow.current = viewKey(resolved);
+        setMine(board());
         if (pendingFit.current) engine.current.fit(pendingFit.current);
       }
       setLast(next.at(-1)!);
@@ -434,41 +453,52 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     } else if (nextTf === tf) engine.current?.fit(count);
     else setTF(nextTf);
   };
-  const glyph: Record<string, ReactNode> = {
-    rect: <Square />,
-    brush: <Brush />,
-    text: <Type />,
-    measure: <Ruler />,
-    magnet: <Magnet />,
-    locked: tools.locked ? <Lock /> : <LockOpen />,
-    hidden: tools.hidden ? <EyeOff /> : <Eye />,
-    clear: <Trash2 />,
-  };
   const toggleAlign = () => {
     save("align", (align.current = !tools.align));
     act("align");
   };
   const angle = <AngleButton t={t} on={tools.align || tools.held} click={toggleAlign} />;
+  const setMagnet = (v: "off" | "weak" | "strong") => setPrefs({ ...prefs, magnet: v !== "off", ...(v !== "off" && { pull: v }) });
+  const toggleMagnet = () => setMagnet(tools.magnet ? "off" : tools.pull);
+  const magnet = <MagnetButton t={t} on={tools.magnet !== tools.flip} click={toggleMagnet} />;
   useEffect(() => {
-    if (shapes === null) return;
-    const away = (e: Event) => !(e.target as Element).closest?.(".shapes, .shapepick") && setShapes(null);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setShapes(null);
+    if (!list) return;
+    const away = (e: Event) => !(e.target as Element).closest?.(".toolmenu, .opener") && setList(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setList(null);
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", esc);
     return () => {
       window.removeEventListener("pointerdown", away, true);
       window.removeEventListener("keydown", esc);
     };
-  }, [shapes]);
-  function pick(name: string) {
-    if (name === "clear") {
-      if (tools.locked) return;
-      if (tools.selected >= 0) act("delete");
-      else setDialog("clear");
-    } else if (["magnet", "hidden", "locked"].includes(name)) act(name);
-    else act("tool", tools.tool === name ? "cross" : name);
+  }, [list]);
+  const drawing = toolOf(tools.tool); // what is being drawn now
+  const group = drawing?.group;
+  useEffect(() => {
+    if (group) setUsed((u) => (u[group] === tools.tool ? u : { ...u, [group]: tools.tool })); // also when it came from a key or the library
+  }, [group, tools.tool]);
+  const take = (id: string) => {
+    setList(null);
+    if (tools.tool !== id) act("tool", id);
+  };
+  const height = (e: { currentTarget: Element }) => e.currentTarget.getBoundingClientRect().top - plot.current!.getBoundingClientRect().top;
+  const takeCursor = (c: Cursor | "eraser") => {
+    setList(null);
+    if (c === "eraser") return act("tool", "eraser");
+    act("tool", "cross");
+    if (prefs.cursor !== c) setPrefs({ ...prefs, cursor: c });
+  };
+  function clear() {
+    if (tools.locked) return;
+    if (tools.ids.length) act("delete");
+    else setDialog("clear");
   }
+  const menuPoint = () => {
+    const r = plot.current!.getBoundingClientRect();
+    return menu ? `${menu.x - r.left},${menu.y - r.top}` : "";
+  };
   const now = native ? ntf : tf;
+  const times = useSlide<HTMLDivElement>(".chosen", now);
   // Native: the starred timeframes, and the one in use. Others: a fixed choice.
   const quick: string[] = native ? ordered([...favorites, ntf]) : ["1m", "5m", "15m", "1h", "4h", "1D"];
   if (!quick.includes(now)) quick.splice(3, 0, now);
@@ -502,9 +532,12 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   useEffect(() => {
     if (!selected) setDialog((d) => (d === "drawing" ? "" : d)); // deleted in another tab
   }, [selected]);
+  const grips = () => engine.current?.grips() ?? [];
+  const cursorNow = tools.tool === "eraser" ? "eraser" : tools.cursor;
+  const [, cursorIcon, cursorKm, cursorEn] = CURSORS.find(([id]) => id === cursorNow)!;
   // The figures above the candles stay readable when the chart has another background than the website.
   const legendColors = (paint.theme === theme ? undefined : { "--panel": paint.theme.canvas, "--text": paint.theme.text, "--muted": paint.theme.axis, "--up": paint.theme.up, "--down": paint.theme.down }) as CSSProperties | undefined;
-  const left = native && state === "live" && last ? closesIn(ntf, last.time, offset) : null;
+  const left = native && state === "live" && last && look.count !== false ? closesIn(ntf, last.time, offset) : null;
   const styles: [ChartOptions["style"], string, ReactNode][] = [
     ["candle", t("ទៀនតម្លៃ", "Candles"), <ChartCandlestick key="c" />],
     ["line", t("ខ្សែបន្ទាត់", "Line"), <ChartNoAxesCombined key="l" />],
@@ -558,7 +591,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
         )}
       </div>
       <div className="chartbar" ref={native ? bar : undefined}>
-        <div className="times">
+        <div className="times" ref={times}>
           {quick.map((q) => (
             <button key={q} className={q === now ? "chosen" : "opt"} aria-pressed={q === now} title={native ? frameName(q as Tf, t) : undefined} onClick={() => goto(q)}>
               {q}
@@ -598,24 +631,89 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
       </div>
       <div className="chartframe">
         <div className="draw">
-          {TOOLS.slice(0, 15).map((x) => [x, x === "rect" ? shape : x]).map(([place, name]) => [place, name, TOOLS.indexOf(name)] as const).map(([place, name, i]) => (
-            <div key={place} className={"tool " + (["magnet", "clear", "rect"].includes(place) ? "divided" : "")}>
-              <button
-                aria-haspopup={place === "rect" ? "menu" : undefined}
-                aria-expanded={place === "rect" ? shapes !== null : undefined}
-                className={(place === "rect" ? "shapepick " : "") + "ic " + (tools.tool === name || (tools as any)[name] === true ? "chosen" : "")}
-                title={name === "clear" && tools.selected >= 0 ? "Delete selected" : names[i]}
-                aria-label={names[i]}
-                onClick={(e) => {
-                  if (place === "rect") setShapes(tools.tool === name ? null : e.currentTarget.getBoundingClientRect().top - plot.current!.getBoundingClientRect().top);
-                  pick(name);
-                }}
-                disabled={name === "clear" && tools.locked}
-              >
-                {glyph[name] || <DrawIcon name={name} />}
-              </button>
-            </div>
-          ))}
+          <div className="tool">
+            <button
+              type="button"
+              className={"opener ic" + (drawing ? "" : " chosen")}
+              title={t(cursorKm, cursorEn)}
+              aria-label={t(cursorKm, cursorEn)}
+              aria-haspopup="menu"
+              aria-expanded={list?.of === "cursor"}
+              onClick={(e) => {
+                // The first click goes back to the pointer; on the pointer it opens its list.
+                if (drawing) act("tool", "cross");
+                else setList(list?.of === "cursor" ? null : { of: "cursor", top: height(e) });
+              }}
+            >
+              <ToolIcon name={cursorIcon} />
+            </button>
+          </div>
+          {RAIL.map((g) => {
+            const id = used[g];
+            const on = tools.tool === id;
+            const keys = keysOf("tool", id);
+            return (
+              <div key={g} className={"tool" + (g === "lines" || g === "notes" ? " divided" : "")}>
+                <button
+                  type="button"
+                  data-group={g}
+                  className={"opener ic" + (on ? " chosen" : "")}
+                  title={toolName(t, id) + (keys ? ` (${keyText(keys)})` : "")}
+                  aria-label={toolName(t, id)}
+                  aria-haspopup="menu"
+                  aria-expanded={list?.of === g}
+                  onClick={(e) => {
+                    setList(on ? null : { of: g, top: height(e) });
+                    act("tool", on ? "cross" : id);
+                  }}
+                >
+                  <ToolIcon name={id} />
+                </button>
+              </div>
+            );
+          })}
+          <div className="tool">
+            <button type="button" className="ic" title={t("ឧបករណ៍ទាំងអស់", "All drawing tools")} aria-label={t("ឧបករណ៍ទាំងអស់", "All drawing tools")} onClick={() => setDialog("library")}>
+              <LayoutGrid />
+            </button>
+          </div>
+          <div className="tool divided">
+            <button
+              type="button"
+              className={"opener ic" + (tools.magnet ? " chosen" : "")}
+              title={t("ឆក់ជាប់តម្លៃ", "Magnet") + (tools.magnet ? " · " + (tools.pull === "weak" ? t("ខ្សោយ", "Weak") : t("ខ្លាំង", "Strong")) : "")}
+              aria-label={t("ឆក់ជាប់តម្លៃ", "Magnet")}
+              aria-pressed={tools.magnet}
+              aria-haspopup="menu"
+              aria-expanded={list?.of === "magnet"}
+              onClick={(e) => {
+                setList(tools.magnet ? null : { of: "magnet", top: height(e) });
+                toggleMagnet();
+              }}
+            >
+              <Magnet />
+            </button>
+          </div>
+          <div className="tool">
+            <button type="button" className={"ic" + (tools.locked ? " chosen" : "")} title={t("ចាក់សោគំនូរ", "Lock drawings")} aria-label={t("ចាក់សោគំនូរ", "Lock drawings")} aria-pressed={tools.locked} onClick={() => act("locked")}>
+              {tools.locked ? <Lock /> : <LockOpen />}
+            </button>
+          </div>
+          <div className="tool">
+            <button type="button" className={"ic" + (tools.hidden ? " chosen" : "")} title={t("លាក់គំនូរ", "Hide drawings")} aria-label={t("លាក់គំនូរ", "Hide drawings")} aria-pressed={tools.hidden} onClick={() => act("hidden")}>
+              {tools.hidden ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+          <div className="tool">
+            <button type="button" className="ic" title={t("បញ្ជីគំនូរ", "Object manager")} aria-label={t("បញ្ជីគំនូរ", "Object manager")} onClick={() => setDialog("objects")}>
+              <Layers />
+            </button>
+          </div>
+          <div className="tool divided">
+            <button type="button" className="ic" title={tools.ids.length ? t("លុបគំនូរដែលបានជ្រើស", "Delete selected") : t("លុបគំនូរ", "Remove drawings")} aria-label={t("លុបគំនូរ", "Remove drawings")} disabled={tools.locked} onClick={clear}>
+              <Trash2 />
+            </button>
+          </div>
           <div className="tool color">
             <button className="ic" aria-label="Color" title="Color" onClick={() => setDialog("color")}>
               <i style={{ background: tools.color }} />
@@ -697,46 +795,79 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 )}
               </div>
             )}
-            {shapes !== null && (
-              <div className="shapes" role="menu" aria-label={t("រាង", "Shapes")} style={{ top: `clamp(4px, ${Math.round(shapes)}px, calc(100% - 172px))` }}>
-                {SHAPES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={shape === name}
-                    className={shape === name ? "chosen" : ""}
-                    onClick={() => {
-                      setShape(name);
-                      setShapes(null);
-                      if (tools.tool !== name) act("tool", name);
-                    }}
-                  >
-                    {glyph[name] || <DrawIcon name={name} />}
-                    {names[TOOLS.indexOf(name)]}
+            {list?.of === "cursor" && <CursorMenu t={t} top={list.top} now={cursorNow} pick={takeCursor} />}
+            {list?.of === "magnet" && (
+              <MagnetMenu
+                t={t}
+                top={list.top}
+                on={tools.magnet}
+                pull={tools.pull}
+                pick={(v) => {
+                  setMagnet(v);
+                  setList(null);
+                }}
+              />
+            )}
+            {list && list.of !== "cursor" && list.of !== "magnet" && (
+              <ToolMenu t={t} title={t(...(GROUPS.find(([g]) => g === list.of)!.slice(1) as [string, string]))} top={list.top} prefs={prefs} change={setPrefs} tools={groupTools(list.of)} now={tools.tool} pick={take} />
+            )}
+            {prefs.bar && !!prefs.stars.length && <FavoritesBar t={t} prefs={prefs} now={tools.tool} pick={take} hide={() => setPrefs({ ...prefs, bar: false })} />}
+            {!tools.ids.length && drawing && (
+              <Pop className="drawbar ready" role="toolbar" aria-label={toolName(t, tools.tool)}>
+                <div className="barrow">
+                  {CAN[tools.tool]?.align && angle}
+                  {magnet}
+                  <button type="button" className={"ic angle"} aria-pressed={tools.keep} title={t("គូរបន្តដោយឧបករណ៍ដដែល", "Keep drawing with the same tool")} aria-label={t("គូរបន្តដោយឧបករណ៍ដដែល", "Keep drawing with the same tool")} onClick={() => setPrefs({ ...prefs, keep: !prefs.keep })}>
+                    <Repeat />
                   </button>
-                ))}
-              </div>
+                </div>
+              </Pop>
             )}
-            {!selected && CAN[tools.tool]?.align && (
-              <div className="drawbar ready" role="toolbar" aria-label={names[TOOLS.indexOf(tools.tool)]}>
-                <div className="barrow">{angle}</div>
-              </div>
+            {selected && !dialog && (
+              <DrawingBar
+                key={selected.id}
+                t={t}
+                who={who}
+                d={selected}
+                angle={angle}
+                magnet={magnet}
+                templates={prefs.templates}
+                grips={grips}
+                act={act}
+                put={(d) => engine.current?.put(d)}
+                settings={openDrawing}
+                more={(at) => setMenu({ ...at, id: selected.id })}
+              />
             )}
-            {selected && dialog !== "drawing" && (
-              <DrawingBar angle={angle} key={selected.id} t={t} who={who} d={selected} put={(d) => engine.current?.put(d)} remove={() => act("delete")} settings={() => setDialog("drawing")} />
-            )}
-            {!selected && !!tools.unseen && !tools.hidden && tools.tool === "cross" && (
+            {tools.ids.length > 1 && !dialog && <ManyBar t={t} who={who} s={tools} act={act} grips={grips} edit={(change) => engine.current?.edit(change)} more={(at) => setMenu({ ...at, id: tools.ids[0] })} />}
+            {!tools.ids.length && !!tools.unseen && !tools.hidden && tools.tool === "cross" && (
               <button className="unseen" onClick={() => engine.current?.unhide()} title={t("បង្ហាញគំនូរដែលបានលាក់", "Show hidden drawings")}>
                 <EyeOff size={15} />
                 {tools.unseen} {t("បានលាក់", "hidden")}
               </button>
             )}
             {tools.tool !== "cross" && (
-              <button className="toolhint" onClick={() => act("tool", "cross")}>
-                {tools.widening ? t("ចុចដើម្បីកំណត់ទទឹង", "Tap to set the width") : names[TOOLS.indexOf(tools.tool)]}
-                {"　×"}
-              </button>
+              <div className="toolhint">
+                <button type="button" title={t("បោះបង់", "Cancel") + " (Esc)"} onClick={() => act("tool", "cross")}>
+                  {tools.widening ? t("ចុចដើម្បីកំណត់ទទឹង", "Tap to set the width") : toolName(t, tools.tool)}
+                  {!tools.widening && tools.step && tools.step[1] !== 1 && <span>{tools.step[1] ? `${tools.step[0]}/${tools.step[1]}` : t("ចំណុច", "point") + " " + tools.step[0]}</span>}
+                  {"　×"}
+                </button>
+                {tools.step && !tools.step[1] && tools.step[0] > 2 && (
+                  <button type="button" className="hintdone" onClick={() => act("finish")}>
+                    <Check size={16} />
+                    {t("រួចរាល់", "Done")}
+                  </button>
+                )}
+              </div>
+            )}
+            {tools.multi && (
+              <div className="toolhint">
+                <button type="button" onClick={() => act("multi")}>
+                  {t("ជ្រើសច្រើន · ចុចលើគំនូរ", "Select several · tap the drawings")}
+                  {"　×"}
+                </button>
+              </div>
             )}
           </div>
           <div className="chartfoot">
@@ -920,10 +1051,11 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
       {dialog === "settings" && (
         <Modal side="right" title={t("ការកំណត់ក្រាហ្វ", "Chart settings")} close={closeDialog}>
           <div className="settabs">
-            <Segments label={t("ផ្នែក", "Section")} value={part} change={setPart} choices={[["general", t("ទូទៅ", "General")], ["symbol", t("ទៀន", "Symbol")], ["scene", t("រូបរាង", "Appearance")]]} />
+            <Segments label={t("ផ្នែក", "Section")} value={part} change={setPart} choices={[["general", t("ទូទៅ", "General")], ["symbol", t("ទៀន", "Symbol")], ["scene", t("រូបរាង", "Appearance")], ["scale", t("មាត្រដ្ឋាន", "Scales")]]} />
           </div>
           {part === "symbol" && <SymbolSettings t={t} who={who} look={look} change={setLook} site={theme} candles={opts.style === "candle"} />}
-          {part === "scene" && <AppearanceSettings t={t} who={who} look={look} change={setLook} site={theme} />}
+          {part === "scene" && <AppearanceSettings t={t} who={who} look={look} change={setLook} site={theme} prefs={prefs} setPrefs={setPrefs} />}
+          {part === "scale" && <ScaleSettings t={t} who={who} look={look} change={setLook} auto={() => act("auto")} usual={{ top: (plot.current?.clientWidth ?? 999) < 530 ? 19 : 14, bottom: opts.volume ? 21 : 10 }} />}
           {part === "general" && <div className="chartset">
             <label>
               <ChartColumn />
@@ -954,6 +1086,10 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                 </select>
               )}
             </label>
+            <button onClick={() => setDialog("keys")}>
+              <Keyboard />
+              <span>{t("គ្រាប់ចុចរហ័ស", "Keyboard shortcuts")}</span>
+            </button>
             <button onClick={() => act("snapshot")}>
               <Camera />
               <span>{t("រក្សាទុក PNG", "Save PNG")}</span>
@@ -975,7 +1111,11 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           key={selected.id}
           t={t}
           who={who}
-          title={names[TOOLS.indexOf(selected.type)] ?? t("គំនូរ", "Drawing")}
+          title={selected.name || toolName(t, selected.type)}
+          first={tab}
+          theme={paint.theme}
+          prefs={prefs}
+          setPrefs={setPrefs}
           drawing={selected}
           side={engine.current?.middle(selected) === "right" ? "left" : "right"}
           digits={digits}
@@ -988,6 +1128,50 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           }}
         />
       )}
+      {menu && (
+        <ContextMenu
+          t={t}
+          at={menu}
+          s={tools}
+          act={act}
+          point={menuPoint()}
+          close={() => setMenu(null)}
+          settings={() => openDrawing()}
+          manager={() => setDialog("objects")}
+          help={() => setDialog("keys")}
+        />
+      )}
+      {dialog === "library" && (
+        <Library
+          t={t}
+          prefs={prefs}
+          change={setPrefs}
+          keep={tools.keep}
+          setKeep={() => setPrefs({ ...prefs, keep: !prefs.keep })}
+          close={closeDialog}
+          help={() => setDialog("keys")}
+          pick={(id) => {
+            closeDialog();
+            take(id);
+          }}
+        />
+      )}
+      {dialog === "objects" && (
+        <ObjectManager
+          t={t}
+          s={tools}
+          symbol={instrument?.broker || brokerSym || sym}
+          saved={saved}
+          act={act}
+          select={(ids) => engine.current?.select(ids)}
+          edit={(change, ids) => engine.current?.edit(change, ids)}
+          remove={(ids) => engine.current?.remove(ids)}
+          order={(how, ids) => engine.current?.order(how, ids)}
+          settings={() => openDrawing()}
+          close={closeDialog}
+        />
+      )}
+      {dialog === "keys" && <ShortcutGuide t={t} close={closeDialog} />}
       {dialog === "color" && (
         <Modal title={t("ពណ៌គំនូរ", "Drawing color")} close={closeDialog}>
           <div className="choices colors">
@@ -1029,7 +1213,20 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
               closeDialog();
             }}
           >
-            <input required name="txt" maxLength={90} autoFocus />
+            <textarea
+              required
+              name="txt"
+              rows={2}
+              maxLength={300}
+              autoFocus
+              aria-label={t("អក្សរ", "Text")}
+              placeholder={t("Shift+Enter សម្រាប់បន្ទាត់ថ្មី", "Shift+Enter for a new line")}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }}
+            />
             <button className="primary">{t("បន្ថែម", "Add")}</button>
           </form>
         </Modal>

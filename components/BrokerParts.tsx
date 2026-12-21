@@ -3,7 +3,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { initials } from "@/lib/brokers";
 import { mt5Broker } from "@/lib/mt5Brokers";
-import type { T } from "./ui";
+import { Pop, type T } from "./ui";
 
 /** The broker's logo from this site's own files, or its initials when there is none or it cannot load. */
 export function BrokerLogo({ name, small }: { name: string; small?: boolean }) {
@@ -72,7 +72,7 @@ export function Picker({ t, label, value, choices, change, search }: { t: T; lab
         <ChevronDown size={17} />
       </button>
       {open && (
-        <div className="pickermenu">
+        <Pop className="pickermenu">
           {search && (
             <div className="finder">
               <Search size={17} />
@@ -97,7 +97,7 @@ export function Picker({ t, label, value, choices, change, search }: { t: T; lab
             ))}
             {!shown.length && <p className="muted">{t("រកមិនឃើញ", "Nothing found")}</p>}
           </div>
-        </div>
+        </Pop>
       )}
     </div>
   );

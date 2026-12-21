@@ -1,116 +1,19 @@
 "use client";
-// Everything that changes how the chart and its drawings look: colours, the bar of the selected drawing, and the settings.
-import { AlignCenter, AlignLeft, AlignRight, Bold, Eye, EyeOff, Italic, Lock, LockOpen, PaintBucket, RotateCcw, Settings2, Trash2, Type } from "lucide-react";
+// The settings of a drawing, of the candles and of the chart.
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, PaintBucket, RotateCcw, Type } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CANDLE, paintOf, SCENE, type Look, type Pair, type Part } from "@/lib/chartLook";
-import { hex } from "@/lib/color";
-import { load, save } from "@/lib/data";
-import { ALONG, BOXES, CAN, cleanLooks, FILL, LINE, labelOf, MAX_TEXT, SIZES, WIDTHS, type Dash, type Label, type Style } from "@/lib/drawingStyle";
+import { hex, mix } from "@/lib/color";
+import { inkOn } from "@/lib/data";
+import { ALONG, BOXES, CAN, cleanLooks, FILL, labelOf, MAX_TEXT, opacityOf, PLAIN, SIZES, spoken, type Dash, type Font, type Label, type Style } from "@/lib/drawingStyle";
 import { carry, handlesOf, type Drawing } from "@/lib/drawings";
+import { WIDE } from "@/lib/draw/tools";
 import type { ChartTheme } from "@/lib/themes";
+import type { Prefs } from "@/lib/toolPrefs";
+import { LevelEditor, Scenes, Templates } from "./LookParts";
 import { Segments } from "./Parts";
+import { Colors, DASHES, dashName, kept, Line, Opacity, plain, Reset, widthOf, widthsOf } from "./StyleParts";
 import { DrawIcon, Modal, type T } from "./ui";
-
-const PALETTE = [
-  "#ffffff", "#e2e8f0", "#b4bfcd", "#8593a6", "#5b6b80", "#37465a", "#1b2738", "#000000",
-  "#ec4759", "#f2762e", "#e8a221", "#2f9e5b", "#099575", "#1597c4", "#2166ee", "#865ce0",
-  "#f7a8b1", "#fbc08f", "#f6d58a", "#9fdcb4", "#8fdccb", "#98d8ee", "#a3c4fb", "#cdb8f7",
-  "#8f1d2c", "#93400f", "#7d5506", "#17602f", "#055643", "#0b5a78", "#173f97", "#4c2b92",
-];
-
-function Opacity({ label, value, change, min = 0 }: { label: string; value: number; change: (v: number) => void; min?: number }) {
-  return (
-    <label className="setrow setrange">
-      <span>{label}</span>
-      <input type="range" min={min * 100} max={100} step={5} value={Math.round(value * 100)} onChange={(e) => change(+e.target.value / 100)} />
-      <output>{Math.round(value * 100)}%</output>
-    </label>
-  );
-}
-
-function lastColors(who: string): string[] {
-  const list = load<unknown>("colors:" + who, []);
-  return Array.isArray(list) ? list.flatMap((c) => hex(c) ?? []).slice(0, 8) : [];
-}
-/** Ready colours, a colour by its number, and the ones used last. `who`: each person has their own last colours. */
-export function ColorPanel({ t, who, value, change }: { t: T; who: string; value: string; change: (c: string) => void }) {
-  const [recent, setRecent] = useState(() => lastColors(who));
-  const [typed, setTyped] = useState(value);
-  useEffect(() => setTyped(value), [value]);
-  const take = (c: string) => {
-    const next = [c, ...lastColors(who).filter((x) => x !== c)].slice(0, 8);
-    setRecent(next);
-    save("colors:" + who, next);
-    change(c);
-  };
-  const dots = (list: string[]) =>
-    list.map((c) => <button key={c} type="button" className="colordot" aria-label={c} title={c} aria-pressed={c === value} style={{ background: c }} onClick={() => take(c)} />);
-  const wrong = !hex(typed);
-  return (
-    <div className="colorpanel">
-      <div className="dots">{dots(PALETTE)}</div>
-      {!!recent.length && (
-        <>
-          <small>{t("បានប្រើថ្មីៗ", "Recently used")}</small>
-          <div className="dots recent">{dots(recent)}</div>
-        </>
-      )}
-      <label className="hexrow">
-        <span>HEX</span>
-        <input
-          value={typed}
-          maxLength={7}
-          spellCheck={false}
-          autoComplete="off"
-          aria-label="HEX"
-          aria-invalid={wrong}
-          onChange={(e) => {
-            setTyped(e.target.value);
-            const c = e.target.value.replace("#", "").length === 6 && hex(e.target.value);
-            if (c) take(c);
-          }}
-          onKeyDown={(e) => {
-            const c = e.key === "Enter" && hex(typed);
-            if (c) e.preventDefault(), take(c);
-          }}
-          onBlur={() => (wrong ? setTyped(value) : hex(typed) !== value && take(hex(typed)!))}
-        />
-        <i style={{ background: hex(typed) ?? value }} />
-      </label>
-    </div>
-  );
-}
-
-type Swatch = { label: string; value: string; change: (c: string) => void };
-/** A row with one or more colours. The one that is clicked opens below the row. */
-function Colors({ t, who, label, items, side, off = false }: { t: T; who: string; label: ReactNode; items: Swatch[]; side?: ReactNode; off?: boolean }) {
-  const [open, setOpen] = useState(-1);
-  const now = off ? undefined : items[open];
-  return (
-    <div className="colorset">
-      <div className="setrow">
-        <span>{label}</span>
-        {side}
-        {items.map((x, i) => (
-          <button key={x.label} type="button" className="swatch" aria-label={x.label} title={x.label} aria-expanded={open === i && !off} disabled={off} onClick={() => setOpen(open === i ? -1 : i)}>
-            <i style={{ background: x.value }} />
-          </button>
-        ))}
-      </div>
-      {now && <ColorPanel key={open} t={t} who={who} value={now.value} change={now.change} />}
-    </div>
-  );
-}
-
-const Line = ({ dash = "solid", width = 2 }: { dash?: Dash; width?: number }) => (
-  <svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">
-    <path d="M3 8h24" stroke="currentColor" strokeWidth={width} strokeLinecap={dash === "dotted" ? "round" : "butt"} strokeDasharray={{ solid: undefined, dashed: "6 4", dotted: `0.1 ${width + 3}` }[dash]} fill="none" />
-  </svg>
-);
-const DASHES: Dash[] = ["solid", "dashed", "dotted"];
-const dashName = (t: T, d: Dash) => ({ solid: t("បន្ទាត់ពេញ", "Solid"), dashed: t("ដាច់ៗ", "Dashed"), dotted: t("ចុចៗ", "Dotted") })[d];
-/** The button that is marked when nobody has chosen a width: the nearest one. */
-const widthOf = (d: Drawing) => d.style?.width ?? (d.type === "fib" ? 1 : Math.round(LINE));
 
 /** Angle alignment, on or off: steps of 45 degrees for what is drawn or edited from now on. */
 export function AngleButton({ t, on, click }: { t: T; on: boolean; click: () => void }) {
@@ -119,66 +22,6 @@ export function AngleButton({ t, on, click }: { t: T; on: boolean; click: () => 
     <button type="button" className="ic angle" title={name + " (Shift)"} aria-label={name} aria-pressed={on} onClick={click}>
       <DrawIcon name="angle" />
     </button>
-  );
-}
-
-/** What can be done at once with the selected drawing. */
-export function DrawingBar({ t, who, d, put, remove, settings, angle }: { t: T; who: string; d: Drawing; put: (d: Drawing) => void; remove: () => void; settings: () => void; angle: ReactNode }) {
-  const [open, setOpen] = useState<"" | "color" | "dash" | "width">("");
-  const can = CAN[d.type] ?? {};
-  const style = (s: Style) => put({ ...d, style: { ...d.style, ...s } });
-  const toggle = (name: typeof open) => setOpen(open === name ? "" : name);
-  const [lock, hide] = [d.locked ? t("ដោះសោ", "Unlock") : t("ចាក់សោ", "Lock"), d.hidden ? t("បង្ហាញ", "Show") : t("លាក់", "Hide")];
-  return (
-    <div className="drawbar" role="toolbar" aria-label={t("គំនូរដែលបានជ្រើស", "Selected drawing")}>
-      <div className="barrow">
-        <button type="button" className="ic barcolor" title={t("ពណ៌", "Color")} aria-label={t("ពណ៌", "Color")} aria-expanded={open === "color"} onClick={() => toggle("color")}>
-          <i style={{ background: d.color }} />
-        </button>
-        {can.line && (
-          <>
-            <button type="button" className="ic" title={t("រចនាប័ទ្មបន្ទាត់", "Line style")} aria-label={t("រចនាប័ទ្មបន្ទាត់", "Line style")} aria-expanded={open === "dash"} onClick={() => toggle("dash")}>
-              <Line dash={d.style?.dash} />
-            </button>
-            <button type="button" className="ic barwidth" title={t("កម្រាស់បន្ទាត់", "Line width")} aria-label={t("កម្រាស់បន្ទាត់", "Line width")} aria-expanded={open === "width"} onClick={() => toggle("width")}>
-              {widthOf(d)}px
-            </button>
-          </>
-        )}
-        {can.align && angle}
-        <button type="button" className="ic" title={t("ការកំណត់", "Settings")} aria-label={t("ការកំណត់", "Settings")} onClick={settings}>
-          <Settings2 />
-        </button>
-        <button type="button" className={"ic" + (d.locked ? " chosen" : "")} title={lock} aria-label={lock} onClick={() => put({ ...d, locked: !d.locked })}>
-          {d.locked ? <Lock /> : <LockOpen />}
-        </button>
-        <button type="button" className={"ic" + (d.hidden ? " chosen" : "")} title={hide} aria-label={hide} onClick={() => put({ ...d, hidden: !d.hidden })}>
-          {d.hidden ? <EyeOff /> : <Eye />}
-        </button>
-        <button type="button" className="ic" title={t("លុប", "Delete")} aria-label={t("លុប", "Delete")} disabled={d.locked} onClick={remove}>
-          <Trash2 />
-        </button>
-      </div>
-      {open === "color" && <ColorPanel t={t} who={who} value={d.color} change={(color) => put({ ...d, color })} />}
-      {open === "dash" && (
-        <div className="barrow barpick">
-          {DASHES.map((x) => (
-            <button key={x} type="button" className={"ic" + ((d.style?.dash ?? "solid") === x ? " chosen" : "")} title={dashName(t, x)} aria-label={dashName(t, x)} onClick={() => (style({ dash: x }), setOpen(""))}>
-              <Line dash={x} />
-            </button>
-          ))}
-        </div>
-      )}
-      {open === "width" && (
-        <div className="barrow barpick">
-          {WIDTHS.map((x) => (
-            <button key={x} type="button" className={"ic" + (widthOf(d) === x ? " chosen" : "")} title={x + "px"} aria-label={x + "px"} onClick={() => (style({ width: x }), setOpen(""))}>
-              <Line width={x} />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -197,20 +40,28 @@ export function DrawingSettings(p: {
   side: "left" | "right"; // where the drawing is not
   zone: number; // hours to add for the clock of the time axis
   frames: string[];
+  first?: string; // the tab that is open at the beginning
+  theme: ChartTheme;
+  prefs: Prefs;
+  setPrefs: (p: Prefs) => void;
   preview: (d: Drawing | null) => void;
   done: (d: Drawing | null) => void;
 }) {
   const { t, who } = p;
   const [d, setD] = useState(p.drawing);
   const can = CAN[d.type] ?? {};
-  const words = d.type === "text";
+  const words = spoken(d.type);
+  const alone = PLAIN.includes(d.type); // only words, nothing beside them
+  const boxed = d.type === "note" || d.type === "callout"; // its words always have a box
+  const beside = ["pnote", "callout", "flag", "up", "down"].includes(d.type); // its words have one place only
   const tabs = [
-    ...(words ? [] : [["style", t("រចនាប័ទ្ម", "Style")] as const]),
+    ...(alone ? [] : [["style", t("រចនាប័ទ្ម", "Style")] as const]),
     ...(can.text ? [["text", t("អក្សរ", "Text")] as const] : []),
     ...(can.time || can.price ? [["place", t("ទីតាំង", "Coordinates")] as const] : []),
     ["shown", t("ការបង្ហាញ", "Visibility")] as const,
+    ["looks", t("គំរូ", "Presets")] as const,
   ];
-  const [tab, setTab] = useState<(typeof tabs)[number][0]>(tabs[0][0]);
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>(tabs.find(([k]) => k === p.first)?.[0] ?? tabs[0][0]);
   const preview = useRef(p.preview);
   preview.current = p.preview;
   useEffect(() => preview.current(cleanLooks(d)), [d]);
@@ -235,11 +86,17 @@ export function DrawingSettings(p: {
   const spot = (i: number, patch: { t?: number; p?: number }) =>
     setD((x) => {
       const next = { ...x.points[i], ...patch };
-      return { ...x, points: x.points.map((q, n) => (n === i ? next : x.type === "channel" && i === 0 && n === 2 ? carry(x.points, next) : q)) };
+      return { ...x, points: x.points.map((q, n) => (n === i ? next : WIDE.includes(x.type) && i === 0 && n === 2 ? carry(x.points, next) : q)) };
     });
   // The third point of a channel is the start of its second line. It goes with the first point, so only its own fields change its width.
   const ends = handlesOf(d);
-  const opacity = <Opacity label={t("ភាពច្បាស់នៃគំនូរ", "Drawing opacity")} min={0.1} value={d.style?.opacity ?? 1} change={(v) => style({ opacity: v })} />;
+  const opacity = <Opacity label={t("ភាពច្បាស់នៃគំនូរ", "Drawing opacity")} min={0.1} value={opacityOf(d.type, d.style)} change={(v) => style({ opacity: v })} />;
+  const check = (name: string, key: "start" | "end" | "mid" | "shut" | "stats" | "prices" | "times", usual = false) => (
+    <label className="setrow">
+      <span>{name}</span>
+      <input type="checkbox" checked={d.style?.[key] ?? usual} onChange={(e) => style({ [key]: e.target.checked })} />
+    </label>
+  );
   return (
     <Modal side={p.side} title={p.title} close={keep}>
       <div className="settabs">
@@ -247,10 +104,21 @@ export function DrawingSettings(p: {
       </div>
       {tab === "style" && (
         <div className="setlist">
+          {can.zones && (
+            <Colors
+              t={t}
+              who={who}
+              label={t("គោលដៅ និង Stop", "Target and stop")}
+              items={[
+                { label: t("ពណ៌គោលដៅ", "Target color"), value: d.style?.gain ?? p.theme.up, change: (gain) => style({ gain }) },
+                { label: t("ពណ៌ Stop", "Stop color"), value: d.style?.loss ?? p.theme.down, change: (loss) => style({ loss }) },
+              ]}
+            />
+          )}
           <Colors t={t} who={who} label={can.fill ? t("ស៊ុម", "Border") : t("បន្ទាត់", "Line")} items={[{ label: can.fill ? t("ពណ៌ស៊ុម", "Border color") : t("ពណ៌បន្ទាត់", "Line color"), value: d.color, change: (color) => setD((x) => ({ ...x, color })) }]} />
           <div className="setrow">
             <span>{can.fill ? t("កម្រាស់ស៊ុម", "Border width") : t("កម្រាស់", "Width")}</span>
-            <Segments label={t("កម្រាស់", "Width")} value={String(widthOf(d))} change={(v) => style({ width: +v })} choices={WIDTHS.map((w) => [String(w), w] as const)} />
+            <Segments label={t("កម្រាស់", "Width")} value={String(widthOf(d))} change={(v) => style({ width: +v })} choices={widthsOf(d.type).map((w) => [String(w), w] as const)} />
           </div>
           <div className="setrow">
             <span>{t("ប្រភេទបន្ទាត់", "Line style")}</span>
@@ -258,8 +126,8 @@ export function DrawingSettings(p: {
           </div>
           {can.fill && (
             <>
-              <Colors t={t} who={who} label={<><PaintBucket size={17} /> {t("ផ្ទៃខាងក្នុង", "Background")}</>} items={[{ label: t("ពណ៌ផ្ទៃ", "Fill color"), value: d.style?.fill ?? hex(d.color) ?? d.color, change: (fill) => style({ fill }) }]} />
-              <Opacity label={t("ភាពច្បាស់នៃផ្ទៃ", "Fill opacity")} value={d.style?.fillOpacity ?? FILL} change={(v) => style({ fillOpacity: v })} />
+              {!can.zones && <Colors t={t} who={who} label={<><PaintBucket size={17} /> {t("ផ្ទៃខាងក្នុង", "Background")}</>} items={[{ label: t("ពណ៌ផ្ទៃ", "Fill color"), value: d.style?.fill ?? hex(d.color) ?? d.color, change: (fill) => style({ fill }) }]} />}
+              <Opacity label={t("ភាពច្បាស់នៃផ្ទៃ", "Fill opacity")} value={d.style?.fillOpacity ?? (can.zones ? 0.16 : FILL)} change={(v) => style({ fillOpacity: v })} />
             </>
           )}
           {opacity}
@@ -275,16 +143,29 @@ export function DrawingSettings(p: {
               </label>
             </>
           )}
+          {can.heads && (
+            <>
+              {check(t("ព្រួញខាងដើម", "Arrow at the start"), "start")}
+              {check(t("ព្រួញខាងចុង", "Arrow at the end"), "end")}
+            </>
+          )}
+          {can.mid && check(t("បន្ទាត់កណ្ដាល", "Middle line"), "mid")}
+          {can.stats && check(t("ព័ត៌មាន (ចម្ងាយ ពេល មុំ)", "Statistics (distance, time, angle)"), "stats", d.type === "info")}
+          {d.type === "polyline" && check(t("បិទរាង", "Closed shape"), "shut")}
+          {can.price && check(t("ស្លាកលើមាត្រដ្ឋានតម្លៃ", "Labels on the price scale"), "prices")}
+          {can.time && check(t("ស្លាកលើមាត្រដ្ឋានពេល", "Labels on the time scale"), "times")}
+          {can.levels && <LevelEditor t={t} who={who} d={d} dark={p.theme.dark} set={(levels) => setD((x) => ({ ...x, levels }))} />}
         </div>
       )}
+      {tab === "looks" && <Templates t={t} d={d} set={setD} prefs={p.prefs} change={p.setPrefs} />}
       {tab === "text" && (
         <div className="setlist">
-          <textarea aria-label={t("អក្សរលើគំនូរ", "Drawing text")} rows={2} maxLength={MAX_TEXT} placeholder={t("ឧ. Support, Order Block", "For example: Support, Order Block")} value={d.text ?? ""} onChange={(e) => setD((x) => ({ ...x, text: e.target.value }))} />
+          <textarea aria-label={t("អក្សរលើគំនូរ", "Drawing text")} rows={3} maxLength={MAX_TEXT} placeholder={t("ឧ. Support, Order Block", "For example: Support, Order Block")} value={d.text ?? ""} onChange={(e) => setD((x) => ({ ...x, text: e.target.value }))} />
           <Colors
             t={t}
             who={who}
             label={<><Type size={17} /> {t("អក្សរ", "Text")}</>}
-            items={[{ label: t("ពណ៌អក្សរ", "Text color"), value: words ? d.color : (d.label?.color ?? d.color), change: (color) => (words ? setD((x) => ({ ...x, color })) : label({ color })) }]}
+            items={[{ label: t("ពណ៌អក្សរ", "Text color"), value: alone && !boxed ? d.color : (d.label?.color ?? (boxed ? inkOn(hex(d.color) ?? "#808080") : d.color)), change: (color) => (alone && !boxed ? setD((x) => ({ ...x, color })) : label({ color })) }]}
             side={
               <>
                 <select aria-label={t("ទំហំអក្សរ", "Font size")} value={l.size} onChange={(e) => label({ size: +e.target.value })}>
@@ -292,7 +173,7 @@ export function DrawingSettings(p: {
                     <option key={n}>{n}</option>
                   ))}
                 </select>
-                <button type="button" className={"ic" + ((l.bold ?? words) ? " chosen" : "")} aria-pressed={l.bold ?? words} title={t("ដិត", "Bold")} aria-label={t("ដិត", "Bold")} onClick={() => label({ bold: !(l.bold ?? words) })}>
+                <button type="button" className={"ic" + ((l.bold ?? d.type === "text") ? " chosen" : "")} aria-pressed={l.bold ?? d.type === "text"} title={t("ដិត", "Bold")} aria-label={t("ដិត", "Bold")} onClick={() => label({ bold: !(l.bold ?? d.type === "text") })}>
                   <Bold />
                 </button>
                 <button type="button" className={"ic" + (l.italic ? " chosen" : "")} aria-pressed={l.italic} title={t("ទ្រេត", "Italic")} aria-label={t("ទ្រេត", "Italic")} onClick={() => label({ italic: !l.italic })}>
@@ -301,6 +182,28 @@ export function DrawingSettings(p: {
               </>
             }
           />
+          <div className="setrow">
+            <span>{t("ពុម្ពអក្សរ", "Font")}</span>
+            <select aria-label={t("ពុម្ពអក្សរ", "Font")} value={l.font} onChange={(e) => label({ font: e.target.value as Font })}>
+              <option value="sans">Sans</option>
+              <option value="serif">Serif</option>
+              <option value="mono">Mono</option>
+            </select>
+          </div>
+          <Colors
+            t={t}
+            who={who}
+            label={
+              <label className="setcheck">
+                <input type="checkbox" checked={!!l.bg || boxed} disabled={boxed} onChange={(e) => label({ bg: e.target.checked ? "#fff3c4" : undefined })} />
+                {t("ផ្ទៃក្រោយអក្សរ", "Text background")}
+              </label>
+            }
+            off={!l.bg && !boxed}
+            items={[{ label: t("ពណ៌ផ្ទៃអក្សរ", "Text background color"), value: l.bg ?? hex(d.color) ?? "#fff3c4", change: (bg) => label({ bg }) }]}
+          />
+          {(l.bg || boxed) && <Opacity label={t("ភាពច្បាស់នៃផ្ទៃអក្សរ", "Background opacity")} value={l.bgOpacity} change={(v) => label({ bgOpacity: v })} />}
+          <Opacity label={t("ភាពច្បាស់នៃអក្សរ", "Text opacity")} min={0.1} value={l.opacity} change={(v) => label({ opacity: v })} />
           {box && (
             <div className="setrow">
               <span>{t("ទីតាំងអក្សរ", "Text position")}</span>
@@ -320,24 +223,24 @@ export function DrawingSettings(p: {
               ]}
             />
           </div>
-          {!words && (
+          {!alone && !beside && (
             <div className="setrow">
               <span>{t("បញ្ឈរ", "Vertical")}</span>
               <Segments
                 label={t("បញ្ឈរ", "Vertical")}
                 value={l.v}
                 change={(v) => label({ v })}
-                choices={along || d.type === "level" ? [["top", t("លើ", "Above")], ["middle", d.type === "channel" ? t("កណ្ដាល", "Middle") : t("ចំបន្ទាត់", "On line")], ["bottom", t("ក្រោម", "Below")]] : [["top", t("លើ", "Top")], ["middle", t("កណ្ដាល", "Middle")], ["bottom", t("ក្រោម", "Bottom")]]}
+                choices={along || d.type === "level" || d.type === "hray" ? [["top", t("លើ", "Above")], ["middle", d.type === "channel" ? t("កណ្ដាល", "Middle") : t("ចំបន្ទាត់", "On line")], ["bottom", t("ក្រោម", "Below")]] : [["top", t("លើ", "Top")], ["middle", t("កណ្ដាល", "Middle")], ["bottom", t("ក្រោម", "Bottom")]]}
               />
             </div>
           )}
-          {!words && d.type !== "level" && (
+          {!alone && !beside && !["level", "hray"].includes(d.type) && (
             <label className="setrow">
               <span>{along ? t("តម្រង់តាមបន្ទាត់", "Turn along the line") : t("អក្សរបញ្ឈរ", "Upright text")}</span>
               <input type="checkbox" checked={l.turn} onChange={(e) => label({ turn: e.target.checked })} />
             </label>
           )}
-          {words && opacity}
+          {alone && opacity}
         </div>
       )}
       {tab === "place" && (
@@ -348,7 +251,7 @@ export function DrawingSettings(p: {
               {can.price && (
                 <label className="setrow">
                   <span>{t("តម្លៃ", "Price")}</span>
-                  <input type="number" step="any" inputMode="decimal" key={i === 2 ? d.points[0].p : undefined} defaultValue={+d.points[i].p.toFixed(p.digits)} onChange={(e) => e.target.value !== "" && Number.isFinite(+e.target.value) && spot(i, { p: +e.target.value })} />
+                  <input type="number" step="any" inputMode="decimal" key={i === 2 && WIDE.includes(d.type) ? d.points[0].p : undefined} defaultValue={+d.points[i].p.toFixed(p.digits)} onChange={(e) => e.target.value !== "" && Number.isFinite(+e.target.value) && spot(i, { p: +e.target.value })} />
                 </label>
               )}
               {can.time && (
@@ -356,7 +259,7 @@ export function DrawingSettings(p: {
                   <span>{t("ពេលវេលា", "Time")}</span>
                   <input
                     type="datetime-local"
-                    key={i === 2 ? d.points[0].t : undefined}
+                    key={i === 2 && WIDE.includes(d.type) ? d.points[0].t : undefined}
                     defaultValue={iso(d.points[i].t, p.zone)}
                     onChange={(e) => {
                       const at = Date.parse(e.target.value + "Z") / 1e3 - p.zone * 3600;
@@ -401,7 +304,7 @@ export function DrawingSettings(p: {
       )}
       <div className="setfoot">
         {(tab === "style" || tab === "text") && (
-          <button type="button" className="btn-flat" title={t("រចនាប័ទ្មដើម", "Default style")} onClick={() => setD(({ style, label, ...x }) => x)}>
+          <button type="button" className="btn-flat" title={t("រចនាប័ទ្មដើម", "Default style")} onClick={() => setD(plain)}>
             <RotateCcw size={17} />
             {t("ដូចដើម", "Reset style")}
           </button>
@@ -419,14 +322,6 @@ export function DrawingSettings(p: {
 }
 
 type LookProps = { t: T; who: string; look: Look; change: (l: Look) => void; site: ChartTheme };
-const kept = (t: T, who: string) => (who === "guest" ? t("រក្សាទុកក្នុង Browser នេះ។", "Kept in this browser.") : t("រក្សាទុកក្នុងគណនីរបស់អ្នក។", "Kept in your account."));
-const Reset = ({ t, click }: { t: T; click: () => void }) => (
-  <button type="button" className="btn-flat" onClick={click}>
-    <RotateCcw size={17} />
-    {t("កំណត់ដូចដើម", "Reset to default")}
-  </button>
-);
-
 export function SymbolSettings({ t, who, look, change, site, candles }: LookProps & { candles: boolean }) {
   const paint = paintOf(look, site);
   const rows = [
@@ -435,6 +330,7 @@ export function SymbolSettings({ t, who, look, change, site, candles }: LookProp
     ["wick", t("ខ្សែទៀន", "Wicks")],
   ] as const;
   const set = (k: (typeof rows)[number][0], v: Partial<Pair>) => change({ ...look, [k]: { ...look[k], ...v } });
+  const volume = (v: NonNullable<Look["vol"]>) => change({ ...look, vol: { ...look.vol, ...v } });
   return (
     <div className="setlist">
       {!candles && <p className="muted">{t("ពណ៌ទាំងនេះប្រើពេលក្រាហ្វជាប្រភេទទៀន។", "These colors are used when the chart type is Candles.")}</p>}
@@ -459,19 +355,30 @@ export function SymbolSettings({ t, who, look, change, site, candles }: LookProp
           />
         );
       })}
+      <Colors
+        t={t}
+        who={who}
+        label="Volume"
+        items={[
+          { label: "Volume · " + t("ឡើង", "Bullish"), value: look.vol?.up ?? paint.theme.up, change: (up) => volume({ up }) },
+          { label: "Volume · " + t("ចុះ", "Bearish"), value: look.vol?.down ?? paint.theme.down, change: (down) => volume({ down }) },
+        ]}
+      />
+      <Opacity label={t("ភាពច្បាស់ Volume", "Volume opacity")} min={0.05} value={look.vol?.opacity ?? (paint.theme.dark ? 0.5 : 0.35)} change={(opacity) => volume({ opacity })} />
       <div className="setfoot">
         <small className="muted">{kept(t, who)}</small>
         <div className="grow" />
-        <Reset t={t} click={() => change({ ...look, ...CANDLE })} />
+        <Reset t={t} click={() => change({ ...look, ...CANDLE, vol: undefined })} />
       </div>
     </div>
   );
 }
 
-export function AppearanceSettings({ t, who, look, change, site }: LookProps) {
+export function AppearanceSettings({ t, who, look, change, site, prefs, setPrefs }: LookProps & { prefs: Prefs; setPrefs: (p: Prefs) => void }) {
   const paint = paintOf(look, site);
   // The first colour of one's own starts from what is on screen now.
   const set = (part: Part, c: string) => change({ ...look, theme: "custom", custom: { ...(look.theme === "custom" ? look.custom : { canvas: paint.theme.canvas }), [part]: c } });
+  const sky = (c?: string) => change({ ...look, theme: "custom", custom: look.theme === "custom" ? look.custom : { canvas: paint.theme.canvas }, sky: c });
   const row = (part: Part, label: string, value: string, side?: ReactNode, off = false) => <Colors key={part} t={t} who={who} label={label} off={off} side={side} items={[{ label, value, change: (c) => set(part, c) }]} />;
   const grid = (part: "vert" | "horz", label: string) =>
     row(part, label, paint[part].color, <input type="checkbox" aria-label={label + " · " + t("បង្ហាញ", "Show")} checked={look[part]} onChange={(e) => change({ ...look, [part]: e.target.checked })} />, !look[part]);
@@ -482,10 +389,22 @@ export function AppearanceSettings({ t, who, look, change, site }: LookProps) {
           label={t("រូបរាងក្រាហ្វ", "Chart theme")}
           value={look.theme}
           change={(theme) => change({ ...look, theme })}
-          choices={[["site", t("ដូចគេហទំព័រ", "Website")], ["light", t("ភ្លឺ", "Light")], ["dark", t("ងងឹត", "Dark")], ["custom", t("ផ្ទាល់ខ្លួន", "Custom")]]}
+          choices={[["site", t("ដូចគេហទំព័រ", "Website")], ["light", t("ភ្លឺ", "Light")], ["dark", t("ងងឹត", "Dark")], ["emerald", "Emerald"], ["custom", t("ផ្ទាល់ខ្លួន", "Custom")]]}
         />
       </div>
       {row("canvas", t("ផ្ទៃខាងក្រោយ", "Background"), paint.theme.canvas)}
+      <Colors
+        t={t}
+        who={who}
+        off={!paint.sky}
+        label={
+          <label className="setcheck">
+            <input type="checkbox" checked={!!paint.sky} onChange={(e) => sky(e.target.checked ? mix(paint.theme.canvas, paint.theme.accent, 0.18) : undefined)} />
+            {t("ពណ៌ពីរ (Gradient)", "Two colors (gradient)")}
+          </label>
+        }
+        items={[{ label: t("ពណ៌ខាងលើ", "Upper color"), value: paint.sky ?? paint.theme.canvas, change: sky }]}
+      />
       {grid("vert", t("ក្រឡាបញ្ឈរ", "Vertical grid"))}
       {grid("horz", t("ក្រឡាផ្ដេក", "Horizontal grid"))}
       {row("price", t("អក្សរតម្លៃ", "Price scale text"), paint.price)}
@@ -497,10 +416,11 @@ export function AppearanceSettings({ t, who, look, change, site }: LookProps) {
           </option>
         ))}
       </select>)}
+      <Scenes t={t} look={look} change={change} prefs={prefs} setPrefs={setPrefs} ground={(l) => paintOf(l, site).theme.canvas} />
       <div className="setfoot">
         <small className="muted">{kept(t, who)}</small>
         <div className="grow" />
-        <Reset t={t} click={() => change({ ...look, ...SCENE })} />
+        <Reset t={t} click={() => change({ ...look, ...SCENE, sky: undefined })} />
       </div>
     </div>
   );

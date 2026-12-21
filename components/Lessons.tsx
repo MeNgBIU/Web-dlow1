@@ -3,7 +3,7 @@ import { Check, Eye, EyeOff, FileVideo, Play, Plus, RotateCcw, Search, SquarePen
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { load, save, youtubeId } from "@/lib/data";
 import type { Entry } from "./Calendar";
-import { Modal, type T } from "./ui";
+import { Modal, Spinner, type T } from "./ui";
 
 type Lesson = {
   id: string;
@@ -706,7 +706,8 @@ function Editor({
         {(problem || error) && <small className="neg">{problem || error}</small>}
         <div className="lessonbuttons">
           <button className="outline" disabled={working || busy}>
-            {working ? "…" : t("រក្សាទុកជាសេចក្ដីព្រាង", "Save draft")}
+            {working && <Spinner />}
+            {working ? t("កំពុងរក្សាទុក…", "Saving…") : t("រក្សាទុកជាសេចក្ដីព្រាង", "Save draft")}
           </button>
           {lesson.status === "published" ? (
             <button type="button" className="outline" disabled={busy || working} onClick={() => publish(lesson.id, false)}>

@@ -68,9 +68,11 @@
   padding: 0 10px 0 12px;
   font-size: var(--t14);
 }
-.searchbox:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .searchbox:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .lang {
   color: var(--icon);
@@ -81,9 +83,11 @@
   font-size: var(--t14);
   font-weight: 500;
 }
-.lang:hover {
-  background: var(--hover);
-  color: var(--focus);
+@media (hover: hover) {
+  .lang:hover {
+    background: var(--hover);
+    color: var(--focus);
+  }
 }
 .lang img {
   width: 20px;
@@ -105,9 +109,11 @@
   font-variant-numeric: tabular-nums;
   display: inline-flex;
 }
-.mt5chip:hover {
-  background: var(--hover);
-  color: var(--focus);
+@media (hover: hover) {
+  .mt5chip:hover {
+    background: var(--hover);
+    color: var(--focus);
+  }
 }
 .topbar .primary {
   min-height: 40px;
@@ -126,7 +132,11 @@
 .sidebar small {
   color: var(--icon);
   white-space: nowrap;
-  padding: 16px 12px 4px;
+  border-top: 1px solid transparent;
+  flex: none;
+  height: 39px;
+  padding: 15px 12px 4px;
+  overflow: hidden;
   font-size: var(--t12);
   font-weight: 500;
 }
@@ -143,13 +153,15 @@
   font-size: var(--t15);
   font-weight: 500;
   display: flex;
+  overflow: hidden;
 }
-.sidebar :is(a, button):hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar :is(a, button):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sidebar a.active {
-  background: var(--tint);
   color: var(--focus);
   font-weight: 600;
 }
@@ -186,13 +198,15 @@
   position: absolute;
   inset: -8px;
 }
-.collapse:hover {
-  border-color: var(--stroke);
-  color: var(--focus);
-  box-shadow: var(--lift);
+@media (hover: hover) {
+  .collapse:hover {
+    border-color: var(--stroke);
+    color: var(--focus);
+    box-shadow: var(--lift);
+  }
 }
 .collapse svg {
-  transition: transform var(--slow) var(--ease);
+  transition: transform var(--motion-sidebar) var(--ease-in-out);
 }
 .fold .collapse svg {
   transform: rotate(180deg);
@@ -207,21 +221,15 @@
 .fold .brand b:first-letter {
   font-size: 1.6rem;
 }
+/* The icons stay exactly where they are; the names beside them are covered and fade. */
 .fold .sidebar span {
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
+  opacity: 0;
 }
 .fold .sidebar small {
-  border-top: 1px solid var(--line);
+  color: transparent;
+  border-color: var(--line);
+  height: 1px;
   margin: 8px 10px 6px;
-  padding: 0;
-  font-size: 0;
-}
-.fold .sidebar :is(a, button) {
-  justify-content: center;
   padding: 0;
 }
 .content,
@@ -246,12 +254,12 @@
   max-width: 1280px;
   margin: auto;
   padding: 24px 24px 48px;
-  animation: atc-page var(--slow) var(--ease);
+  animation: atc-page var(--motion-normal) var(--ease-out);
 }
 @keyframes atc-page {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    translate: 0 6px;
   }
 }
 .tabbar,
@@ -282,10 +290,11 @@
     overflow: hidden;
   }
   .sidebar small {
-    border-top: 1px solid var(--line);
+    color: transparent;
+    border-color: var(--line);
+    height: 1px;
     margin: 8px 10px 6px;
     padding: 0;
-    font-size: 0;
   }
   .sidebar :is(a, button) {
     justify-content: center;
@@ -397,14 +406,12 @@
     width: 46px;
     height: 26px;
     padding: 2px 0;
-    transition: background-color var(--slow);
   }
   .tabbar .active {
     color: var(--focus);
     font-weight: 600;
   }
   .tabbar .active svg {
-    background: var(--tint);
     stroke-width: 2.2px;
   }
 }

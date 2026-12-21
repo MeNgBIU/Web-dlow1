@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
 import { ACCENTS, blankBroker, brokerLogo, httpsHost, initials, LIRUNEX_URL, PLATFORMS, type Broker } from "@/lib/brokers";
 import BrokerArt from "./BrokerArt";
-import { Modal, type T } from "./ui";
+import { Modal, Spinner, type T } from "./ui";
 
 type Listing = { brokers: Broker[]; canManage: boolean; hasPersonalLinks: boolean; signIn?: string };
 
@@ -472,9 +472,10 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
                     {t("រក្សាទុកជាព្រាង", "Save draft")}
                   </button>
                 )}
-                <button className="primary" disabled={busy}>
+                <button className="primary" disabled={busy} aria-busy={busy}>
+                  {busy && <Spinner />}
                   <Earth size={18} />
-                  {busy ? "…" : editing.published ? t("ផ្សាយការកែប្រែ", "Publish changes") : publishLabel}
+                  {busy ? t("កំពុងរក្សាទុក…", "Saving…") : editing.published ? t("ផ្សាយការកែប្រែ", "Publish changes") : publishLabel}
                 </button>
               </div>
             </form>

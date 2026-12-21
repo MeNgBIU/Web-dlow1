@@ -39,8 +39,10 @@
   text-align: left;
   gap: 13px;
 }
-.pair:hover strong {
-  color: var(--focus);
+@media (hover: hover) {
+  .pair:hover strong {
+    color: var(--focus);
+  }
 }
 .pairtext {
   flex-direction: column;
@@ -126,9 +128,11 @@
 .feed.connected i {
   background: var(--up);
 }
-.feed:hover {
-  border-color: var(--stroke);
-  color: var(--focus);
+@media (hover: hover) {
+  .feed:hover {
+    border-color: var(--stroke);
+    color: var(--focus);
+  }
 }
 .chartbar {
   gap: 5px;
@@ -364,8 +368,10 @@
   height: 30px;
   min-height: 30px;
 }
-.watchhead button:first-of-type:hover {
-  background: var(--stroke);
+@media (hover: hover) {
+  .watchhead button:first-of-type:hover {
+    background: var(--stroke);
+  }
 }
 .wlrow {
   text-align: right;
@@ -417,8 +423,10 @@
 .ticker:last-child {
   border-bottom-color: #0000;
 }
-.ticker:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .ticker:hover {
+    background: var(--hover);
+  }
 }
 .ticker.active {
   background: var(--tint);
@@ -607,13 +615,8 @@
   }
 }
 @media (max-width: 1100px) {
+  /* The list is a drawer. Closed, it stands outside the window: hidden for everyone, also for the keyboard and screen readers. */
   .watch {
-    display: none;
-  }
-  .togglewatch {
-    display: inline-flex;
-  }
-  .narrow .watch {
     z-index: 25;
     background: var(--shell);
     gap: 8px;
@@ -622,8 +625,20 @@
     display: flex;
     position: fixed;
     inset: 0 0 0 auto;
+    visibility: hidden;
+    translate: 100%;
+    transition:
+      translate var(--motion-normal) var(--ease-in),
+      visibility 0s var(--motion-normal);
+  }
+  .narrow .watch {
+    visibility: visible;
     box-shadow: var(--lift);
-    animation: atc-side var(--slow) var(--ease);
+    translate: 0;
+    transition: translate var(--motion-sidebar) var(--ease-out);
+  }
+  .togglewatch {
+    display: inline-flex;
   }
   .narrow .veil {
     z-index: 24;
@@ -632,13 +647,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    animation: atc-fade var(--slow) ease-out;
-  }
-}
-@keyframes atc-side {
-  from {
-    transform: translateX(40px);
-    opacity: 0;
+    animation: atc-fade var(--motion-sidebar) ease-out;
   }
 }
 @container (width<=840px) {
@@ -996,9 +1005,11 @@
   font-size: var(--t13);
   font-weight: 500;
 }
-.quickpicks button:hover {
-  background: var(--hover);
-  color: var(--focus);
+@media (hover: hover) {
+  .quickpicks button:hover {
+    background: var(--hover);
+    color: var(--focus);
+  }
 }
 .quickpicks button[aria-pressed="true"] {
   background: var(--tint);
