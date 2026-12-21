@@ -3,6 +3,25 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-21 14:10: chart upgrade (Task O), new tests and speed report (work in progress)
+
+**Not committed, not on 3010. No app code changed in this part.** The owner sent the Task O brief again; it was continued, not started over.
+
+- Six new browser tests in `tests/market-ui.test.mjs` (object manager, tool library and favorites, templates, Fibonacci levels, several drawings with mouse and finger, dark theme at 390/360 px). Whole `test:market-ui` on the copy (port 3121, FIXTURE): 40/40.
+- One older test fixed: the magnet check assumed the snapped anchor stays near the press (it depends on the invented prices). Cause found, not a chart fault.
+- New: `CHART_TEST_REPORT.md`, `CHART_PERFORMANCE_REPORT.md` (old 1b543f3 against new: faster everywhere; panning with 250 drawings not better; single slow frames on prices with 250 drawings, cause NOT PROVEN). `CHART_FEATURE_MATRIX.md` and `CHART_UPGRADE_PROGRESS.md` updated.
+- Not tested: physical phones; real prices in these tests (by design). No videos made.
+
+## 2026-12-21 11:45: chart upgrade (Task O), all test suites run (work in progress)
+
+**Not committed, not on 3010.** Details, results and what is left: `CHART_UPGRADE_PROGRESS.md`.
+
+- All suites ran on a copy built with `ATC_MARKET_PORT=3121`, FIXTURE prices: unit 168/168, mt5 29 + 27, api 31/31, ui 28/28, market 24 + 21, chart 18/18, market-ui 34/34 after five fixes.
+- The five fixes are in `tests/market-ui.test.mjs` only: the test's price, a wait for a whole picture, the larger handles for fingers, drags inside a short plot, and the account's tool settings cleared between tests. No product code changed in this step.
+- Two small design points on the phone screenshots wait for the owner (in the progress file).
+- 2026-12-21 (owner approved "fix both"): the FIXTURE label is no longer covered on phones (`app/drawing.css`, new checks in `tests/market-ui.test.mjs`).
+  The second point was a misreading: the Khmer tab is whole, so nothing was changed there.
+
 ## 2026-12-21 00:46: motion and small interactions on all pages (owner's request)
 
 **In the project folder since 2026-12-21 00:46 (owner approved), committed as `f754101` on `main` (local, owner approved), not pushed.**

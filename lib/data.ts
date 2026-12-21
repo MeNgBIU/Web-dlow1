@@ -95,8 +95,9 @@ export function youtubeId(url: string): string {
   }
 }
 
+const formats: Intl.NumberFormat[] = []; // made once for each number of digits: a chart writes many numbers in each picture
 export function fmt(n: number, digits = 2): string {
-  return n.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return (formats[digits] ??= new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })).format(n);
 }
 export const signed = (n: number, digits = 2) => (n > 0 ? "+" : "") + fmt(n, digits);
 /** Cambodia (UTC+7) calendar date, YYYY-MM-DD. */

@@ -1,0 +1,596 @@
+/* The drawing tools: their lists, the library, the small bars over the chart, the menu of a drawing and the list of all drawings. */
+
+/* ---------- pointer ---------- */
+.plot[data-cursor="arrow"]:not(.marking) * {
+  cursor: default;
+}
+.plot[data-cursor="dot"]:not(.marking) * {
+  cursor: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="4" fill="%232166ee" stroke="white" stroke-width="1.5"/></svg>') 8 8, crosshair;
+}
+.plot.target * {
+  cursor: move !important;
+}
+.plot.grip * {
+  cursor: grab !important;
+}
+.plot {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------- the toolbar and the lists of its groups ---------- */
+.draw .opener {
+  position: relative;
+}
+.draw .opener[aria-expanded]:after {
+  content: "";
+  border: 3px solid;
+  border-color: transparent currentColor currentColor transparent;
+  opacity: 0.55;
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+}
+.draw .opener[aria-expanded="true"]:not(.chosen) {
+  background: var(--hover);
+}
+/* Beside its button, as far up as it must go to fit; longer than the chart it scrolls. */
+.shapes.toolmenu {
+  --tall: calc(var(--rows) * 40px + 10px);
+  scrollbar-width: thin;
+  min-width: 190px;
+  max-width: calc(100% - 12px);
+  max-height: calc(100% - 8px);
+  top: max(4px, min(var(--at), 100% - var(--tall) - 4px));
+  overflow: hidden auto;
+}
+.toolrow {
+  border-radius: 8px;
+  flex-shrink: 0;
+  align-items: center;
+  display: flex;
+}
+.toolrow > button:not(.ic) {
+  color: var(--text);
+  text-align: left;
+  border-radius: 8px;
+  flex: 1;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
+  font-size: var(--t14);
+  display: flex;
+}
+.toolrow > button:not(.ic) > span {
+  flex: 1;
+}
+.toolrow > button:not(.ic) > svg {
+  color: var(--icon);
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.toolrow small {
+  color: var(--muted);
+  font-size: var(--t12);
+  display: block;
+}
+.toolrow.chosen {
+  background: var(--tint);
+}
+.toolrow.chosen > button:not(.ic), .toolrow.chosen > button:not(.ic) > svg {
+  color: var(--focus);
+}
+.toolrow .ic {
+  color: var(--muted);
+  flex: none;
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.toolrow .starframe svg {
+  width: 16px;
+  height: 16px;
+}
+.toolrow .starframe[aria-pressed="true"] {
+  color: #f5b12c;
+}
+kbd {
+  color: var(--muted);
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: var(--t12);
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .toolrow:not(.chosen):hover {
+    background: var(--hover);
+  }
+  .shapes .toolrow button:hover {
+    background: 0 0;
+  }
+}
+@media (hover: none) {
+  .toolmenu kbd, .toolset kbd, .ctxmenu kbd {
+    display: none;
+  }
+}
+
+/* ---------- library ---------- */
+.toolsearch {
+  background: var(--soft);
+  color: var(--muted);
+  border-radius: var(--rc);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  display: flex;
+}
+.toolsearch input {
+  background: 0 0;
+  border: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+}
+.toolsearch:focus-within {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.toolsearch input:focus-visible {
+  outline: none;
+}
+.toolset h3, .keys h3 {
+  color: var(--muted);
+  margin: 14px 0 4px;
+  font-size: var(--t13);
+  font-weight: 600;
+}
+
+/* ---------- bars over the chart ---------- */
+.drawbar .grab, .starbar .grab {
+  color: var(--muted);
+  width: 24px;
+}
+.drawbar .grab:first-child, .starbar .grab:first-child {
+  cursor: grab;
+  touch-action: none;
+}
+.drawbar .grab:first-child:active, .starbar .grab:first-child:active {
+  cursor: grabbing;
+}
+.drawbar .grab svg, .starbar .grab svg {
+  width: 16px;
+  height: 16px;
+}
+.drawbar .barcount {
+  text-align: center;
+  min-width: 24px;
+  font-size: var(--t14);
+}
+.barlist {
+  border-top: 1px solid var(--subline);
+  flex-direction: column;
+  margin-top: 3px;
+  padding-top: 3px;
+  display: flex;
+}
+.barlist button {
+  border-radius: 8px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: var(--t14);
+  display: flex;
+}
+:is(.barlist, .template) i {
+  box-shadow: inset 0 0 0 1px #8093b080;
+  border-radius: 5px;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.starbar {
+  z-index: 7;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
+  color: var(--text);
+  border-radius: 12px;
+  align-items: center;
+  max-width: calc(100% - 16px);
+  padding: 3px;
+  display: flex;
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translate(-50%);
+}
+.starbar > div {
+  scrollbar-width: none;
+  gap: 1px;
+  display: flex;
+  overflow-x: auto;
+}
+.starbar > div .ic {
+  flex: none;
+}
+.starbar .chosen {
+  background: var(--tint);
+  color: var(--focus);
+}
+.toolhint {
+  gap: 4px;
+  padding: 4px;
+}
+.toolhint button {
+  color: inherit;
+  border-radius: 8px;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+}
+.toolhint button span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.toolhint .hintdone {
+  background: var(--accent);
+  color: var(--on);
+  gap: 5px;
+  font-weight: 600;
+}
+
+/* ---------- menu of a drawing ---------- */
+.ctxmenu {
+  z-index: 70;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
+  scrollbar-width: thin;
+  border-radius: 12px;
+  min-width: 222px;
+  max-height: calc(100dvh - 16px);
+  padding: 4px;
+  animation: atc-fade var(--motion-fast) var(--ease-out);
+  position: fixed;
+  overflow: auto;
+}
+.ctxmenu button {
+  color: var(--text);
+  text-align: left;
+  border-radius: 8px;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 34px;
+  padding: 3px 10px;
+  font-size: var(--t14);
+  display: flex;
+}
+.ctxmenu button > span {
+  flex: 1;
+}
+.ctxmenu svg {
+  color: var(--icon);
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.ctxmenu button > kbd:first-child {
+  text-align: center;
+  width: 18px;
+}
+.ctxmenu button:disabled {
+  opacity: 0.4;
+}
+.ctxmenu .bad, .ctxmenu .bad svg {
+  color: var(--down);
+}
+.ctxmenu .chosen {
+  background: var(--tint);
+}
+.ctxmenu hr, .setlist hr {
+  background: var(--subline);
+  border: 0;
+  height: 1px;
+  margin: 4px 0;
+}
+@media (hover: hover) {
+  .ctxmenu button:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+
+/* ---------- list of all drawings ---------- */
+.objhead {
+  margin: -6px 0 10px;
+  font-size: var(--t13);
+}
+.objbar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--subline);
+  z-index: 2;
+  align-items: center;
+  gap: 1px;
+  display: flex;
+  position: sticky;
+  top: 0;
+}
+.objbar .ic {
+  width: 34px;
+}
+.objbar .setcheck {
+  font-size: var(--t13);
+  font-weight: 500;
+}
+.objbar .ic:disabled, .objlist .ic:disabled {
+  opacity: 0.35;
+}
+.objundo {
+  background: var(--tint);
+  color: var(--focus);
+  border-radius: var(--rc);
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding: 4px 6px 4px 12px;
+  font-size: var(--t14);
+  display: flex;
+}
+.objundo button {
+  color: inherit;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-weight: 600;
+  display: inline-flex;
+}
+.objlist {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.objlist li {
+  border-radius: var(--rs);
+  align-items: center;
+  min-height: 48px;
+  padding-left: 2px;
+  display: flex;
+}
+.objlist li.chosen {
+  background: var(--tint);
+}
+.objlist li.faint .objname, .objlist li.faint i {
+  opacity: 0.5;
+}
+.objlist li > i {
+  flex: none;
+  margin: 0 8px;
+  display: flex;
+}
+.objlist li > i svg {
+  width: 19px;
+  height: 19px;
+}
+.objlist form, .objname {
+  flex: 1;
+  min-width: 0;
+}
+.objlist form input {
+  width: 100%;
+  min-height: 38px;
+}
+.objname {
+  text-align: left;
+  color: var(--text);
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 4px 0;
+  display: flex;
+}
+.objname > * {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+.objname b {
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.objname small {
+  color: var(--muted);
+  font-size: var(--t12);
+}
+.objlist .ic {
+  color: var(--muted);
+  flex: none;
+  width: 30px;
+  height: 40px;
+}
+.objlist .ic[aria-pressed="true"] {
+  color: var(--focus);
+}
+
+/* ---------- levels and saved looks in the settings ---------- */
+.settabs .segments {
+  scrollbar-width: none;
+  overflow-x: auto;
+}
+.level {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  display: flex;
+}
+.level > input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+}
+.level > .levelv {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  width: 84px;
+}
+.level .swatch {
+  width: 36px;
+  height: 38px;
+}
+.level .swatch i {
+  width: 24px;
+  height: 24px;
+}
+.level .ic {
+  width: 32px;
+  height: 38px;
+}
+.levelmore {
+  width: 100%;
+  padding-bottom: 6px;
+}
+.addlevel {
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  display: inline-flex;
+}
+.setrow > input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+.template > .btn-flat {
+  text-align: left;
+  flex: 1;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 42px;
+  display: flex;
+}
+
+/* ---------- keys ---------- */
+.keys dl {
+  margin: 0;
+}
+.keys dl div {
+  border-bottom: 1px solid var(--subline);
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 36px;
+  font-size: var(--t14);
+  display: flex;
+}
+.keys dd {
+  flex: none;
+  gap: 4px;
+  margin: 0;
+  display: flex;
+}
+.keys kbd {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  .wideonly {
+    display: none !important;
+  }
+  .drawbar .ic {
+    width: 42px;
+    height: 44px;
+  }
+  .drawbar .grab, .starbar .grab {
+    width: 22px;
+  }
+  .shapes.toolmenu {
+    --tall: calc(var(--rows) * 44px + 10px);
+  }
+  .toolrow > button:not(.ic) {
+    min-height: 44px;
+  }
+  .toolrow .ic {
+    width: 44px;
+    min-height: 44px;
+  }
+  .toolhint button {
+    min-height: 40px;
+  }
+  .starbar {
+    top: 60px;
+    bottom: auto;
+  }
+  .starbar > div .ic {
+    width: 42px;
+    height: 42px;
+  }
+  .objlist .ic {
+    width: 38px;
+    height: 44px;
+  }
+  /* From the bottom, where the thumb is. */
+  .ctxmenu {
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    grid-template-columns: 1fr 1fr;
+    max-height: 70dvh;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    animation: atc-rise var(--motion-dropdown) var(--ease-out);
+    display: grid;
+    box-shadow: 0 0 0 100vmax #0b122066;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0;
+  }
+  .ctxmenu button {
+    min-height: 46px;
+  }
+  .ctxmenu hr {
+    display: none;
+  }
+}
+/* The smallest phones: the bar keeps all its buttons beside the toolbar. */
+@media (max-width: 400px) {
+  .drawbar .ic {
+    width: 38px;
+  }
+  .drawbar .grab {
+    width: 18px;
+  }
+}
+/* The label that says the prices are invented is never covered: what floats at the bottom of the chart stands above it. */
+.fixture ~ .toolhint {
+  bottom: 80px;
+}
+@media (max-width: 760px) {
+  .fixture ~ :is(.drawbar:not(.ready), .unseen) {
+    bottom: 74px;
+  }
+  .fixture ~ .drawbar.ready {
+    bottom: 136px; /* still above the hint of the tool */
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctxmenu {
+    animation: none;
+  }
+}

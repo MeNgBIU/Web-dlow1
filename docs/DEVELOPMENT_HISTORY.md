@@ -50,3 +50,4 @@ handover log and file dates.
 | 2026-12-20 21:52 | Settings for each drawing (style, text, coordinates, visibility), Ray and Arrow, bar of the selected drawing, six candle colours, chart themes and own colours, kept for each person |
 | 2026-12-20 22:30 | Angle alignment for drawings (button, Shift, eight directions), and the tools ellipse, circle and parallel channel |
 | 2026-12-21 | Motion system (`motion.css`, `motion.ts`): things leave softly, sliding marks, press feedback everywhere, busy states, sheets that can be pulled down; no new library |
+| 2026-12-21 11:45 | Chart upgrade (Task O): every test suite run on a copy; five fixes in `tests/market-ui.test.mjs` (34/34); not committed |

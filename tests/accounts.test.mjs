@@ -154,6 +154,48 @@ test("one member can never reach another member's entries or MT5 accounts", asyn
   assert.equal((await get("/api/mt5/pnl?account=conn-ana" + range, ana)).status, 404);
 });
 
+test("drawings and tool choices: only for the person signed in, never another's, and words stay words", async () => {
+  const [cara, dan] = [ana, ben]; // two members, signed in by the tests above
+  const PATH = "/api/market/drawings";
+  const where = "source=Native%3ATEST&symbol=XAUUSD.x";
+  const read = async (cookie, since = 0) => (await get(`${PATH}?${where}&since=${since}`, cookie)).json();
+  const put = (cookie, body, headers = { "X-Angkor": "drawings" }) =>
+    fetch(BASE + PATH, { method: "PUT", headers: { Cookie: cookie, Origin: BASE, "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  assert.equal((await get(`${PATH}?${where}`)).status, 401, "a guest keeps drawings in the browser only");
+  const mine = await read(cara);
+  assert.deepEqual([mine.rev, mine.items], [0, []]);
+  const script = "<img src=x onerror=alert(1)>";
+  const d = { id: "c1", type: "text", color: "#2166ee", points: [{ t: 1765800000, p: 1001.5 }], text: script };
+  const body = { workspace: mine.workspace, source: "Native:TEST", symbol: "XAUUSD.x", since: 0, changes: [{ id: "c1", base: 0, at: 1, d }] };
+  assert.equal((await put(cara, body, {})).status, 403, "without the header of this site");
+  assert.equal((await put(dan, body)).status, 409, "Dan cannot write with Cara's workspace");
+  const saved = await put(cara, body);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get("cache-control"), "no-store");
+  const back = await read(cara);
+  assert.equal(back.items.length, 1);
+  assert.equal(back.items[0].d.text, script, "kept as text; the chart paints it on a canvas and never as HTML");
+  assert.deepEqual((await read(dan)).items, [], "Dan sees nothing of Cara's");
+  // A wrong record, a wrong symbol name and too many changes are refused.
+  assert.equal((await put(cara, { ...body, symbol: "<b>x</b>" })).status, 400);
+  assert.equal((await put(cara, { ...body, changes: [{ id: "a b'", base: 0, at: 1, d }] })).status, 400);
+  assert.equal((await put(cara, { ...body, changes: Array.from({ length: 201 }, (_, i) => ({ id: "m" + i, base: 0, at: 1, d: { ...d, id: "m" + i } })) })).status, 400);
+  // Deleted: a tombstone for the other devices, and the drawing is gone.
+  const gone = await put(cara, { ...body, since: back.rev, changes: [{ id: "c1", base: back.taken?.c1 ?? back.rev, at: 2, d: null }] });
+  assert.equal(gone.status, 200);
+  assert.deepEqual((await read(cara)).items.filter((x) => x.d), [], "deleted");
+  // The tools of a person (favorites, templates) follow the same rules.
+  const tools = (cookie, b, headers = { "X-Angkor": "tools" }) => fetch(BASE + "/api/market/tools", { method: "PUT", headers: { Cookie: cookie, Origin: BASE, "Content-Type": "application/json", ...headers }, body: JSON.stringify(b) });
+  const t0 = await (await get("/api/market/tools", cara)).json();
+  assert.equal(t0.tools, null);
+  assert.equal((await tools(dan, { workspace: t0.workspace, tools: { v: 1, stars: ["trend"] } })).status, 409);
+  assert.equal((await tools(cara, { workspace: t0.workspace, tools: { v: 1, stars: ["trend"] } }, {})).status, 403);
+  assert.equal((await tools(cara, { workspace: t0.workspace, tools: { v: 1, stars: ["trend"] } })).status, 200);
+  assert.deepEqual((await (await get("/api/market/tools", cara)).json()).tools.stars, ["trend"]);
+  assert.equal((await (await get("/api/market/tools", dan)).json()).tools, null);
+  assert.equal((await get("/api/market/tools")).status, 401);
+});
+
 test("admin sign-in: the right password of a normal user opens nothing, and nobody can make themselves admin", async () => {
   const id = db.prepare("SELECT id FROM users WHERE email = 'ana@example.test'").get().id;
   const login = (password) => form("/admin/login", { email: "ana@example.test", password }, ana);
@@ -229,3 +271,4 @@ test("guessing is limited: five wrong passwords lock that address for a while", 
   for (let i = 0; i < 5; i++) assert.equal((await form("/account/login", { email: "cat@example.test", password: "wrong-" + i })).status, 401);
   assert.equal((await form("/account/login", { email: "cat@example.test", password: PASS })).status, 429);
 });
+
