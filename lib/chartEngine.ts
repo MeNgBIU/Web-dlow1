@@ -27,6 +27,8 @@ import { paintFrame, paintGrips, paintParts } from "./draw/canvas";
 import { hands, type HandExtras, type Order, type ToolState } from "./draw/hands";
 import { gripsOf, inkOf, ON_BARS, partsOf, type Env, type Part } from "./draw/parts";
 import { placing } from "./draw/place";
+import { ictMachine, type IctResult, type IctSettings } from "./ict";
+import { paintGaps, paintLevels, type IctView } from "./ictPaint";
 import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
 export { DEFAULT_TOOLS, type ToolState } from "./draw/hands";
 
@@ -40,6 +42,7 @@ export type EngineExtras = HandExtras & {
   drawings?: Drawings; // the drawings of this symbol, the same for all its timeframes. Without it they are temporary
   shutAtWeekends?: boolean; // what to expect of this symbol when no weekend is among the loaded candles
   point?: number; // the broker's smallest price step
+  ict?: IctSettings | null; // "Dlow ICT Liquidity & FVG", when it is on the chart
 };
 /** The part of the chart on screen, counted from the newest candle. */
 export type View = { from: number; to: number };
@@ -82,6 +85,10 @@ export type Engine = {
   view: () => View | null;
   /** The website now knows whose drawings these are. What was drawn until then is added to them. */
   attach: (drawings: Drawings) => void;
+  /** "Dlow ICT Liquidity & FVG": new settings, or null to take it off. The chart itself stays as it is. */
+  ict: (s: IctSettings | null) => void;
+  /** What the indicator found, or null when it is off or not shown on this timeframe. */
+  ictResult: () => IctResult | null;
   dispose: () => void;
 };
 
@@ -110,6 +117,22 @@ export function createEngine(
   let round = 0; // counts the changes of the time axis
   let reach: ReturnType<typeof setTimeout> | undefined;
   let request = () => {};
+  /* "Dlow ICT Liquidity & FVG" (painted further down). It reads closed candles only: the newest candle is taken as the running one. Each
+     candle that closes is read once (ictPush); the whole history only when the candles or the settings change (ictAll). */
+  let ict: IctSettings | null = extras.ict ?? null;
+  let ictRun: ReturnType<typeof ictMachine> | null = null;
+  let ictOut: IctResult | null = null;
+  const ictHere = () => !!ict && (!ict.frames || !extras.tf || ict.frames.includes(extras.tf));
+  function ictAll(list = bars) {
+    ictRun = ictHere() ? ictMachine(ict!, point) : null;
+    if (ictRun) for (const b of list.slice(0, -1).slice(-ict!.lookback)) ictRun.push(b);
+    ictOut = ictRun?.result() ?? null;
+  }
+  function ictPush(b: Bar) {
+    if (!ictRun) return;
+    ictRun.push(b);
+    ictOut = ictRun.result();
+  }
   const local = (t: number | Time) => new Date((Number(t) + opts.zone * 3600) * 1e3);
   const dayMonth = (d: Date) => d.getUTCDate() + " " + d.toLocaleString("en", { month: "short", timeZone: "UTC" });
   const hhmm = (d: Date) => d.toISOString().slice(11, 16);
@@ -270,10 +293,12 @@ export function createEngine(
         volume.update(vol(b));
       }
       studyTail(next, rolled);
+      if (rolled) ictPush(next.at(-2)!);
     } else {
       main.setData(next.map(dataOf));
       volume.setData(next.map(vol));
       studyAll(next);
+      ictAll(next);
       if (before) {
         // Older candles were added on the left, or missed ones on the right: the same candles stay in the same place.
         const edge = before.to >= old.length - 1;
@@ -410,6 +435,28 @@ export function createEngine(
       }));
     });
   }
+  // "Dlow ICT Liquidity & FVG": its two layers.
+  const ictView = (w: number, h: number): IctView => ({ w, h, at: (t, p) => geo.screen({ t, p }), lastTime: bars.at(-1)!.time, digits });
+  const ictLayer = (zOrder: "bottom" | "normal") => ({
+    zOrder: () => zOrder,
+    renderer: () => ({
+      draw: (target: any) => {
+        if (!ictOut || !ict) return;
+        target.useMediaCoordinateSpace(({ context: ctx, mediaSize }: Media & { mediaSize: { width: number; height: number } }) =>
+          (zOrder === "bottom" ? paintGaps : paintLevels)(ctx, ictOut!, ict!, ictView(mediaSize.width, mediaSize.height)),
+        );
+      },
+    }),
+  });
+  const ictViews = [ictLayer("bottom"), ictLayer("normal")];
+  let ictRequest = () => {};
+  main.attachPrimitive({
+    attached: (p: any) => {
+      ictRequest = p.requestUpdate;
+    },
+    paneViews: () => ictViews,
+  } as any);
+  ictAll();
   main.attachPrimitive({
     attached: (p: any) => {
       request = p.requestUpdate;
@@ -543,6 +590,12 @@ export function createEngine(
       return r && { from: r.from - bars.length, to: r.to - bars.length };
     },
     attach: (drawings) => hand!.attach(drawings),
+    ict: (next) => {
+      ict = next;
+      ictAll();
+      ictRequest();
+    },
+    ictResult: () => ictOut,
     dispose: () => {
       clearTimeout(reach);
       hand!.dispose();

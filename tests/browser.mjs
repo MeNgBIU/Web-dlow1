@@ -44,7 +44,12 @@ export async function launch() {
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const s = (method, params) => send(method, params, sessionId);
     const errors = [];
+    let film = null; // frames of a recording, while one runs
     listeners.set(sessionId, ({ method, params }) => {
+      if (method === "Page.screencastFrame" && film) {
+        film.push({ data: params.data, t: params.metadata.timestamp });
+        s("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => {});
+      }
       if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
       if (method === "Runtime.consoleAPICalled" && params.type === "error") errors.push(params.args.map((a) => a.value || a.description).join(" "));
     });
@@ -106,7 +111,18 @@ export async function launch() {
       await s("Input.dispatchKeyEvent", { type: "keyUp", ...p });
     };
     if (hash !== null) await open("/" + (hash && "#" + hash));
-    return { context: browserContextId, ev, until, open, find, still, click, type, key, size, errors, s, close: () => send("Target.disposeBrowserContext", { browserContextId }).catch(() => {}) };
+    /** A recording of the screen for a short video (opt-in: only a test that calls it records). The function it gives stops it and returns the frames. */
+    const record = async () => {
+      film = [];
+      await s("Page.startScreencast", { format: "jpeg", quality: 80 });
+      return async () => {
+        await s("Page.stopScreencast");
+        const frames = film;
+        film = null;
+        return frames;
+      };
+    };
+    return { context: browserContextId, record, ev, until, open, find, still, click, type, key, size, errors, s, close: () => send("Target.disposeBrowserContext", { browserContextId }).catch(() => {}) };
   }
   const close = async () => {
     await send("Browser.close").catch(() => {});

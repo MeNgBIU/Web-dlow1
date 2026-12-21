@@ -23,6 +23,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | P&L calendar and analytics | Complete | Real demo: 165 deals add up to the MT5 balance. Against an MT5 report: NOT TESTED |
 | Simple News, Economic Calendar, P&L screens | Complete, on all three sites | Browser checks on SIMULATED accounts. With a real account: NOT TESTED |
 | Native real-time chart | Code complete, real history PASS | Real Lirunex demo history (`XAUUSD.std`) reaches 3010. All 21 timeframes: PASS with real history. Live ticks: PENDING. Guests may watch on 3010 (private network only). `NATIVE_CHART_ARCHITECTURE.md` |
+| ICT indicator: BSL, SSL, FVG | On 3010, not committed | `ICT_INDICATOR_PROGRESS.md`. FIXTURE tests PASS; real history seen as a guest |
 | Drawings on every timeframe | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 20:37. FIXTURE, and real history |
 | Settings of drawings, candles and chart look | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 21:52. FIXTURE, and real history |
 | Drawings in steps of 45 degrees; ellipse, circle, channel | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 22:30. FIXTURE, and real history |

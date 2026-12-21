@@ -18,4 +18,7 @@
 - Native chart: `docs/NATIVE_CHART_ARCHITECTURE.md` and `docs/MARKET_DATA_SETUP.md`. Its market data server is `npm run market` (3020). Build test
   copies with `ATC_MARKET_PORT=3121`, so tests never reach the real one. Passing with the fixture is not proof of real prices.
 - The dev server is `atc-dev` (port 3000) in `.claude/launch.json`. The simulated MT5 preview is `atc-mt5-sim` (3105).
+- ICT indicator "Dlow ICT Liquidity & FVG" (BSL, SSL, FVG only): state in `docs/ICT_INDICATOR_PROGRESS.md`, rules in
+  `docs/ICT_INDICATOR_ALGORITHM.md`. Code `lib/ict.ts`, `lib/ictPaint.ts`, `components/IctSettings.tsx`; its settings are `Prefs.ict`.
+  Never add signals, order blocks, BOS/CHoCH or trading to it without the owner's approval. Speed: `node tests/chart-engine/ict-bench.mjs`.
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.

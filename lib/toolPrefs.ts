@@ -6,6 +6,7 @@ import { toolOf } from "./draw/tools.ts";
 import { cleanLooks } from "./drawingStyle.ts";
 import type { Drawing } from "./drawings.ts";
 import { hex } from "./color.ts";
+import { cleanIct, ICT_DEFAULTS, type IctSettings } from "./ict.ts";
 
 /** The part of a drawing that a template keeps: never its place, its words or its name. */
 export type Looks = Partial<Pick<Drawing, "color" | "style" | "label" | "levels">>;
@@ -23,8 +24,10 @@ export type Prefs = {
   pull: Pull;
   cursor: Cursor;
   keep: boolean; // the tool stays after a drawing is finished
+  /** "Dlow ICT Liquidity & FVG": on the chart, shown or hidden, its settings and saved presets of them. */
+  ict: { on: boolean; shown: boolean; s: IctSettings; presets: { id: string; name: string; s: IctSettings }[] };
 };
-export const DEFAULT_PREFS: Prefs = { v: 1, stars: [], bar: true, templates: [], defaults: {}, scenes: [], magnet: false, pull: "strong", cursor: "cross", keep: false };
+export const DEFAULT_PREFS: Prefs = { v: 1, stars: [], bar: true, templates: [], defaults: {}, scenes: [], magnet: false, pull: "strong", cursor: "cross", keep: false, ict: { on: false, shown: true, s: ICT_DEFAULTS, presets: [] } };
 export const MAX_TEMPLATES = 60;
 
 export const looksOf = ({ color, style, label, levels }: Looks): Looks => ({ ...(color && { color }), ...(style && { style }), ...(label && { label }), ...(levels && { levels }) });
@@ -57,5 +60,14 @@ export function cleanPrefs(saved: unknown): Prefs {
     pull: s.pull === "weak" ? "weak" : "strong",
     cursor: ["arrow", "dot"].includes(s.cursor) ? s.cursor : "cross",
     keep: flag(s.keep, false),
+    ict: {
+      on: flag(s.ict?.on, false),
+      shown: flag(s.ict?.shown, true),
+      s: cleanIct(s.ict?.s),
+      presets: list(s.ict?.presets)
+        .filter((x) => x && text(x.id, 40) && text(x.name, 40))
+        .slice(0, 20)
+        .map((x) => ({ id: text(x.id, 40), name: text(x.name, 40), s: cleanIct(x.s) })),
+    },
   };
 }

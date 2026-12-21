@@ -3,6 +3,30 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-21 15:15: ICT indicator "Dlow ICT Liquidity & FVG" on 3010
+
+**On 3010 since 15:10 (owner asked "Put the ICT indicator on 3010"). Not committed:** 3010 runs the working tree on top of `22b00f2`.
+Owner's brief: BSL, SSL and FVG only (no order blocks, BOS, CHoCH, MSS, IFVG, premium/discount, signals or trading).
+
+- New: `lib/ict.ts` (rules), `lib/ictPaint.ts` (painting), `components/IctSettings.tsx` (Inputs, Style, Visibility, General, presets),
+  `tests/ict.unit.test.ts`, `tests/chart-engine/ict-bench.mjs`, `docs/ICT_INDICATOR_{PROGRESS,GUIDE,ALGORITHM,TEST_REPORT}.md`,
+  `docs/screenshots/ict-indicator/` (10 pictures, 34 s video).
+- Changed: `lib/chartEngine.ts` (`ict()`, `ictResult()`: closed candles only, one candle per close, settings without a new chart),
+  `lib/toolPrefs.ts` (`Prefs.ict`: follows the account, local for guests), `components/Chart.tsx` (menu group "ICT / Smart Money
+  Concepts", legend chip), `app/native.css`, `tests/market-ui.test.mjs` (2 tests, video helper), `tests/browser.mjs` (opt-in recorder),
+  `tests/chart-engine/serve.mjs`, `package.json` (unit test), `CLAUDE.md` (pointer).
+- Tests: unit 187/187 (19 new); tsc PASS; on a copy (FIXTURE) market-ui 42/42, api 31/31; speed: no measurable cost at 1k/5k/10k candles.
+- 3010: backup `backups/angkor-backup-2026-12-21_150340-146` checked; build PASS (feed 3020); only 3010 restarted (scheduled task);
+  PILOT; record counts unchanged (sync history +1); seen as a guest with real prices on H1.
+- Not tested: hand comparison with real candles, signed-in member on 3010, physical phones, Safari/Firefox. Not built: HTF overlay,
+  replay, multi-chart (API only).
+- Owner: look at it, approve a commit (suggested: a new branch on top of `chart-upgrade-task-o`).
+
+## 2026-12-21 13:47: chart upgrade (Task O) on 3010
+
+**On 3010 since 2026-12-21 13:46** (owner approved "Yes, rebuild 3010"): pilot backup `backups/angkor-backup-2026-12-21_134544-436` checked (complete), build PASS from commit `22b00f2` (branch `chart-upgrade-task-o`, pull request MeNgBIU/Web-dlow1#1), feed port 3020 in the build, only 3010 restarted (by the Windows task "Dlowfinancial pilot"; 3020 kept running), mode PILOT, all record counts the same; new empty table `chart_drawings` (migration 7). Seen there as a guest: live XAUUSD.std, the new toolbar (seven groups, object list), no Disconnected. The pull request is not merged: 3010 runs the branch, not `main`.
+Owner: sign in to the website and the MT5 demo account again if the session ended.
+
 ## 2026-12-21 14:10: chart upgrade (Task O), new tests and speed report (work in progress)
 
 **Not committed, not on 3010. No app code changed in this part.** The owner sent the Task O brief again; it was continued, not started over.

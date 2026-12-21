@@ -628,3 +628,53 @@ dialog.side::backdrop {
     width: 36px;
   }
 }
+
+/* "Dlow ICT Liquidity & FVG" in the legend: its name opens the settings; the legend itself lets the chart have the pointer. */
+.legends .ictchip {
+  pointer-events: auto;
+  align-items: center;
+  gap: 1px;
+  display: inline-flex;
+}
+.ictchip button {
+  color: var(--muted);
+  font: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  min-height: 22px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+}
+.ictchip .ictname {
+  color: var(--text);
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .ictchip button:hover {
+    background: var(--hover, color-mix(in srgb, var(--muted) 14%, transparent));
+    color: var(--text);
+  }
+}
+.ictchip button[aria-pressed="true"] {
+  color: var(--down, #e0606e);
+}
+h3.studygroup,
+.ictset h3 {
+  color: var(--muted);
+  font-size: var(--t12);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 14px 0 4px;
+}
+.ictset h3:first-child {
+  margin-top: 2px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .ictchip button {
+    min-width: 30px;
+    min-height: 30px;
+    justify-content: center;
+  }
+}

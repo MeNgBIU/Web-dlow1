@@ -3,7 +3,7 @@
 // Run:  ATC_MARKET_PORT=3121 npm run build   then   npm run test:market-ui
 // The build fixes the port, so a market data server that is in use (3020) is never touched.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -48,6 +48,22 @@ const state = async (p, s) => {
   await p.until(`!document.querySelector(".feedwarn")`, 30000);
   // Only a live candle has a countdown in the legend. After a start the server's clock is measured first, which takes a while.
   await p.until(`!!document.querySelector('.legends [title="The running candle closes in"], .legends [title="ទៀនបច្ចុប្បន្ននឹងបិទក្នុង"]')`, 120000);
+};
+/** A short video from recorded frames, each shown as long as it was on the screen (only with ATC_SHOTS; needs ffmpeg). */
+const video = async (frames, name) => {
+  if (!SHOTS || !frames?.length) return;
+  const dir = path.join(SHOTS, name + "-frames");
+  mkdirSync(dir, { recursive: true });
+  const list = frames.map((f, i) => {
+    writeFileSync(path.join(dir, i + ".jpg"), Buffer.from(f.data, "base64"));
+    const seconds = Math.min(2, Math.max(0.02, (frames[i + 1]?.t ?? f.t + 1) - f.t));
+    return `file '${i}.jpg'\nduration ${seconds.toFixed(3)}`;
+  });
+  writeFileSync(path.join(dir, "list.txt"), list.join("\n") + `\nfile '${frames.length - 1}.jpg'\n`);
+  const args = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path.resolve(SHOTS, name + ".mp4")];
+  const r = spawnSync("ffmpeg", args, { cwd: dir, encoding: "utf8" });
+  if (r.status !== 0) console.log("no video: ffmpeg " + (r.error?.message ?? r.stderr));
+  rmSync(dir, { recursive: true, force: true });
 };
 const shot = async (p, name) => {
   if (!SHOTS) return;
@@ -1821,6 +1837,118 @@ test("the dark theme on phone sizes: bars, the menu from the bottom, the object 
     await shot(p, `e7-dark-${width}-library`);
     await p.key("Escape");
     await closed(p);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
+const ICT = "Dlow ICT Liquidity & FVG";
+/** What "Dlow ICT Liquidity & FVG" paints now: the words of its labels and its gap colours, read from a whole new picture (the next price). */
+const ictMarks = async (p) => {
+  await p.ev("words = {}, fills = {}");
+  await sleep(2600);
+  const [labels, gaps] = await p.ev(`[Object.keys(words).filter((w) => /^(BSL|SSL|EQH|EQL|FVG)/.test(w)), Object.keys(fills).filter((f) => ["rgba(20, 163, 139, 0.1", "rgba(224, 96, 110, 0.1"].some((c) => f.startsWith(c)))]`);
+  return { labels, gaps, levels: labels.filter((w) => !w.startsWith("FVG")) };
+};
+const addIct = async (p) => {
+  await p.click(".indicators");
+  await p.click("#study-ict");
+  await p.until(`!!document.querySelector(".ictchip")`);
+  await p.key("Escape");
+  await closed(p);
+};
+
+test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a new chart, hidden, other timeframes, kept, removed", { skip }, async () => {
+  const p = await custom(await native());
+  await on(p, "M5");
+  const stop = SHOTS ? await p.record() : null; // a short video of the whole walk through
+  const CANVAS = `document.querySelector(".plot tr td:nth-child(2) canvas")`;
+  await p.click(".indicators");
+  assert.ok(await p.ev(`[...document.querySelectorAll("dialog h3.studygroup")].some((h) => h.textContent === "ICT / Smart Money Concepts") && document.querySelector('label[for="study-ict"]').textContent === "${ICT}"`), "listed in its own group");
+  await p.key("Escape");
+  await closed(p);
+  let m = await ictMarks(p);
+  assert.deepEqual([m.labels, m.gaps], [[], []], "nothing before it is added");
+  await addIct(p);
+  await p.ev(`window.canvas0 = ${CANVAS}`);
+  m = await ictMarks(p);
+  assert.ok(m.levels.length > 0, "liquidity levels are painted: " + m.labels);
+  assert.ok(m.gaps.length > 0, "gaps are painted");
+  await shot(p, "f1-ict-m5");
+  await p.until(`${PREFS}.then((t) => t?.ict.on === true)`);
+
+  await p.click(".ictchip .ictname");
+  await p.until(`!!document.querySelector("dialog .ictset")`);
+  assert.equal(await tabsOf(p), "Inputs,Style,Visibility,General");
+  await shot(p, "f2-ict-inputs");
+  await p.click("dialog .setrow", "Show buy-side liquidity (BSL)");
+  m = await ictMarks(p);
+  assert.ok(m.levels.length > 0 && m.levels.every((w) => /^(SSL|EQL)/.test(w)), "only SSL is left: " + m.levels);
+  assert.equal(await p.ev(`window.canvas0 === ${CANVAS}`), true, "the same chart: nothing was made or loaded again");
+  await section(p, "Style");
+  await p.click("dialog .setrow", "Price beside the label");
+  m = await ictMarks(p);
+  assert.ok(m.levels.some((w) => /^(SSL|EQL) [\d,]+\.\d\d$/.test(w)), "the price beside the label: " + m.levels);
+  await shot(p, "f3-ict-style");
+  await section(p, "Visibility");
+  await p.click("dialog .setrow", "All timeframes");
+  await p.click("dialog .framechips button", "M5");
+  m = await ictMarks(p);
+  assert.deepEqual([m.labels, m.gaps], [[], []], "not shown on M5");
+  await section(p, "General");
+  await p.click("dialog .addlevel", "Restore defaults");
+  m = await ictMarks(p);
+  assert.ok(m.levels.some((w) => /^(BSL|EQH)$/.test(w)) && m.gaps.length > 0, "the usual settings again: " + m.labels);
+  await done(p);
+  assert.equal(await p.ev(`window.canvas0 === ${CANVAS}`), true, "still the same chart");
+
+  await p.click(".ictchip button", "Hide");
+  m = await ictMarks(p);
+  assert.deepEqual([m.labels, m.gaps], [[], []], "hidden");
+  await p.click(".ictchip button", "Show");
+  await on(p, "H1");
+  m = await ictMarks(p);
+  assert.ok(m.levels.length > 0, "worked out again from the H1 candles");
+  await shot(p, "f4-ict-h1");
+  await p.open("/?watched#chart");
+  await p.until(`!!document.querySelector(".native .ohlc") && !!document.querySelector(".ictchip")`);
+  await p.click(".ictchip button", "Remove");
+  await p.until(`!document.querySelector(".ictchip")`);
+  m = await ictMarks(p);
+  assert.deepEqual([m.labels, m.gaps], [[], []], "removed");
+  await p.until(`${PREFS}.then((t) => t?.ict.on === false)`);
+  await video(await stop?.(), "f7-ict-desktop");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+
+  // A guest has it too, kept in this browser.
+  const g = await custom(await browser.page(OPEN, { hash: "chart" }));
+  await g.until(`!!document.querySelector(".native .plot canvas") && !!document.querySelector(".native .ohlc")`);
+  await addIct(g);
+  await g.open("/?watched#chart");
+  await g.until(`!!document.querySelector(".native .ohlc") && !!document.querySelector(".ictchip")`);
+  assert.ok((await ictMarks(g)).labels.length > 0, "a guest's indicator after a reload");
+  assert.deepEqual(g.errors, []);
+  await g.close();
+});
+
+test("Dlow ICT Liquidity & FVG on a phone, dark: the legend and the settings fit and can be read", { skip }, async () => {
+  for (const [width, height, lang] of [[390, 844, "en"], [360, 740, "km"]]) {
+    const p = await custom(await native({ width, height, lang, theme: "midnight" }));
+    await addIct(p);
+    assert.ok((await ictMarks(p)).labels.length > 0, "painted at " + width);
+    assert.deepEqual(await p.ev(OUT(".ictchip")), [], "the legend chip at " + width);
+    await shot(p, `f5-ict-phone-${width}`);
+    await p.click(".ictchip .ictname");
+    await p.until(`!!document.querySelector("dialog .ictset")`);
+    for (let i = 1; i <= 4; i++) {
+      await p.click(`dialog .settabs button:nth-child(${i})`);
+      await p.still("dialog[open]");
+      assert.deepEqual(await p.ev(OUT("dialog[open]")), [], `tab ${i} fits at ${width}`);
+      assert.deepEqual(await p.ev(FAINT("dialog[open]")), [], `tab ${i} can be read at ${width}`);
+      if (i < 3) await shot(p, `f6-ict-phone-${width}-${i}`);
+    }
+    await done(p);
     assert.deepEqual(p.errors, []);
     await p.close();
   }

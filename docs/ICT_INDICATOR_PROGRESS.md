@@ -1,0 +1,44 @@
+# "Dlow ICT Liquidity & FVG": progress
+
+Started 2026-12-21 (owner's brief: BSL, SSL and FVG only; no order blocks, BOS, CHoCH, MSS, IFVG, premium/discount, signals or trading).
+Branch: work is in the working tree on top of `chart-upgrade-task-o` (pull request #1). **Not committed. On 3010 since 2026-12-21 15:10**
+(owner asked), built from this uncommitted working tree.
+
+## Phase 00: audit (done)
+- Lightweight Charts **5.4.0**. Indicators live in `lib/indicators.ts` (machines that read closed candles once); the engine feeds them in
+  `lib/chartEngine.ts` (`studyAll` on new history, `studyTail` per tick and per closed candle).
+- A change of the existing indicators' options re-creates the chart (`opts` is a dependency of the engine effect in `components/Chart.tsx`).
+  The ICT indicator does not: its settings go to `engine.ict(settings)`, which repaints the same chart.
+- **Bar Replay: does not exist. Multi-Chart Layout: does not exist.** See "Replay and multi-chart" below.
+- Settings storage: the person's tool settings (`lib/toolPrefs.ts`, `Prefs`) already follow the account (`/api/market/tools`,
+  `user_settings` key `chart-tools`) and stay in the browser for a guest. The indicator's settings and presets were added there (`Prefs.ict`).
+
+## Built
+| Part | File | State |
+|---|---|---|
+| Detection (BSL, SSL, equal highs/lows, consumption, FVG, filters, 4 mitigation methods, limits) | `lib/ict.ts` | done, unit tests 19/19 |
+| Painting (gaps behind the candles, levels and labels above; not clickable) | `lib/ictPaint.ts` | done, seen on a copy (FIXTURE), desktop and phone, light and dark |
+| Engine: closed candles only, one candle per close, whole history only on new history or new settings | `lib/chartEngine.ts` (`ict`, `ictResult`) | done; speed measured (`ICT_INDICATOR_TEST_REPORT.md`) |
+| Settings (Inputs, Style, Visibility, General with defaults and presets) | `components/IctSettings.tsx` | done, browser test PASS (FIXTURE) |
+| Indicators menu (group "ICT / Smart Money Concepts"), legend chip (settings, show/hide, remove) | `components/Chart.tsx`, `app/native.css` | done, browser test PASS (FIXTURE) |
+| Stored settings checked and bounded | `lib/ict.ts` `cleanIct`, `lib/toolPrefs.ts` | done, unit test |
+
+## Replay and multi-chart
+- Replay: `calcIct(barsUpToReplayTime, settings, tick)` gives exactly what was known at that time; going back is the same call with fewer
+  candles. Every level and gap carries its confirmation time. A replay feature must give only closed candles up to its clock.
+- Multi-chart: each chart has its own engine, so its own indicator state; settings are per person, not per pane yet (a pane id would be needed).
+- Higher-timeframe overlay: NOT BUILT.
+
+## Done on 2026-12-21
+- Copy built with `ATC_MARKET_PORT=3121`; looked at on desktop and phones, light and dark. Fixed what was seen: a runtime error
+  (state used before it was made), labels cut at the left edge or lying on each other, words on taken levels and filled gaps (now none),
+  "FVG" under the candles (now at the right end of the box), phone buttons under 30 px.
+- Two browser tests, speed test, guide, rules, test report. Screenshots and a short video: `docs/screenshots/ict-indicator/`.
+
+## Remaining
+1. **Owner:** look at it on 3010, then approve a commit (suggested: a new branch on top of PR #1's branch).
+2. Compare a few levels and gaps by hand with real candles (M5, H1); look as a signed-in member.
+3. Not built: higher-timeframe overlay; replay and multi-chart (only the API).
+
+## Exact next action
+The owner looks at it on 3010 (step 1).

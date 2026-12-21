@@ -18,6 +18,12 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    Off: `Disable-ScheduledTask -TaskName "Dlowfinancial pilot"`. Remove: `Unregister-ScheduledTask -TaskName "Dlowfinancial pilot"`.
    Note: an approved new build in this folder is served at the next sign-in; test builds stay in copies (`CLAUDE.md`).
 
+## ICT indicator "Dlow ICT Liquidity & FVG" (2026-12-21, on 3010 since 15:10, not committed)
+
+1. Done: rules, painting, settings, menu, tests (unit 187/187, market-ui 42/42, api 31/31 on a copy), speed, docs. `ICT_INDICATOR_PROGRESS.md`.
+2. **Owner:** look at it on 3010 (Indicators > ICT / Smart Money Concepts), then approve a commit.
+3. Claude, next: compare levels and gaps by hand with real candles; look as a signed-in member. Not built: HTF overlay, replay, multi-chart.
+
 ## Chart upgrade, Task O (2026-12-21, in progress, not committed)
 
 1. Done: code; all test suites on a copy (market-ui 34/34 after five test fixes). Details: `CHART_UPGRADE_PROGRESS.md`.

@@ -29,6 +29,7 @@ import {
   TriangleAlert,
   Undo2,
   WifiOff,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
@@ -56,6 +57,7 @@ import { frameName, TimeframeList, useFavorites, useFit } from "./Timeframes";
 import { Asset, DrawIcon, Modal, Pop, type T } from "./ui";
 import { useSlide } from "./motion";
 import { ToolIcon } from "./ToolIcon";
+import { ICT_NAME, IctSettingsDialog } from "./IctSettings";
 import { useLook, usePrefs } from "./useKept";
 
 /** The tool behind each button of the toolbar until another one of its group is used. */
@@ -282,6 +284,14 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     paintRef.current = paint;
     engine.current?.recolor(paint); // the same chart, view and price stream
   }, [paint]);
+  // "Dlow ICT Liquidity & FVG": a change of its settings is painted on the same chart; nothing is loaded again.
+  const ictNow = prefs.ict.on && prefs.ict.shown ? prefs.ict.s : null;
+  const [, ictPainted] = useState(0); // a new picture of what it found, for its settings
+  useEffect(() => {
+    engine.current?.ict(ictNow);
+    ictPainted((n) => n + 1);
+  }, [ictNow]);
+  const ict = (patch: Partial<typeof prefs.ict>) => setPrefs({ ...prefs, ict: { ...prefs.ict, ...patch } });
   const askText = (done: (s: string) => void) => {
     textDone.current = done;
     setDialog("text");
@@ -352,6 +362,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             keep: prefsRef.current.keep,
             cursor: prefsRef.current.cursor,
             looks: (type) => prefsRef.current.defaults[type],
+            ict: prefsRef.current.ict.on && prefsRef.current.ict.shown ? prefsRef.current.ict.s : null,
             point: native ? feedRef.current.status?.symbols.find((s) => s.symbol === sym)?.point : undefined,
             onSettings: () => openDrawing(),
             onMenu: (at, id) => setMenu({ ...at, id }),
@@ -759,6 +770,22 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
                       {values[x.id]?.some((v) => v !== null) && <b> {values[x.id]!.map((v) => (v === null ? "—" : fmt(v, x.id === "rsi" ? 2 : digits))).join("  ")}</b>}
                     </span>
                   ))}
+                  {prefs.ict.on && (
+                    <span className="ictchip">
+                      <button type="button" className="ictname" title={t("ការកំណត់", "Settings") + ": " + ICT_NAME} onClick={() => setDialog("ict")}>
+                        ICT Liq & FVG
+                      </button>
+                      <button type="button" aria-pressed={!prefs.ict.shown} aria-label={(prefs.ict.shown ? t("លាក់", "Hide") : t("បង្ហាញ", "Show")) + ": " + ICT_NAME} title={prefs.ict.shown ? t("លាក់", "Hide") : t("បង្ហាញ", "Show")} onClick={() => ict({ shown: !prefs.ict.shown })}>
+                        {prefs.ict.shown ? <Eye size={13} /> : <EyeOff size={13} />}
+                      </button>
+                      <button type="button" aria-label={t("ការកំណត់", "Settings") + ": " + ICT_NAME} title={t("ការកំណត់", "Settings")} onClick={() => setDialog("ict")}>
+                        <Settings2 size={13} />
+                      </button>
+                      <button type="button" aria-label={t("ដកចេញ", "Remove") + ": " + ICT_NAME} title={t("ដកចេញ", "Remove")} onClick={() => ict({ on: false })}>
+                        <X size={13} />
+                      </button>
+                    </span>
+                  )}
                   {left !== null && (
                     <span title={t("ទៀនបច្ចុប្បន្ននឹងបិទក្នុង", "The running candle closes in")}>
                       {left >= 86400 ? Math.floor(left / 86400) + "d " : ""}
@@ -996,6 +1023,16 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
               <input id={"study-" + x.id} type="checkbox" checked={!!opts[x.id]} onChange={() => setOption({ [x.id]: !opts[x.id] })} />
             </div>
           ))}
+          <h3 className="studygroup">ICT / Smart Money Concepts</h3>
+          <div className="check study">
+            <label htmlFor="study-ict">{ICT_NAME}</label>
+            {prefs.ict.on && (
+              <button type="button" className="ic" aria-label={t("ការកំណត់", "Settings") + ": " + ICT_NAME} title={t("ការកំណត់", "Settings")} onClick={() => setDialog("ict")}>
+                <Settings2 size={17} />
+              </button>
+            )}
+            <input id="study-ict" type="checkbox" checked={prefs.ict.on} onChange={() => ict({ on: !prefs.ict.on, shown: true })} />
+          </div>
           <p className="muted">{t("សូចនាករផ្ទាល់ខ្លួនរបស់អ្នកនឹងបន្ថែមនៅដំណាក់កាលក្រោយ។", "Your custom indicator is planned for a later phase.")}</p>
         </Modal>
       )}
@@ -1155,6 +1192,9 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             take(id);
           }}
         />
+      )}
+      {dialog === "ict" && (
+        <IctSettingsDialog t={t} who={who} prefs={prefs} setPrefs={setPrefs} frames={native ? [...TIMEFRAMES] : Object.keys(INTERVALS)} found={engine.current?.ictResult() ?? null} close={closeDialog} />
       )}
       {dialog === "objects" && (
         <ObjectManager

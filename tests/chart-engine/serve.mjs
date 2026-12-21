@@ -18,6 +18,8 @@ import { Drawings } from "/lib/drawings.ts";
 import { paintOf, DEFAULT_LOOK } from "/lib/chartLook.ts";
 import { THEMES } from "/lib/themes.ts";
 Object.assign(window, { createEngine, Drawings, paintOf, DEFAULT_LOOK, THEMES });
+// The ICT indicator, where this version of lib/ has it (an older version measured on the same page does not).
+window.ictLib = await import("/lib/ict.ts").catch(() => null);
 window.walk = (n, step = 60, seed = 7) => { let x = seed, p = 1000; const r = () => ((x = (x * 48271) % 2147483647) / 2147483647); const from = Math.floor(1790000000 / step) * step - n * step;
   return Array.from({ length: n }, (_, i) => { const o = p, c = Math.round((o + (r() - 0.5) * 2) * 100) / 100; p = c; return { time: from + i * step, open: o, close: c, high: Math.round((Math.max(o, c) + r()) * 100) / 100, low: Math.round((Math.min(o, c) - r()) * 100) / 100, volume: 10 + Math.floor(r() * 90) }; }); };
 window.make = (bars, { step = 60, opts = {}, ...extras } = {}) => { window.engine?.dispose(); window.store = extras.drawings ?? new Drawings(); window.state = null; window.failed = 0;
