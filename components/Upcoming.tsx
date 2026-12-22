@@ -2,8 +2,9 @@
 import { ArrowRight, CalendarDays, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { COUNTRIES, type EconEvent } from "@/lib/newsView";
-import { khParts } from "@/lib/time";
-import { Countdown, dayName, Waiting } from "./Parts";
+import { eventDay, zoneName } from "@/lib/econView";
+import { zoneParts } from "@/lib/time";
+import { Countdown, dateName, eventZone, Waiting } from "./Parts";
 import type { T } from "./ui";
 
 /** The next releases from the official calendars, read again every five minutes. Null until they are known. */
@@ -40,6 +41,7 @@ export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => v
   const { next, failed, again } = useUpcoming(4);
   const first = next?.find((e) => !e.tentative);
   const level = impactName(t);
+  const tz = eventZone();
   return (
     <section className="block newsevents" aria-labelledby="upcoming">
       <div className="blockhead">
@@ -65,8 +67,8 @@ export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => v
             <li key={e.id}>
               <button type="button" className="nevent" onClick={() => open(e)}>
                 <span className="when">
-                  <b>{dayName(t, e.starts, "day")}</b>
-                  <small>{e.tentative ? t("មិនទាន់កំណត់", "Time not set") : khParts(e.starts).time}</small>
+                  <b>{dateName(t, eventDay(e, tz), "day")}</b>
+                  <small>{e.tentative ? t("មិនទាន់កំណត់", "Time not set") : zoneParts(e.starts, tz).time}</small>
                 </span>
                 {COUNTRIES[e.currency] ? <img src={`/flags/${COUNTRIES[e.currency][0]}.svg`} alt="" width={28} height={28} decoding="async" /> : <i className="noflag" />}
                 <span className="what">
@@ -83,7 +85,7 @@ export default function Upcoming({ t, open }: { t: T; open: (e?: EconEvent) => v
         </ul>
       )}
       {next && !next.length && <p className="nothing">{t("គ្មានព្រឹត្តិការណ៍ក្នុង 14 ថ្ងៃខាងមុខ", "No events in the next 14 days")}</p>}
-      <p className="tzline">{t("ម៉ោងទាំងអស់ជាម៉ោងកម្ពុជា (UTC+7)", "All times are Cambodia time (UTC+7)")}</p>
+      <p className="tzline">{t("ម៉ោងទាំងអស់៖ ", "All times: ") + zoneName(t, tz, Date.now())}</p>
       <button type="button" className="viewcal" onClick={() => open()}>
         <CalendarDays size={18} />
         {t("មើលប្រតិទិន", "View calendar")}

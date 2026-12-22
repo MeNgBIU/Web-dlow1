@@ -2,7 +2,9 @@
 // Small pieces shared by News, the Economic Calendar and the P&L Calendar.
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import { khParts } from "@/lib/time";
+import { load } from "@/lib/data";
+import { zoneOf } from "@/lib/econView";
+import { KH_TZ, zoneParts } from "@/lib/time";
 import { useSlide } from "./motion";
 import type { T } from "./ui";
 
@@ -73,11 +75,16 @@ export function useFilters(t: T, count: number, clear: () => void) {
   };
 }
 
-/** Buttons that can each be on or off. Nothing chosen means everything is shown. */
-export function Chips({ label, chosen, change, choices }: { label: string; chosen: string[]; change: (v: string[]) => void; choices: [string, ReactNode][] }) {
+/** Buttons that can each be on or off. Nothing chosen means everything is shown; `all` is the text of a button that says so. */
+export function Chips({ label, all, chosen, change, choices }: { label: string; all?: string; chosen: string[]; change: (v: string[]) => void; choices: [string, ReactNode][] }) {
   return (
     <div className="chips" role="group" aria-label={label}>
       <small>{label}</small>
+      {all && (
+        <button type="button" aria-pressed={!chosen.length} onClick={() => change([])}>
+          {all}
+        </button>
+      )}
       {choices.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={chosen.includes(v)} onClick={() => change(chosen.includes(v) ? chosen.filter((x) => x !== v) : [...chosen, v])}>
           {text}
@@ -100,9 +107,13 @@ export const Waiting = ({ t, rows = 3 }: { t: T; rows?: number }) => (
 const WEEKDAYS = "អាទិត្យ ចន្ទ អង្គារ ពុធ ព្រហស្បតិ៍ សុក្រ សៅរ៍".split(" ");
 export const MONTHS_KM = "មករា កុម្ភៈ មីនា មេសា ឧសភា មិថុនា កក្កដា សីហា កញ្ញា តុលា វិច្ឆិកា ធ្នូ".split(" ");
 
-/** A Cambodia date for reading, e.g. "19 Dec", "Sat 19 Dec" or "Saturday 19 December 2026". */
-export function dayName(t: T, ms: number, size: "day" | "short" | "long" = "short") {
-  const [y, m, d] = khParts(ms).date.split("-").map(Number);
+/** The time zone economic events are shown in: Cambodia, or the one chosen on the Economic Calendar in this browser. */
+export const eventZone = () => zoneOf(load<unknown>("econ-zone", ""));
+
+/** A date for reading, e.g. "19 Dec", "Sat 19 Dec" or "Saturday 19 December 2026". In Cambodia, unless another zone is given. */
+export const dayName = (t: T, ms: number, size: "day" | "short" | "long" = "short", tz = KH_TZ) => dateName(t, zoneParts(ms, tz).date, size);
+export function dateName(t: T, date: string, size: "day" | "short" | "long" = "short") {
+  const [y, m, d] = date.split("-").map(Number);
   const at = new Date(Date.UTC(y, m - 1, d));
   const en = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
   if (size === "day") return t(`${d} ${MONTHS_KM[m - 1]}`, `${d} ${en({ month: "short" })}`);

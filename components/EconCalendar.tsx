@@ -1,47 +1,91 @@
 "use client";
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileUp, RefreshCw, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FileUp, Globe, RefreshCw, Search, SlidersHorizontal, X, Zap } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
-import { askFor, COUNTRIES, viewRange, type EconEvent, type EconView } from "@/lib/newsView";
-import { addDays, khParts } from "@/lib/time";
-import { Chips, Countdown, dayName, Fold, Segments, useFilters, Waiting } from "./Parts";
-import type { T } from "./ui";
+import { load, save } from "@/lib/data";
+import {
+  askRange,
+  cleanFilter,
+  daysProblem,
+  ECON_CURRENCIES,
+  eventDay,
+  IMPACTS,
+  matches,
+  MAX_DAYS,
+  nextEvent,
+  nextHigh,
+  periodDays,
+  periodOf,
+  stateOf,
+  stepDays,
+  tidyEvents,
+  timeLeft,
+  zoneKey,
+  zoneName,
+  zoneOf,
+  ZONES,
+  type Days,
+  type Period,
+} from "@/lib/econView";
+import { askFor, COUNTRIES, type EconEvent } from "@/lib/newsView";
+import { KH_TZ, zoneParts } from "@/lib/time";
+import EconDetails from "./EconDetails";
+import { Actual, dash, Flag, Impact, stateName, type Latest } from "./EconParts";
+import { Chips, dateName, Fold, Segments, useMedia, Waiting } from "./Parts";
+import { Modal, type T } from "./ui";
+import { impactName } from "./Upcoming";
 
 type Source = { id: string; name: string; url: string; enabled: boolean; reason: string | null; origin: string | null; lastOk: number | null; lastTry: number | null; error: string | null; stale: boolean; count: number };
-type Latest = { metric: string; title: string; period: string; value: string | null; previous: string | null; revisedFrom: string | null; series: string; url: string };
 type Answer = { events: EconEvent[]; sources: Source[]; latest: Latest[]; canImport: boolean; now: number };
 
 const DAY = 864e5;
-const dash = (v: string | null) => v ?? "—";
-const stamp = (ms: number) => khParts(ms).date + " " + khParts(ms).time;
+const EVERY = 5 * 60e3; // the website itself reads each source at that source's own, slower pace
 
-/** Economic calendar from official sources, shown in Cambodia time (UTC+7). No signals, no invented values. */
+/** Economic calendar from official sources. No signals, no invented values: what a source does not say is shown as missing. */
 export default function EconCalendar({ t, start }: { t: T; start?: EconEvent | null }) {
-  const today = khParts(Date.now()).date;
-  const [view, setView] = useState<EconView>(start ? "date" : "today");
-  const [week, setWeek] = useState(0);
-  const [date, setDate] = useState(start ? khParts(start.starts).date : today);
-  const [open, setOpen] = useState(start?.id || "");
-  const [impact, setImpact] = useState<string[]>([]);
-  const [currency, setCurrency] = useState<string[]>([]);
+  const phone = useMedia("(max-width: 760px)");
+  const [now, setNow] = useState(() => Date.now()); // renewed twice a minute; the countdown has its own clock
+  const [zone, setZone] = useState(() => zoneKey(load<unknown>("econ-zone", "")));
+  const tz = zoneOf(zone);
+  const today = zoneParts(now, tz).date;
+  // A named period follows the date; other days are kept as they were chosen.
+  const [chosen, setChosen] = useState<Exclude<Period, "custom"> | Days>(() => {
+    const day = start && eventDay(start, tz);
+    const week = periodDays("week", today);
+    return !day || (day >= week[0] && day <= week[1]) ? "week" : [day, day];
+  });
+  const [picking, setPicking] = useState(false); // "Custom range" was pressed
+  const [open, setOpen] = useState<EconEvent | null>(start ?? null);
+  const [sheet, setSheet] = useState(false);
+  const [filter, setFilter] = useState(() => cleanFilter(load<unknown>("econ-filter", null)));
   const [query, setQuery] = useState("");
   const [data, setData] = useState<Answer | null>(null);
-  const [covered, setCovered] = useState<[number, number][]>([]); // the periods the events on the page belong to
+  const [covered, setCovered] = useState<[number, number][]>([]); // the time the events on the page belong to
   const [failed, setFailed] = useState("");
   const [loading, setLoading] = useState(false);
   const [again, setAgain] = useState(0);
   const [note, setNote] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const range = viewRange(view, today, week, date);
-  const [from, to] = range || [0, 0];
+  const tabs = useRef<HTMLDivElement>(null);
 
+  const days = typeof chosen === "string" ? periodDays(chosen, today) : chosen;
+  const period = picking ? "custom" : periodOf(days, today);
+  const problem = daysProblem(days);
+  const [from, to] = problem ? [0, 0] : askRange(days, tz);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30e3);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => {
     if (!from) return;
     const ctl = new AbortController();
-    async function load() {
+    let last = 0;
+    async function read() {
+      last = Date.now();
       setLoading(true);
       try {
-        const parts = askFor([from, to], Date.now());
+        const parts = askFor([from, to], last);
         const answers: Answer[] = await Promise.all(
           parts.map(async ([a, b]) => {
             const r = await fetch(`/api/econ?from=${a}&to=${b}`, { cache: "no-store", signal: ctl.signal });
@@ -49,51 +93,76 @@ export default function EconCalendar({ t, start }: { t: T; start?: EconEvent | n
             return r.json();
           }),
         );
-        const events = new Map(answers.flatMap((a) => a.events).map((e) => [e.id, e]));
-        setData({ ...answers[0], events: [...events.values()].sort((a, b) => a.starts - b.starts) });
+        setData({ ...answers[0], events: tidyEvents(answers.flatMap((a) => a.events)) });
         setCovered(parts);
         setFailed("");
+        setNow(Date.now());
       } catch (e) {
-        if (!ctl.signal.aborted) setFailed(String((e as Error).message));
+        if (!ctl.signal.aborted) setFailed(String((e as Error).message)); // what is already on the page stays
       } finally {
         if (!ctl.signal.aborted) setLoading(false);
       }
     }
-    load();
-    const id = setInterval(load, 5 * 60e3);
+    read();
+    // Not while the page is hidden; coming back to it reads again when the last answer is old.
+    const due = () => !document.hidden && Date.now() - last >= EVERY - 1e3 && read();
+    const id = setInterval(due, EVERY);
+    document.addEventListener("visibilitychange", due);
     return () => {
       ctl.abort();
       clearInterval(id);
+      document.removeEventListener("visibilitychange", due);
     };
   }, [from, to, again]);
+  // On a phone the periods scroll sideways: keep the chosen one in sight.
+  useEffect(() => {
+    const box = tabs.current!;
+    const on = box.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) box.scrollLeft += on.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - on.offsetWidth) / 2;
+  }, [period]);
 
-  const now = Date.now();
-  const all = data?.events || [];
-  const ready = !!range && covered.some(([a, b]) => a <= from && b >= to); // until then the period is unknown, not empty
-  const inView = all.filter((e) => e.starts >= from && e.starts < to);
-  const shown = inView.filter(
-    (e) =>
-      (!impact.length || impact.includes(e.impact)) &&
-      (!currency.length || currency.includes(e.currency)) &&
-      (e.title + " " + e.sourceName).toLowerCase().includes(query.toLowerCase().trim()),
-  );
-  const next = all.find((e) => !e.tentative && e.starts > now);
-  const currencies = [...new Set([...all.map((e) => e.currency), ...currency])].sort();
-  const enabled = (data?.sources || []).filter((s) => s.enabled);
-  const lastSync = Math.max(0, ...(data?.sources || []).map((s) => s.lastOk || 0));
+  const all = data?.events ?? [];
+  const f = useMemo(() => ({ ...filter, query: query.trim() }), [filter, query]);
+  const wanted = all.filter((e) => matches(e, f));
+  const inDays = (e: EconEvent) => eventDay(e, tz) >= days[0] && eventDay(e, tz) <= days[1];
+  const ready = !problem && covered.some(([a, b]) => a <= from + DAY && b >= to - DAY); // without the margin of askRange; until then the days are unknown, not empty
+  const total = all.filter(inDays).length;
+  const shown = wanted.filter(inDays);
+  const next = nextEvent(wanted, now);
+  const enabled = (data?.sources ?? []).filter((s) => s.enabled);
+  const lastSync = Math.max(0, ...(data?.sources ?? []).map((s) => s.lastOk ?? 0));
   const allFailed = !!data && enabled.every((s) => !s.lastOk && s.error);
-  const level = { high: t("ខ្ពស់", "High"), medium: t("មធ្យម", "Medium"), low: t("ទាប", "Low") };
-  const filters = useFilters(t, currency.length + impact.length + (query.trim() ? 1 : 0), () => {
-    setCurrency([]);
-    setImpact([]);
-    setQuery("");
-  });
-  const steps = view === "week" || view === "date";
-  const step = (n: number) => (view === "week" ? setWeek(week + n) : setDate(addDays(date, n)));
-  const back = view === "week" ? t("សប្ដាហ៍មុន", "Previous week") : t("ថ្ងៃមុន", "Previous day");
-  const forward = view === "week" ? t("សប្ដាហ៍បន្ទាប់", "Next week") : t("ថ្ងៃបន្ទាប់", "Next day");
-  const reload = t("ផ្ទុកឡើងវិញ", "Reload");
+  const noBls = !!data?.sources.some((s) => s.id === "bls" && !s.enabled);
+  const level = impactName(t);
+  const count = filter.impact.length + filter.currency.length;
+  const filtered = count > 0 || !!f.query;
+  const changed = filtered || zone !== KH_TZ || period !== "week";
+  const stamp = (ms: number) => dateName(t, zoneParts(ms, tz).date, "day") + ", " + zoneParts(ms, tz).time;
+  const groups = new Map<string, EconEvent[]>();
+  for (const e of shown) groups.set(eventDay(e, tz), [...(groups.get(eventDay(e, tz)) ?? []), e]);
 
+  function narrow(next: Partial<typeof filter>) {
+    const v = { ...filter, ...next };
+    setFilter(v);
+    save("econ-filter", v);
+  }
+  function clear() {
+    narrow({ impact: [], currency: [] });
+    setQuery("");
+  }
+  function show(v: typeof chosen) {
+    setPicking(false);
+    setChosen(v);
+  }
+  function chooseZone(key: string) {
+    setZone(key);
+    save("econ-zone", key);
+  }
+  /** Days set by hand. They count as "This week" only when that tab itself is pressed. */
+  function range(v: Days) {
+    setPicking(true);
+    setChosen(v);
+  }
   async function importIcs(f: File | undefined) {
     if (!f) return;
     setNote("");
@@ -104,133 +173,222 @@ export default function EconCalendar({ t, start }: { t: T; start?: EconEvent | n
     setAgain((n) => n + 1);
   }
 
-  const days = new Map<string, EconEvent[]>();
-  for (const e of shown) {
-    const d = khParts(e.starts).date;
-    days.set(d, [...(days.get(d) || []), e]);
-  }
+  const back = t("រយៈពេលមុន", "Previous period");
+  const forward = t("រយៈពេលបន្ទាប់", "Next period");
+  const reload = t("ផ្ទុកឡើងវិញ", "Refresh");
+  const everything = t("ទាំងអស់", "All");
+  const chips = (
+    <>
+      <Chips label={t("រូបិយប័ណ្ណ", "Currencies")} all={everything} chosen={filter.currency} change={(currency) => narrow({ currency })} choices={ECON_CURRENCIES.map((c) => [c, c])} />
+      <Chips label={t("កម្រិតសំខាន់", "Impact")} all={everything} chosen={filter.impact} change={(impact) => narrow({ impact })} choices={IMPACTS.map((k) => [k, level[k]])} />
+    </>
+  );
+  const zones = (
+    <label className="econzone">
+      <Globe size={18} aria-hidden="true" />
+      <span className="quiet">{t("ល្វែងម៉ោង", "Time zone")}</span>
+      <select value={zone} onChange={(e) => chooseZone(e.target.value)}>
+        {ZONES.map(([k]) => (
+          <option key={k} value={k}>
+            {zoneName(t, zoneOf(k), now, k)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <div className="econ">
-      <div className="blockhead">
-        <Segments
-          label={t("រយៈពេល", "Period")}
-          value={view}
-          change={(v) => {
-            setView(v);
-            setWeek(0);
-          }}
-          choices={[
-            ["today", t("ថ្ងៃនេះ", "Today")],
-            ["tomorrow", t("ថ្ងៃស្អែក", "Tomorrow")],
-            ["week", t("សប្ដាហ៍នេះ", "This Week")],
-            ["date", t("ជ្រើសថ្ងៃ", "Custom Date")],
-          ]}
-        />
-        <div className="grow" />
-        {filters.button}
-        <button className="ic" title={reload} aria-label={reload} onClick={() => setAgain((n) => n + 1)} disabled={loading}>
-          <RefreshCw className={loading ? "spin" : ""} />
-        </button>
-      </div>
-      {filters.panel(
-        <>
-          <div className="finder">
-            <Search size={17} />
-            <input type="search" placeholder={t("ស្វែងរកព្រឹត្តិការណ៍…", "Search events…")} aria-label={t("ស្វែងរកព្រឹត្តិការណ៍", "Search events")} value={query} onChange={(e) => setQuery(e.target.value)} />
-          </div>
-          <Chips
-            label={t("កម្រិតសំខាន់", "Impact")}
-            chosen={impact}
-            change={setImpact}
-            choices={(["high", "medium", "low"] as const).map((k) => [
-              k,
-              <span key={k} className={"impact " + k}>
-                <i />
-                {level[k]}
-              </span>,
-            ])}
+      <div className="econbar">
+        <div className="econtabs" ref={tabs}>
+          <Segments<Period>
+            label={t("រយៈពេល", "Period")}
+            value={period}
+            change={(v) => (v === "custom" ? range(days) : show(v))}
+            choices={[
+              ["today", t("ថ្ងៃនេះ", "Today")],
+              ["tomorrow", t("ថ្ងៃស្អែក", "Tomorrow")],
+              ["week", t("សប្ដាហ៍នេះ", "This week")],
+              ["next", t("សប្ដាហ៍ក្រោយ", "Next week")],
+              ["custom", t("ជ្រើសថ្ងៃ", "Custom range")],
+            ]}
           />
-          {!!currencies.length && <Chips label={t("រូបិយប័ណ្ណ", "Currency")} chosen={currency} change={setCurrency} choices={currencies.map((c) => [c, c])} />}
-        </>,
+        </div>
+        <div className="econset">
+          {zones}
+          <label className="econpick">
+            <span className="quiet">{t("ទៅកាន់ថ្ងៃ", "Go to date")}</span>
+            <DayInput value={problem ? today : days[0]} change={(d) => !daysProblem([d, d]) && show([d, d])} />
+          </label>
+          <button type="button" className="outline icon" title={reload} aria-label={reload} onClick={() => setAgain((n) => n + 1)} disabled={loading}>
+            <RefreshCw size={18} className={loading ? "spin" : ""} />
+          </button>
+        </div>
+      </div>
+
+      {period === "custom" && (
+        <div className="econrange" role="group" aria-label={t("ជ្រើសថ្ងៃ", "Custom range")}>
+          <label>
+            {t("ចាប់ពី", "From")}
+            <DayInput value={days[0]} change={(d) => range([d, days[1]])} />
+          </label>
+          <label>
+            {t("ដល់", "To")}
+            <DayInput value={days[1]} change={(d) => range([days[0], d])} />
+          </label>
+          {problem && (
+            <p role="alert">
+              {problem === "order"
+                ? t("ថ្ងៃចុងក្រោយត្រូវនៅក្រោយថ្ងៃដំបូង", "The last day must not be before the first day")
+                : problem === "long"
+                  ? t(`ជ្រើសបានច្រើនបំផុត ${MAX_DAYS} ថ្ងៃ`, `Choose up to ${MAX_DAYS} days`)
+                  : t("សូមជ្រើសថ្ងៃ", "Choose a date")}
+            </p>
+          )}
+        </div>
       )}
 
-      <div className="econday">
-        {steps && (
-          <button className="ic" title={back} aria-label={back} disabled={!range} onClick={() => step(-1)}>
-            <ChevronLeft />
+      <div className="econfilters">
+        <div className="finder">
+          <Search size={18} />
+          <input type="search" placeholder={t("ស្វែងរក (ឧ. GDP, FOMC, inflation)", "Search events (e.g. GDP, FOMC, inflation)")} aria-label={t("ស្វែងរកព្រឹត្តិការណ៍", "Search events")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        {phone ? (
+          <button type="button" className={"outline filterbutton" + (count ? " on" : "")} aria-haspopup="dialog" onClick={() => setSheet(true)}>
+            <SlidersHorizontal size={17} />
+            {t("តម្រង", "Filters")}
+            {count > 0 && <b>{count}</b>}
           </button>
-        )}
-        {view === "date" ? (
-          <input type="date" aria-label={t("ជ្រើសថ្ងៃ", "Custom date")} value={date} onChange={(e) => setDate(e.target.value)} />
         ) : (
-          <h2>{view === "week" ? dayName(t, from, "day") + " – " + dayName(t, to - 1, "day") : dayName(t, from, "long")}</h2>
+          chips
         )}
-        {steps && (
-          <button className="ic" title={forward} aria-label={forward} disabled={!range} onClick={() => step(1)}>
-            <ChevronRight />
-          </button>
-        )}
-        <div className="grow" />
-        <small>{t("ម៉ោងកម្ពុជា (UTC+7)", "Cambodia time (UTC+7)")}</small>
       </div>
 
       {failed && (
         <p className="notice" role="alert">
           {t("មិនអាចផ្ទុកប្រតិទិនបាន", "The calendar could not be loaded")}: {failed}
+          {data && ". " + t("កំពុងបង្ហាញទិន្នន័យដែលបានផ្ទុកមុន។", "What was loaded before is still shown.")}
         </p>
       )}
       {allFailed && <p className="notice">{t("ប្រភពទាំងអស់បរាជ័យ — នេះមិនមែនថ្ងៃគ្មានព្រឹត្តិការណ៍ទេ។", "Every source failed — this is not an empty day.")}</p>}
       {!allFailed && enabled.some((s) => s.stale) && <p className="notice">{t("ទិន្នន័យពីប្រភពខ្លះហួសសម័យ។ សូមមើល «ប្រភពទិន្នន័យ»។", "Data from some sources is out of date. See “Data sources”.")}</p>}
 
-      <section className="block events" aria-busy={loading}>
-        {range && !ready && !failed && <Waiting t={t} rows={3} />}
-        {ready && !!shown.length && (
-          <div className="eventrow head" aria-hidden="true">
-            <span>{t("ម៉ោង", "Time")}</span>
-            <span>{t("ប្រទេស", "Country")}</span>
-            <span>{t("ព្រឹត្តិការណ៍", "Event")}</span>
-            <span>Actual</span>
-            <span>Forecast</span>
-            <span>Previous</span>
-          </div>
-        )}
-        {ready &&
-          [...days].map(([day, list]) => (
-            <div key={day}>
-              {view === "week" && <h3 className="dayline">{dayName(t, list[0].starts, "long")}</h3>}
-              {list.map((e) => (
-                <EventRow key={e.id} t={t} e={e} level={level[e.impact]} past={e.starts <= now && !e.tentative} open={open === e.id} toggle={() => setOpen(open === e.id ? "" : e.id)} />
-              ))}
-            </div>
-          ))}
-        {ready && !shown.length && !allFailed && (
-          <p className="nothing">
-            {inView.length ? t("គ្មានព្រឹត្តិការណ៍ត្រូវនឹងតម្រង", "No events match the filters") : t("គ្មានព្រឹត្តិការណ៍ពីប្រភពដែលបានភ្ជាប់សម្រាប់ពេលនេះ", "No events from the connected sources for this period")}
-          </p>
-        )}
-        {!range && <p className="nothing">{t("សូមជ្រើសថ្ងៃ", "Choose a date")}</p>}
-      </section>
+      <div className="econgrid">
+        <div className="econmain">
+          <NextEvent t={t} tz={tz} event={next} same={next ? wanted.filter((e) => !e.tentative && e.starts === next.starts).length - 1 : 0} known={!!data} filtered={filtered} open={setOpen} done={() => setAgain((n) => n + 1)} />
 
-      {next && !shown.includes(next) && (
-        <button
-          type="button"
-          className="nextrelease"
-          onClick={() => {
-            setDate(khParts(next.starts).date);
-            setView("date");
-            setOpen(next.id);
-          }}
-        >
-          <span>
-            <small>
-              {t("ចេញផ្សាយបន្ទាប់", "Next release")} · {dayName(t, next.starts)} {khParts(next.starts).time}
-            </small>
-            <b>{next.title}</b>
-          </span>
-          <Countdown t={t} to={next.starts} done={() => setAgain((n) => n + 1)} />
-        </button>
-      )}
+          <section className="block econlist" aria-busy={loading} aria-labelledby="econdays">
+            <div className="econhead">
+              <button type="button" className="outline icon" title={back} aria-label={back} disabled={!!problem} onClick={() => show(stepDays(days, -1))}>
+                <ChevronLeft size={19} />
+              </button>
+              <h2 id="econdays">{problem ? t("ជ្រើសថ្ងៃ", "Custom range") : days[0] === days[1] ? dateName(t, days[0], "long") : `${dateName(t, days[0], "day")} – ${dateName(t, days[1], "day")} ${days[1].slice(0, 4)}`}</h2>
+              <button type="button" className="outline icon" title={forward} aria-label={forward} disabled={!!problem} onClick={() => show(stepDays(days, 1))}>
+                <ChevronRight size={19} />
+              </button>
+              <p>
+                <span role="status">
+                  {ready && (filtered ? t(`${shown.length} ក្នុងចំណោម ${total} ព្រឹត្តិការណ៍`, `${shown.length} of ${total} events`) : t(`${total} ព្រឹត្តិការណ៍`, total === 1 ? "1 event" : `${total} events`))}
+                </span>
+                {!!lastSync && (
+                  <span>
+                    {t("ធ្វើបច្ចុប្បន្នភាព ", "Updated ")}
+                    {stamp(lastSync)}
+                  </span>
+                )}
+              </p>
+              {filtered && (
+                <button type="button" className="btn-flat" onClick={clear}>
+                  <X size={16} />
+                  {t("សម្អាតតម្រង", "Clear filters")}
+                </button>
+              )}
+              {changed && (
+                <button
+                  type="button"
+                  className="btn-flat"
+                  onClick={() => {
+                    clear();
+                    chooseZone(KH_TZ);
+                    show("week");
+                  }}
+                >
+                  {t("កំណត់ដើមវិញ", "Reset defaults")}
+                </button>
+              )}
+            </div>
+            {!problem && !ready && !failed && <Waiting t={t} rows={5} />}
+            {ready && !!shown.length && (
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("ម៉ោង", "Time")}</th>
+                    <th scope="col">{t("រូបិយប័ណ្ណ", "Currency")}</th>
+                    <th scope="col">{t("ព្រឹត្តិការណ៍", "Event")}</th>
+                    <th scope="col">{t("កម្រិតសំខាន់", "Impact")}</th>
+                    <th scope="col" className="num">
+                      Actual
+                    </th>
+                    <th scope="col" className="num">
+                      Forecast
+                    </th>
+                    <th scope="col" className="num">
+                      Previous
+                    </th>
+                    <th scope="col">
+                      <span className="quiet">{t("ព័ត៌មានលម្អិត", "Details")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                {[...groups].map(([day, list]) => (
+                  <tbody key={day}>
+                    <tr className="econdate">
+                      <th colSpan={8} scope="rowgroup">
+                        <CalendarDays size={18} aria-hidden="true" />
+                        {dateName(t, day, "long")}
+                        {day === today && <em>{t("ថ្ងៃនេះ", "Today")}</em>}
+                      </th>
+                    </tr>
+                    {list.map((e) => (
+                      <Row key={e.id} t={t} e={e} tz={tz} now={now} open={() => setOpen(e)} />
+                    ))}
+                  </tbody>
+                ))}
+              </table>
+            )}
+            {ready && !shown.length && !allFailed && (
+              <div className="econnone">
+                <CalendarDays size={28} aria-hidden="true" />
+                <b>{total ? t("គ្មានព្រឹត្តិការណ៍ត្រូវនឹងតម្រង", "No events match the filters") : t("គ្មានព្រឹត្តិការណ៍ពីប្រភពដែលបានភ្ជាប់សម្រាប់ពេលនេះ", "No events from the connected sources for this period")}</b>
+                {noBls && <p>{t("កាលបរិច្ឆេទ CPI, PPI និងការងារ (NFP) មិនទាន់មានទេ ព្រោះកាលវិភាគ BLS មិនទាន់បានភ្ជាប់។ តួលេខចុងក្រោយមាននៅខាងក្រោម។", "CPI, PPI and jobs (NFP) dates are missing because the BLS schedule is not connected. Their latest figures are below.")}</p>}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside className="block econside" aria-labelledby="econhigh">
+          <h2 id="econhigh">
+            <Zap size={19} aria-hidden="true" />
+            {t("ព្រឹត្តិការណ៍សំខាន់ខាងមុខ", "Upcoming high-impact events")}
+          </h2>
+          {!data && !failed && <Waiting t={t} rows={3} />}
+          {data && !nextHigh(all, now).length && <p className="nothing">{t("គ្មានព្រឹត្តិការណ៍សំខាន់ក្នុង 45 ថ្ងៃខាងមុខ", "No high-impact events in the next 45 days")}</p>}
+          <ul>
+            {nextHigh(all, now).map((e) => (
+              <li key={e.id}>
+                <button type="button" onClick={() => setOpen(e)}>
+                  <Flag currency={e.currency} size={28} />
+                  <b title={e.title}>{e.title}</b>
+                  <small>
+                    {e.currency} · {dateName(t, eventDay(e, tz), "day")} · {e.tentative ? t("មិនទាន់កំណត់ម៉ោង", "Time not set") : zoneParts(e.starts, tz).time}
+                  </small>
+                  <Impact t={t} e={e} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
 
       {!!data?.latest.length && (
         <Fold title={t("តួលេខចុងក្រោយដែលបានចេញផ្សាយ", "Latest published figures")} side="BLS">
@@ -273,8 +431,8 @@ export default function EconCalendar({ t, start }: { t: T; start?: EconEvent | n
         ))}
         <p>
           {t(
-            `Forecast បង្ហាញ «—» ព្រោះមិនមានប្រភពមានអាជ្ញាប័ណ្ណ។ កម្រិតសំខាន់ជាចំណាត់ថ្នាក់របស់ ${BRAND}។ មិនមែនជាសញ្ញាជួញដូរទេ។ Forex Factory មិនត្រូវបានភ្ជាប់ទេ ដោយសារមិនមានការអនុញ្ញាតជាលាយលក្ខណ៍អក្សរ។`,
-            `Forecast shows “—” because there is no licensed consensus source. Importance is a ${BRAND} classification. Nothing here is a trading signal. Forex Factory is not connected: there is no written permission.`,
+            `ប្រភពទាំងនេះមានតែសហរដ្ឋអាមេរិក (USD)។ Forecast បង្ហាញ «—» ព្រោះមិនមានប្រភពមានអាជ្ញាប័ណ្ណ។ កម្រិតសំខាន់ជាចំណាត់ថ្នាក់របស់ ${BRAND}។ មិនមែនជាសញ្ញាជួញដូរទេ។ Forex Factory មិនត្រូវបានភ្ជាប់ទេ ដោយសារមិនមានការអនុញ្ញាតជាលាយលក្ខណ៍អក្សរ។`,
+            `These sources cover the United States (USD) only. Forecast shows “—” because there is no licensed consensus source. Importance is a ${BRAND} classification. Nothing here is a trading signal. Forex Factory is not connected: there is no written permission.`,
           )}
         </p>
         <div className="sheetactions">
@@ -294,83 +452,139 @@ export default function EconCalendar({ t, start }: { t: T; start?: EconEvent | n
           {note && <small role="status">{note}</small>}
         </div>
       </Fold>
+
+      {phone && sheet && (
+        <Modal sheet title={t("តម្រង", "Filters")} close={() => setSheet(false)}>
+          {chips}
+          <div className="econdone">
+            <button type="button" className="outline" disabled={!count} onClick={() => narrow({ impact: [], currency: [] })}>
+              {t("សម្អាតតម្រង", "Clear filters")}
+            </button>
+            <button type="button" className="primary" onClick={() => setSheet(false)}>
+              {t(`បង្ហាញ ${shown.length} ព្រឹត្តិការណ៍`, `Show ${shown.length} events`)}
+            </button>
+          </div>
+        </Modal>
+      )}
+      {open && <EconDetails t={t} e={all.find((e) => e.id === open.id) ?? open} tz={tz} now={now} latest={data?.latest ?? []} close={() => setOpen(null)} />}
     </div>
   );
 }
 
-/** One release. The row opens to show where the figures come from. */
-function EventRow({ t, e, level, past, open, toggle }: { t: T; e: EconEvent; level: string; past: boolean; open: boolean; toggle: () => void }) {
-  const country = COUNTRIES[e.currency];
+/** A date field that waits for a whole date, so typing a year does not jump through the years before it. */
+function DayInput({ value, change }: { value: string; change: (day: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
   return (
-    <div className={"event" + (past ? " past" : "") + (open ? " open" : "")}>
-      <button type="button" className="eventrow" aria-expanded={open} onClick={toggle}>
-        <span className="when">{e.tentative ? t("មិនទាន់កំណត់", "Not set") : khParts(e.starts).time}</span>
-        <span className="country">
-          {country && <img src={`/flags/${country[0]}.svg`} alt="" width={22} height={22} />}
-          <span>
-            {e.currency}
-            {country && <small>{t(country[1], country[2])}</small>}
-          </span>
-        </span>
-        <span className="what">
-          <b>{e.title}</b>
-          <small className={"impact " + e.impact}>
-            <i />
-            {level}
-            {e.refPeriod && " · " + e.refPeriod}
+    <input
+      type="date"
+      min="2000-01-01"
+      max="2099-12-31"
+      value={draft}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (/^20\d{2}-/.test(e.target.value)) change(e.target.value);
+      }}
+      onBlur={() => setDraft(value)}
+    />
+  );
+}
+
+function Row({ t, e, tz, now, open }: { t: T; e: EconEvent; tz: string; now: number; open: () => void }) {
+  const state = stateOf(e, now);
+  return (
+    <tr className={"econrow " + state}>
+      <td className="clock">{e.tentative ? "—" : zoneParts(e.starts, tz).time}</td>
+      <td className="cur">
+        <Flag currency={e.currency} size={24} />
+        {e.currency}
+      </td>
+      <td className="what">
+        {/* The button covers the whole row (econ.css), so a press anywhere opens the details. */}
+        <button type="button" aria-haspopup="dialog" onClick={open}>
+          <b title={e.title}>{e.title}</b>
+          <small>
+            <em className={state}>{stateName(t)[state]}</em> · {e.sourceName}
           </small>
-        </span>
-        <span className="num" data-label="Actual">
-          {dash(e.actual)}
-        </span>
-        <span className="num" data-label="Forecast">
-          {dash(e.forecast)}
-        </span>
-        <span className="num" data-label="Previous">
-          {dash(e.previous)}
-          {e.revisedFrom && <sup>r</sup>}
-        </span>
-        <ChevronDown size={18} />
+        </button>
+      </td>
+      <td className="imp">
+        <Impact t={t} e={e} />
+      </td>
+      <td className="num" data-label="Actual">
+        <Actual t={t} e={e} />
+      </td>
+      <td className="num" data-label="Forecast">
+        {dash(e.forecast)}
+      </td>
+      <td className="num" data-label="Previous">
+        {dash(e.previous)}
+        {e.revisedFrom && (
+          <small>
+            {t("ពី", "from")} {e.revisedFrom}
+          </small>
+        )}
+      </td>
+      <td className="go">
+        <ChevronRight size={19} aria-hidden="true" />
+      </td>
+    </tr>
+  );
+}
+
+function NextEvent({ t, tz, event: e, same, known, filtered, open, done }: { t: T; tz: string; event?: EconEvent; same: number; known: boolean; filtered: boolean; open: (e: EconEvent) => void; done: () => void }) {
+  const box = (children: ReactNode) => (
+    <section className="econnext" aria-label={t("ព្រឹត្តិការណ៍បន្ទាប់", "Next event")}>
+      <strong>{t("ព្រឹត្តិការណ៍បន្ទាប់", "Next event")}</strong>
+      {children}
+    </section>
+  );
+  if (!e)
+    return box(
+      <p>{!known ? t("កំពុងផ្ទុក…", "Loading…") : filtered ? t("គ្មានព្រឹត្តិការណ៍ខាងមុខត្រូវនឹងតម្រងក្នុង 45 ថ្ងៃ", "No event in the next 45 days matches the filters") : t("គ្មានព្រឹត្តិការណ៍មានម៉ោងកំណត់ក្នុង 45 ថ្ងៃខាងមុខ", "No event with a set time in the next 45 days")}</p>,
+    );
+  const country = COUNTRIES[e.currency];
+  return box(
+    <>
+      <Flag currency={e.currency} size={46} />
+      <button type="button" className="what" aria-haspopup="dialog" onClick={() => open(e)}>
+        <b title={e.title}>{e.title}</b>
+        <small>
+          {e.currency}
+          {country && " · " + t(country[1], country[2])} · {dateName(t, eventDay(e, tz))}, {zoneParts(e.starts, tz).time}
+          {same > 0 && " · " + t(`និង ${same} ទៀតម៉ោងដូចគ្នា`, `+${same} at the same time`)}
+        </small>
       </button>
-      {open && (
-        <div className="eventmore">
-          <dl className="facts">
-            <div>
-              <dt>{t("ពេលចេញផ្សាយ", "Release time")}</dt>
-              <dd>
-                {dayName(t, e.starts, "long")}
-                {!e.tentative && ", " + khParts(e.starts).time + " (UTC+7)"}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("ម៉ោងប្រភព", "Source time")}</dt>
-              <dd>{e.sourceLocal} (New York)</dd>
-            </div>
-            {e.refPeriod && (
-              <div>
-                <dt>{t("សម្រាប់រយៈពេល", "Reference period")}</dt>
-                <dd>{e.refPeriod}</dd>
-              </div>
-            )}
-            <div>
-              <dt>{t("កម្រិតសំខាន់", "Impact")}</dt>
-              <dd>
-                {level} <small>({t("ចំណាត់ថ្នាក់ " + BRAND, BRAND + " classification")})</small>
-              </dd>
-            </div>
-            {e.revisedFrom && (
-              <div>
-                <dt>{t("Previous កែប្រែពី", "Previous revised from")}</dt>
-                <dd>{e.revisedFrom}</dd>
-              </div>
-            )}
-          </dl>
-          <a className="outline" href={e.url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={16} />
-            {t("មើលនៅ", "Open at")} {e.sourceName}
-          </a>
-        </div>
-      )}
-    </div>
+      <Impact t={t} e={e} full />
+      <div className="left">
+        <small>
+          <Clock size={15} aria-hidden="true" />
+          {t("ចាប់ផ្ដើមក្នុង", "Starts in")}
+        </small>
+        <Left key={e.starts} t={t} to={e.starts} done={done} />
+      </div>
+    </>,
+  );
+}
+
+/** "01d 21h 40m 25s". Only this is drawn again each second. */
+function Left({ t, to, done }: { t: T; to: number; done: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  const over = now >= to;
+  useEffect(() => {
+    if (over) return done();
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [over]);
+  const units = [t("ថ្ងៃ", "d"), t("ម៉ោង", "h"), t("នាទី", "m"), t("វិ", "s")];
+  return (
+    <b role="timer">
+      {timeLeft(to - now).map((n, i) => (
+        <span key={i}>
+          {n}
+          <i>{units[i]}</i>
+        </span>
+      ))}
+    </b>
   );
 }

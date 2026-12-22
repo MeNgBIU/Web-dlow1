@@ -11,7 +11,7 @@
   scale: 0.94;
 }
 /* Rows that run from edge to edge get a tint instead: a row that shrinks would show the page behind it. */
-:is(.option, .pickrow, .sidebar a, .sidebar button, .newscard, .dashrow, .dayrow, .day, .leadstory, .ticker, .frame button, .serverlist button, .shapes button, .chartset > *, [role="option"], button.eventrow, summary, .more):not(:disabled):active {
+:is(.option, .pickrow, .sidebar a, .sidebar button, .newscard, .dashrow, .dayrow, .day, .leadstory, .ticker, .frame button, .serverlist button, .shapes button, .chartset > *, [role="option"], summary, .more):not(:disabled):active {
   background-image: linear-gradient(color-mix(in srgb, var(--focus) 9%, transparent) 0 0);
 }
 /* A button that is at work is not a button that is switched off. */

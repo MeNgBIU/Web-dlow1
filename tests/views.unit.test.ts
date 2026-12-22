@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
-import { artOf, askFor, categoriesOf, topicOf, viewRange } from "../lib/newsView.ts";
+import { artOf, categoriesOf, topicOf } from "../lib/newsView.ts";
 import { routeOf } from "../lib/data.ts";
 import { dayCosts, dealParts, journalStats, niceScale, shortMoney } from "../lib/pnlView.ts";
 
@@ -40,20 +40,6 @@ test("a topic comes only from the publisher's address", () => {
   assert.equal(topicOf({ source: "ECB", url: "https://www.ecb.europa.eu/press/govcdec/otherdec/2026/html/x.en.html" })?.[1], "Governing Council");
   assert.equal(topicOf({ source: "ECB", url: "https://www.ecb.europa.eu/press/pr/date/2026/html/x.en.html" }), null);
   assert.equal(topicOf({ source: "ECB", url: "bad" }), null);
-});
-
-test("calendar views are Cambodia days, and far dates stay inside the server's range limit", () => {
-  const at = (s: string) => Date.parse(s);
-  assert.deepEqual(viewRange("today", "2026-12-19", 0, ""), [at("2026-12-18T17:00Z"), at("2026-12-19T17:00Z")]);
-  assert.deepEqual(viewRange("tomorrow", "2026-12-31", 0, ""), [at("2026-12-31T17:00Z"), at("2027-01-01T17:00Z")]);
-  assert.deepEqual(viewRange("week", "2026-12-19", 1, ""), [at("2026-12-20T17:00Z"), at("2026-12-27T17:00Z")]);
-  assert.deepEqual(viewRange("date", "2026-12-19", 0, "2026-03-01"), [at("2026-02-28T17:00Z"), at("2026-03-01T17:00Z")]);
-  assert.equal(viewRange("date", "2026-12-19", 0, ""), null);
-  const now = at("2026-12-19T05:00Z");
-  assert.equal(askFor(viewRange("today", "2026-12-19", 0, "")!, now).length, 1);
-  const far = askFor(viewRange("date", "2026-12-19", 0, "2026-03-01")!, now);
-  assert.equal(far.length, 2);
-  for (const [a, b] of far) assert.ok(b > a && b - a <= 62 * 864e5);
 });
 
 test("every page has one address, earlier addresses still work, and unknown ones open the dashboard", () => {

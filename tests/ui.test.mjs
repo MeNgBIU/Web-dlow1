@@ -440,10 +440,10 @@ test("News and Economic Calendar say when a feed is missing and never invent row
   await p.type('input[aria-label="Search news"]', "zzzz-no-such-story");
   await p.until(`!document.querySelector(".newsmain .newscard, .leadstory")`);
   await p.ev(`location.hash = "economy"`);
-  await p.click(".econ button", "This Week");
-  await p.until(`document.querySelector(".econ [aria-pressed=true], .econ [aria-checked=true]").textContent.includes("This Week")`);
+  await p.until(`document.querySelector(".econtabs [aria-pressed=true]")?.textContent === "This week"`);
   assert.match(await p.ev(`document.querySelector(".econ").innerText`), /UTC\+7/);
-  assert.equal(await p.ev(`document.querySelectorAll(".econ .eventrow:not(.head)").length`), 0, "this copy has no feed, so there is no event");
+  assert.equal(await p.ev(`document.querySelectorAll(".econ .econrow").length`), 0, "this copy has no feed, so there is no event");
+  assert.equal(await p.ev(`document.querySelectorAll(".econ [role=timer]").length`), 0, "and nothing to count down to");
   await p.close();
 });
 

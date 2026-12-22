@@ -52,3 +52,4 @@ handover log and file dates.
 | 2026-12-21 | Motion system (`motion.css`, `motion.ts`): things leave softly, sliding marks, press feedback everywhere, busy states, sheets that can be pulled down; no new library |
 | 2026-12-21 11:45 | Chart upgrade (Task O): every test suite run on a copy; five fixes in `tests/market-ui.test.mjs` (34/34); not committed |
 | 2026-12-21 23:20 | Market News redesign after the owner's picture: two columns, featured card, categories from real words only, events panel with countdown; not committed |
+| 2026-12-22 11:35 | Economic Calendar redesign after the owner's picture: periods, time zones, filters, countdown, table, details; no new source; on 3010 since 11:28; committed 2026-12-22 |

@@ -3,8 +3,9 @@ import { ArrowUpRight, CalendarDays, Play, PlugZap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DEFAULT_WATCHLIST, load, SYMBOLS, type Person } from "@/lib/data";
 import { artOf, COUNTRIES, type EconEvent, type NewsItem } from "@/lib/newsView";
-import { khParts } from "@/lib/time";
-import { dayName, Waiting } from "./Parts";
+import { eventDay, zoneName } from "@/lib/econView";
+import { KH_TZ, khParts, offsetName, zoneParts } from "@/lib/time";
+import { dateName, dayName, eventZone, Waiting } from "./Parts";
 import { Asset, type T } from "./ui";
 import { impactName, useUpcoming } from "./Upcoming";
 
@@ -111,6 +112,7 @@ function Instrument({ sym }: { sym: string }) {
 /** The next three releases, in Cambodia time. A press opens the details in the calendar. */
 function Events({ t, open }: { t: T; open: (e?: EconEvent) => void }) {
   const { next, failed } = useUpcoming(3);
+  const tz = eventZone();
   const level = impactName(t);
   return (
     <section className="block" aria-labelledby="upcoming">
@@ -128,9 +130,9 @@ function Events({ t, open }: { t: T; open: (e?: EconEvent) => void }) {
       )}
       {next?.map((e) => (
         <button key={e.id} type="button" className="dashrow eventline" onClick={() => open(e)}>
-          <span className="when" title={t("ម៉ោងកម្ពុជា (UTC+7)", "Cambodia time (UTC+7)")}>
-            <b>{dayName(t, e.starts)}</b>
-            <small>{e.tentative ? t("មិនទាន់កំណត់ម៉ោង", "Time not set") : khParts(e.starts).time}</small>
+          <span className="when" title={zoneName(t, tz, e.starts)}>
+            <b>{dateName(t, eventDay(e, tz))}</b>
+            <small>{e.tentative ? t("មិនទាន់កំណត់ម៉ោង", "Time not set") : zoneParts(e.starts, tz).time + (tz === KH_TZ ? "" : " " + offsetName(e.starts, tz))}</small>
           </span>
           {COUNTRIES[e.currency] ? (
             <img className="round" src={`/flags/${COUNTRIES[e.currency][0]}.svg`} alt={t(COUNTRIES[e.currency][1], COUNTRIES[e.currency][2])} width={34} height={34} decoding="async" />

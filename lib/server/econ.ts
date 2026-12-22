@@ -445,6 +445,7 @@ type EventRow = {
   ref_period: string | null;
   metric: string | null;
   url: string;
+  seen: number;
 };
 
 /** Latest and first-published values per series and period. */
@@ -511,6 +512,8 @@ export function readEvents(from: number, to: number, now = Date.now()) {
         sourceLocal: r.source_local,
         sourceTz: r.source_tz,
         refPeriod: r.ref_period,
+        metric: r.metric,
+        seen: r.seen, // when this entry was last read from the source
         actual,
         forecast: null, // no authorized consensus source
         previous,
@@ -519,6 +522,16 @@ export function readEvents(from: number, to: number, now = Date.now()) {
       };
     })
     .filter((e) => e.starts >= from && e.starts < to);
+}
+
+/** Up to twelve published months of a metric, newest first, as BLS states them now. A month without a value is left out. */
+function historyOf(metric: string, latest: string, value: (series: string, period: string) => string | undefined) {
+  const out: { period: string; value: string }[] = [];
+  for (let i = 0, period = latest; i < 12; i++, period = prevMonth(period)) {
+    const v = metricValue(metric, period, value);
+    if (v !== null) out.push({ period, value: v });
+  }
+  return out;
 }
 
 /** Latest published BLS values (shown even when the schedule source is not configured). */
@@ -540,6 +553,7 @@ export function latestResults() {
         value: metricValue(id, period, obs.latest),
         previous,
         revisedFrom: previous && original && original !== previous ? original : null,
+        history: historyOf(id, period, obs.latest),
         series: m.series,
         url: BLS_PAGES[m.kind],
       };

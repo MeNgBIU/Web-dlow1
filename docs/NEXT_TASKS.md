@@ -2,6 +2,14 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Economic Calendar redesign (2026-12-22, on 3010 since 11:28, committed, not pushed)
+
+1. Done: page, tests, docs (`CALENDAR_REDESIGN.md`).
+2. **Owner:** look at `docs/screenshots/calendar-redesign/` or 3010.
+3. **Owner:** connect the BLS schedule, or CPI, PPI and NFP stay out of the calendar: download the .ics at bls.gov and import it under Data sources
+   (signed in as admin), or set `ATC_BLS_CONTACT` in `.env.local`.
+4. **Owner:** look on a real iPhone, iPad and Android.
+
 ## Market News redesign (2026-12-21 23:20, not committed, not on 3010)
 
 1. Done: layout, filters, featured card, Latest news, events panel, Top stories, English/Khmer, three themes; tests on a copy (`HANDOVER.md`).

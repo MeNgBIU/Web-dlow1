@@ -3,6 +3,28 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-22 11:35: Economic Calendar redesign (owner's reference picture)
+
+**On 3010 since 11:28** (owner: "Put it on 3010"). **Committed 2026-12-22 (owner asked), not pushed.** Backup `backups/angkor-backup-2026-12-22_112727-667` checked undamaged; only the
+3010 window stopped (3020 kept running); build PASS in the project folder (working tree on `ae38f41`, with the ICT files already on 3010 since
+2026-12-21 16:42); started by the task "Dlowfinancial pilot"; mode PILOT; site, `/api/econ`, `/api/market-news` and 3020 health 200; all 26 table counts
+unchanged. Seen there as a guest: calendar in Khmer and at 390 px, countdown running, every page opens, no page errors. Branch `ict-liquidity-fvg` (the ICT session's uncommitted files were not touched). Details: `CALENDAR_REDESIGN.md`.
+- New page: period tabs (This week first), arrows, date field, custom range, time zone (six), search with usual names (CPI, NFP, interest
+  rate), currency and impact chips, next event with a live countdown, table by day with a sticky head, high-impact list, details dialog, filter sheet
+  and cards on a phone. Khmer and English, three themes.
+- News and the Dashboard show events in the zone chosen here (Cambodia unless changed). "Today" now rolls over at midnight on an open page.
+- API: only additions (`metric`, `seen`, `history`). No new source, package or paid service.
+- Files: `components/{EconCalendar,EconDetails,EconParts,Parts,Upcoming,Dashboard}.tsx`, `lib/{econView,newsView,time}.ts`, `lib/server/econ.ts`,
+  `app/{econ,clean,sections,motion}.css`, `app/layout.tsx`, `package.json` (`test:econ-ui`), tests, docs, screenshots.
+- Tests on a copy without `data/` and `.env.local`: tsc PASS; `npm test` 209/209; build PASS; `test:api` 31/31; `test:mt5` 29 + 27/27;
+  `test:ui` 28/28; new `test:econ-ui` 7/7 (FIXTURE); `test:market-ui` 40/43: both "angle alignment" tests (shapes with the magnet; finger) fail with the same numbers when the calendar files are put back to `HEAD`, so not from this work, cause NOT FOUND; "guests and members watch one shared feed" passes alone (it fails only after them). Lint: the project has no linter.
+- Seen with the real sources: next event GDP 23 Dec 20:30 (08:30 New York). Actual, Previous and history were seen with FIXTURE data only,
+  because no real BLS event is in the calendar until its schedule is connected.
+- NOT TESTED: physical iPhone, iPad, Android; Safari and Firefox.
+- Codex review prompt: review the commit "Economic Calendar redesign" against `AGENTS.md` and `docs/CALENDAR_REDESIGN.md`. Look for: an invented
+  or wrongly labelled value; wrong day or time near midnight and clock changes; a countdown to a wrong event; a filter that hides events without
+  saying so; CSS that reaches other pages; missing Khmer; anything that changes Dashboard or News when the zone is Cambodia.
+
 ## 2026-12-21 23:20: Market News redesign (owner's reference picture)
 
 **Not committed, not on 3010.** Branch `ict-liquidity-fvg` (the other session's ICT files were not touched). Details: `NEWS_REDESIGN.md`.

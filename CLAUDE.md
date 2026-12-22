@@ -22,3 +22,5 @@
   `docs/ICT_INDICATOR_ALGORITHM.md`. Code `lib/ict.ts`, `lib/ictPaint.ts`, `components/IctSettings.tsx`; its settings are `Prefs.ict`.
   Never add signals, order blocks, BOS/CHoCH or trading to it without the owner's approval. Speed: `node tests/chart-engine/ict-bench.mjs`.
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.
+- Economic Calendar: `docs/CALENDAR_REDESIGN.md`. Rules in `lib/econView.ts`, looks in `app/econ.css`, browser test `npm run test:econ-ui` (FIXTURE). Never show a figure,
+  forecast, description or currency that a connected source does not give.

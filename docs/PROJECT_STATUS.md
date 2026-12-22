@@ -28,7 +28,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Market news | REDESIGNED, VERIFIED on a copy, NOT COMMITTED | 2026-12-21 23:20: two-column layout after the owner's picture (`NEWS_REDESIGN.md`), real Fed/ECB items, events and TradingView. Not on 3010. Physical phones NOT TESTED |
 | Coloured cards for the P&L figures | VERIFIED on a copy, SIMULATED | 2026-12-20 19:42. In `main`, on 3010 since 2026-12-20 19:46. With the real account: NOT TESTED |
 | P&L Calendar layout (account header, four figures, list view, day panel) | VERIFIED on the simulated site | 2026-12-19 23:42. With a real account: NOT TESTED |
-| Economic calendar | PARTIALLY IMPLEMENTED | Fed, FOMC, BEA and BLS data live. BLS schedule needs a setting |
+| Economic calendar | REDESIGNED, ON 3010 since 2026-12-22 11:28, committed, not pushed | 2026-12-22: `CALENDAR_REDESIGN.md`. Fed, FOMC and BEA schedules live, USD only. CPI, PPI and NFP dates need the BLS schedule (a setting or an import). No forecast source. Physical phones NOT TESTED |
 | Website accounts (`/account`) | COMPLETE AND VERIFIED | Automated tests, off by default (`ATC_ACCOUNTS=1`). No mail provider: the owner confirms addresses with `scripts/account.mjs`. Google login NOT IMPLEMENTED |
 | Admin sign-in and dashboard (`/admin/login`, `/admin`) | COMPLETE AND VERIFIED on a copy | Eight sections. Tests and browser, with simulated accounts. On 3010 too; the sign-in there waits for the owner's admin account |
 | Pilot and production mode | FIXTURE-ONLY | Pilot is in use. Production is OFF and refused until a demo report matched and an admin exists |
@@ -89,7 +89,6 @@ A source page that loses only some of its events is still accepted as a normal u
 - Expired MetaApi accounts are cleaned up only when someone starts a new connection, so a billable one could remain.
 - `ATC_SESSION_SECRET` shorter than 32 characters is ignored without a warning.
 - There is no general rate limit on `/api/entries`.
-- "Today" in the economic calendar does not roll over at midnight on an open page.
 - The loading spinner ignores the reduced-motion setting.
 
 Main pages send no Content-Security-Policy, HSTS or Permissions-Policy. `/account` and `/admin` have a CSP. More: `SECURITY_REPORT.md`.

@@ -245,11 +245,11 @@
 .fold summary small {
   text-align: right;
 }
-.fold summary svg, .event > .eventrow > svg {
+.fold summary svg {
   color: var(--muted);
   transition: transform var(--motion-normal) var(--ease-out);
 }
-.fold[open] summary svg, .event.open > .eventrow > svg {
+.fold[open] summary svg {
   transform: rotate(180deg);
 }
 .foldbody {
@@ -737,11 +737,11 @@
   border-top: 1px solid var(--subline);
 }
 @media (hover: hover) {
-  .newscard:hover, button.eventrow:hover, .dayrow:hover {
+  .newscard:hover, .dayrow:hover {
     background: var(--hover);
   }
 }
-:is(.newscard, button.eventrow, .dayrow, .day):focus-visible {
+:is(.newscard, .dayrow, .day):focus-visible {
   outline-offset: -3px;
   z-index: 1;
 }
@@ -795,26 +795,6 @@
   color: var(--focus);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.impact {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  display: flex;
-}
-.impact i {
-  border-radius: 50%;
-  width: 8px;
-  height: 8px;
-}
-.impact.high i {
-  background: var(--down);
-}
-.impact.medium i {
-  background: #d98a00;
-}
-.impact.low i {
-  background: var(--muted);
 }
 /* ---------- dashboard ---------- */
 .inner:has(> .dash) {

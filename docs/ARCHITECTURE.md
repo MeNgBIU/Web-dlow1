@@ -38,7 +38,7 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `AccountsPage.tsx`, `Preferences.tsx` | MT5 accounts page, settings page |
 | `Connect.tsx`, `SelfConnect.tsx` | The three MT5 connection methods, theme choice |
 | `Calendar.tsx`, `Analytics.tsx`, `Accounts.tsx` | P&L calendar, manual and MT5; status, analytics, weeks; linked accounts |
-| `News.tsx`, `EconCalendar.tsx`, `Sections.tsx` | News, economic calendar, and the page that switches between them |
+| `News.tsx`, `EconCalendar.tsx` (with `EconDetails.tsx`, `EconParts.tsx`), `Sections.tsx` | News, economic calendar, and the page that switches between them |
 | `Parts.tsx` | Shared parts: segments, filter panel, folds, Khmer dates. Their logic is in `lib/pnlView.ts` and `lib/newsView.ts` |
 | `Lessons.tsx`, `Brokers.tsx` | Lessons and upload, broker page |
 

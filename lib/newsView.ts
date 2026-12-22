@@ -1,5 +1,4 @@
 // What the News and Economic Calendar pages show. No text or figure is invented: topics come from the publisher's own web address.
-import { addDays, khDayStart, khWeekStart } from "./time.ts";
 
 export type NewsItem = { source: string; title: string; url: string; at: number };
 type Words = [km: string, en: string];
@@ -73,6 +72,8 @@ export type EconEvent = {
   tentative: boolean;
   sourceLocal: string;
   refPeriod: string | null;
+  metric: string | null;
+  seen: number;
   actual: string | null;
   forecast: string | null;
   previous: string | null;
@@ -93,21 +94,9 @@ export const COUNTRIES: Record<string, [flag: string, km: string, en: string]> =
 };
 
 const DAY = 864e5;
-export type EconView = "today" | "tomorrow" | "week" | "date";
-/** Start and end (UTC ms) of a view, in Cambodia days. Null when no valid date is chosen. */
-export function viewRange(view: EconView, today: string, week: number, date: string): [number, number] | null {
-  if (view === "week") {
-    const start = khDayStart(khWeekStart(addDays(today, week * 7)));
-    return [start, start + 7 * DAY];
-  }
-  const day = view === "today" ? today : view === "tomorrow" ? addDays(today, 1) : date;
-  const start = /^\d{4}-\d{2}-\d{2}$/.test(day) ? khDayStart(day) : NaN;
-  return Number.isFinite(start) ? [start, start + DAY] : null;
-}
-
-/** The periods to ask for: the view plus the next 14 days (for "next release"), in one request when it fits the 62-day limit. */
-export function askFor([from, to]: [number, number], now: number): [number, number][] {
-  const soon: [number, number] = [now - DAY, now + 14 * DAY];
+/** The periods to ask for: the days shown plus the next `ahead` days (for the next event), in one request when it fits the 62-day limit. */
+export function askFor([from, to]: [number, number], now: number, ahead = 45): [number, number][] {
+  const soon: [number, number] = [now - DAY, now + ahead * DAY];
   const all: [number, number] = [Math.min(from, soon[0]), Math.max(to, soon[1])];
   return all[1] - all[0] <= 60 * DAY ? [all] : [[from, to], soon];
 }

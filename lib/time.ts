@@ -36,6 +36,26 @@ export function khParts(ms: number) {
   return { date: s.slice(0, 10), time: s.slice(11, 16), seconds: s.slice(11, 19) };
 }
 
+/** Date and time parts of a UTC timestamp on the clocks of `tz`, daylight saving included. */
+export function zoneParts(ms: number, tz: string) {
+  const s = new Date(ms + (tz === KH_TZ ? KH_OFFSET_MS : tzOffset(ms, tz))).toISOString();
+  return { date: s.slice(0, 10), time: s.slice(11, 16) };
+}
+
+/** UTC start of the calendar day "YYYY-MM-DD" in `tz`. The next day may start 23 or 25 hours later. */
+export function zoneDayStart(date: string, tz: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const at = zonedToUtc(y, m, d, 0, 0, tz);
+  return zoneParts(at, tz).date < date ? at + 3600e3 : at; // clocks went forward at midnight: the day starts at 01:00
+}
+
+/** "UTC+7", "UTC-5", "UTC+5:30": what the clocks of `tz` are set to at this instant. */
+export function offsetName(ms: number, tz: string): string {
+  const min = Math.round(tzOffset(ms, tz) / 6e4);
+  const rest = Math.abs(min) % 60;
+  return "UTC" + (min < 0 ? "-" : "+") + Math.floor(Math.abs(min) / 60) + (rest ? ":" + String(rest).padStart(2, "0") : "");
+}
+
 /** UTC start (inclusive) and end (exclusive) of a Cambodia calendar month "YYYY-MM". */
 export function khMonthRange(month: string): [number, number] {
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("month");

@@ -1,0 +1,857 @@
+/* Economic Calendar (redesign 2026-12-22, after the owner's reference). Every name starts with "econ", so no other page is touched.
+   Wide screen: calendar about 78 %, high-impact events about 22 %. One column below 1101 px. Rows become cards on a phone.
+   Only theme tokens: the light theme gets the owner's colours below, midnight and emerald keep theirs. */
+.inner:has(> .econ) {
+  max-width: 1640px;
+  padding-top: 20px;
+}
+.app[data-theme="light"] .scrollpage:has(.econ) {
+  background: #f1f5f9;
+}
+.econ {
+  --high: var(--down);
+  --highbg: var(--fall);
+  --mid: var(--warn);
+  --midbg: var(--warnbg);
+  --mark: var(--warn);
+  flex-direction: column;
+  gap: 16px;
+  display: flex;
+}
+.app[data-theme="light"] .econ {
+  --accent: #2563eb;
+  --focus: #2563eb;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --stroke: #bfd3fb;
+  --tint: #eff5ff;
+  --high: #dc2626;
+  --highbg: #fff7f7;
+  --mark: #d97706;
+  --mid: #b45309; /* the owner's amber #d97706 is only 3.1:1 as text; it colours the dot and the edge */
+  --midbg: #fffbeb;
+}
+.econ > :is(.fold, .notice) {
+  margin: 0;
+}
+.econ :is(.block, .fold) {
+  border-radius: 12px;
+}
+.econflag {
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 50%;
+  flex: none;
+}
+
+/* ---------- periods, time zone, date ---------- */
+.econbar, .econset, .econfilters, .econrange {
+  align-items: center;
+  gap: 12px;
+  display: flex;
+}
+.econbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.econtabs {
+  scrollbar-width: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto hidden;
+}
+.econtabs .segments {
+  background: var(--panel);
+  max-width: none;
+}
+.econtabs .segments button {
+  min-height: 40px;
+  padding: 0 18px;
+}
+.econtabs .segments button[aria-pressed="true"], .econtabs .segments button[aria-pressed="true"]:hover {
+  color: var(--on);
+}
+.app .econtabs .segments button[aria-pressed="true"]:before {
+  background: var(--accent);
+  box-shadow: none;
+}
+.econzone {
+  align-items: center;
+  display: flex;
+  position: relative;
+}
+.econzone svg {
+  color: var(--muted);
+  pointer-events: none;
+  position: absolute;
+  left: 12px;
+}
+.econzone select {
+  text-overflow: ellipsis;
+  cursor: pointer;
+  width: auto;
+  max-width: 100%;
+  padding-left: 38px;
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.econpick input, .econrange input {
+  width: auto;
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.econrange {
+  flex-wrap: wrap;
+  animation: atc-fade var(--motion-normal) var(--ease-out);
+}
+.econrange label {
+  color: var(--icon);
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t14);
+  display: flex;
+}
+.econrange p {
+  color: var(--high);
+  font-size: var(--t14);
+}
+
+/* ---------- search and filters ---------- */
+.econfilters {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 12px;
+}
+.econfilters .finder {
+  flex: 1 1 260px;
+}
+.econ .chips {
+  gap: 6px;
+}
+.econ .chips > small {
+  color: var(--icon);
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.econ .chips button {
+  border-radius: 8px;
+  min-width: 52px;
+  padding: 0 14px;
+}
+.econ .chips button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on);
+}
+
+/* ---------- two columns ---------- */
+.econgrid {
+  grid-template-columns: minmax(0, 1fr) minmax(272px, 22%);
+  align-items: start;
+  gap: 16px;
+  display: grid;
+}
+.econmain {
+  gap: 16px;
+  min-width: 0;
+  display: grid;
+}
+
+/* ---------- next event ---------- */
+.econnext {
+  background: var(--panel);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  align-items: center;
+  gap: 16px;
+  min-height: 104px;
+  padding-right: 24px;
+  display: flex;
+  overflow: hidden;
+}
+.econnext > strong {
+  background: var(--tint);
+  color: var(--focus);
+  align-self: stretch;
+  align-items: center;
+  width: 108px;
+  padding: 0 20px;
+  font-size: var(--t14);
+  font-weight: 700;
+  line-height: 1.5;
+  display: flex;
+  flex: none;
+}
+.en .econnext > strong {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.econnext > p {
+  color: var(--muted);
+  font-size: var(--t15);
+}
+.econnext .what {
+  color: var(--text);
+  text-align: left;
+  flex-direction: column;
+  flex: 1;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+}
+.econnext .what b {
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--t16);
+  font-weight: 700;
+  line-height: 1.4;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.econnext .what small {
+  color: var(--muted);
+  font-size: var(--t13);
+}
+.econnext .left {
+  flex: none;
+}
+.econnext .left small {
+  color: var(--muted);
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t13);
+  display: flex;
+}
+.econnext .left b {
+  color: var(--focus);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  font-size: var(--t30);
+  font-weight: 700;
+  line-height: 1.3;
+  display: flex;
+}
+.econnext .left i {
+  font-size: 0.72em;
+  font-style: normal;
+}
+.kh .econnext .left i {
+  margin-left: 2px;
+  font-size: 0.46em;
+  font-weight: 600;
+}
+
+/* ---------- impact ---------- */
+.econimpact {
+  white-space: nowrap;
+  border: 1px solid;
+  border-radius: 6px;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 2px 9px;
+  font-size: var(--t13);
+  font-weight: 600;
+  line-height: 1.6;
+  display: inline-flex;
+  flex: none;
+}
+.econimpact i {
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.econimpact.high {
+  background: var(--highbg);
+  color: var(--high);
+  border-color: color-mix(in srgb, var(--high) 28%, transparent);
+}
+.econimpact.medium {
+  background: var(--midbg);
+  color: var(--mid);
+  border-color: color-mix(in srgb, var(--mark) 40%, transparent);
+}
+.econimpact.medium i {
+  background: var(--mark);
+}
+.econimpact.low {
+  background: var(--soft);
+  color: var(--icon);
+  border-color: var(--line);
+}
+
+/* ---------- the calendar ---------- */
+.block.econlist {
+  overflow: clip; /* not hidden: the head of the table sticks to the top of the page */
+}
+.econhead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  display: flex;
+}
+.econhead h2 {
+  text-align: center;
+  min-width: 170px;
+  font-size: var(--t18);
+  font-weight: 700;
+}
+.econhead .outline.icon {
+  width: 40px;
+  min-height: 40px;
+}
+.econhead > p {
+  color: var(--muted);
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-width: 0;
+  padding-left: 8px;
+  font-size: var(--t13);
+  display: flex;
+}
+.econhead .btn-flat {
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--focus);
+}
+.econlist thead th {
+  background: var(--soft);
+  color: var(--icon);
+  z-index: 2;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line);
+}
+.econlist :is(th, td) {
+  padding: 8px 10px;
+}
+.econlist :is(th, td):first-child {
+  padding-left: 20px;
+}
+.econlist .econdate th {
+  background: var(--tint);
+  color: var(--text);
+  padding-block: 9px;
+  font-size: var(--t15);
+  font-weight: 700;
+}
+.econdate svg {
+  color: var(--focus);
+  vertical-align: -3px;
+  margin-right: 10px;
+}
+.econdate em {
+  background: var(--accent);
+  color: var(--on);
+  border-radius: 6px;
+  margin-left: 10px;
+  padding: 2px 8px;
+  font-size: var(--t12);
+  font-style: normal;
+  font-weight: 600;
+}
+.econrow {
+  height: 60px;
+  position: relative;
+}
+.econrow td {
+  transition: background-color var(--motion-normal);
+}
+.econrow:active td {
+  background: var(--tint);
+}
+.econrow:has(button:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.econrow .clock {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--t15);
+  font-weight: 600;
+}
+.econrow .cur {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.econrow .cur img {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.econrow .what {
+  width: 100%;
+}
+.econrow button {
+  color: var(--text);
+  text-align: left;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  outline: 0;
+  display: flex;
+}
+/* the button of the name reaches over the whole row */
+.econrow button:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.econrow b {
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--t15);
+  font-weight: 500;
+  line-height: 1.4;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.econrow small {
+  color: var(--muted);
+  font-size: var(--t12);
+}
+.econrow small em, .econstate {
+  font-style: normal;
+  font-weight: 600;
+}
+:is(.econrow small em, .econstate).upcoming {
+  color: var(--focus);
+}
+:is(.econrow small em, .econstate).released {
+  color: var(--up);
+}
+:is(.econrow small em, .econstate):is(.waiting, .tentative) {
+  color: var(--mid);
+}
+:is(.econrow.released, .econrow.past) :is(.clock, .cur) {
+  color: var(--muted);
+}
+.econrow td.num {
+  min-width: 78px;
+  font-size: var(--t15);
+  font-weight: 600;
+}
+.econrow .num small {
+  font-weight: 400;
+  display: block;
+}
+.econrow .go {
+  color: var(--muted);
+  width: 40px;
+}
+.econrow .go svg {
+  transition: translate var(--motion-normal) var(--ease-out);
+  display: block;
+}
+@media (hover: hover) {
+  .econrow:hover .go svg {
+    color: var(--focus);
+    translate: 2px;
+  }
+}
+.econnone {
+  border-top: 1px solid var(--subline);
+  color: var(--muted);
+  text-align: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 24px 40px;
+  display: grid;
+}
+.econnone b {
+  color: var(--text);
+  font-weight: 600;
+}
+.econnone p {
+  max-width: 56ch;
+  font-size: var(--t14);
+}
+.econlist .waiting {
+  border-top: 1px solid var(--subline);
+}
+
+/* ---------- upcoming high-impact events ---------- */
+.econside h2 {
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 12px;
+  font-size: var(--t16);
+  font-weight: 700;
+  display: flex;
+}
+.econside h2 svg {
+  color: var(--focus);
+  flex: none;
+}
+.econside ul {
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+}
+.econside li {
+  border-top: 1px solid var(--subline);
+}
+.econside li button {
+  color: var(--text);
+  text-align: left;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 8px;
+  display: grid;
+}
+@media (hover: hover) {
+  .econside li button:hover {
+    background: var(--hover);
+  }
+}
+.econside li button:active {
+  background: var(--tint);
+}
+.econside .econflag {
+  grid-row: 1 / 3;
+}
+.econside .econimpact {
+  padding: 0 7px;
+  font-size: var(--t12);
+}
+.econside b {
+  grid-column: 2 / 4;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--t14);
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.econside small {
+  color: var(--muted);
+  font-size: var(--t12);
+}
+
+/* ---------- details ---------- */
+.econmore {
+  gap: 16px;
+  display: grid;
+}
+.econmore header {
+  align-items: center;
+  gap: 14px;
+  display: flex;
+}
+.econmore h3 {
+  overflow-wrap: anywhere;
+  font-size: var(--t18);
+  line-height: 1.4;
+}
+.econmore h4 {
+  margin: 0 0 8px;
+  font-size: var(--t14);
+  font-weight: 600;
+}
+.econmore header p, .econmore > small, .econmore section > small {
+  color: var(--muted);
+  font-size: var(--t13);
+}
+.econtags {
+  align-items: center;
+  gap: 12px;
+  font-size: var(--t13);
+  display: flex;
+}
+.econvalues {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  display: grid;
+}
+.econvalues > div {
+  text-align: center;
+  padding: 12px 8px;
+}
+.econvalues > div + div {
+  border-left: 1px solid var(--line);
+}
+.econvalues dt {
+  color: var(--muted);
+  font-size: var(--t13);
+}
+.econvalues dd {
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 0;
+  font-size: var(--t22);
+  font-weight: 700;
+}
+.econvalues dd small {
+  color: var(--muted);
+  font-size: var(--t12);
+  font-weight: 400;
+  display: block;
+}
+.econmore .facts {
+  margin: 0;
+}
+.econpast {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 24px;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: var(--t14);
+  list-style: none;
+  display: grid;
+}
+.econpast li {
+  border-bottom: 1px solid var(--subline);
+  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  padding: 7px 0;
+  display: flex;
+}
+.econmissing li {
+  margin: 0;
+  padding: 0;
+  line-height: 1.6;
+}
+.econmissing ul {
+  color: var(--icon);
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--t14);
+  display: grid;
+}
+.econmore > .primary {
+  justify-self: start;
+}
+.econdone {
+  gap: 10px;
+  display: flex;
+}
+.econdone > * {
+  flex: 1;
+}
+
+/* ---------- smaller screens ---------- */
+@media (max-width: 1280px) {
+  .econnext {
+    gap: 14px;
+    padding-right: 18px;
+  }
+  .econnext > strong {
+    width: 92px;
+    padding: 0 14px;
+  }
+  .econnext .left b {
+    font-size: 1.75rem;
+  }
+}
+@media (max-width: 1100px) {
+  .econgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .econrow b, .econnext .what b {
+    -webkit-line-clamp: 3;
+  }
+  .econnext {
+    gap: 12px;
+    padding-block: 0;
+  }
+  .econnext > strong {
+    width: 84px;
+    padding: 0 12px;
+  }
+  .econnext .econflag {
+    width: 36px;
+    height: 36px;
+  }
+  .econnext .what {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .inner:has(> .econ) {
+    padding-top: 12px;
+  }
+  .econ, .econmain, .econgrid {
+    gap: 12px;
+  }
+  .econbar {
+    gap: 10px;
+  }
+  .econtabs {
+    margin-inline: calc(-1 * var(--edge));
+    padding-inline: var(--edge);
+    max-width: none;
+    width: calc(100% + 2 * var(--edge));
+  }
+  .econset {
+    gap: 8px;
+    width: 100%;
+  }
+  .econzone {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .econzone svg {
+    display: none;
+  }
+  .econzone select {
+    background-image: none;
+    width: 100%;
+    padding-inline: 12px 4px;
+  }
+  .econpick input {
+    width: 138px;
+    padding-inline: 8px;
+  }
+  .econrange label {
+    flex: 1 1 130px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .econrange input {
+    width: 100%;
+  }
+  .econfilters {
+    background: none;
+    border: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+  }
+  .econfilters .finder {
+    flex: 1;
+    min-width: 0;
+  }
+  .econ .chips button {
+    flex: 1;
+  }
+  .econnext {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    min-height: 0;
+    padding: 0 14px 14px;
+  }
+  .econnext > strong {
+    width: calc(100% + 28px);
+    margin-inline: -14px;
+    padding: 7px 14px;
+    font-size: var(--t13);
+  }
+  .econnext .what {
+    flex: 1 1 60%;
+    padding-block: 0;
+  }
+  .econnext .left {
+    flex: 1;
+  }
+  .econnext > .econimpact {
+    order: 2;
+  }
+  .econhead {
+    padding: 10px 12px;
+  }
+  .econhead h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--t16);
+  }
+  .econhead > p {
+    flex: 0 0 100%;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .econhead .btn-flat {
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  /* a row becomes a card: time, currency and impact; the name; the three figures with their names */
+  .econlist table, .econlist tbody {
+    display: block;
+  }
+  .econlist thead {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    display: block;
+    position: absolute;
+    overflow: hidden;
+  }
+  .econdate {
+    display: block;
+  }
+  .econlist .econdate th {
+    white-space: normal;
+    padding-inline: 14px;
+    display: block;
+  }
+  .econrow {
+    border-top: 1px solid var(--subline);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "clock cur imp" "what what what" "a f p";
+    align-items: center;
+    gap: 8px 10px;
+    height: auto;
+    padding: 12px 14px;
+    display: grid;
+  }
+  .econlist .econrow td {
+    text-align: left;
+    background: none;
+    border: 0;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+  }
+  .econrow .clock {
+    font-size: var(--t18);
+  }
+  .econrow .what {
+    grid-area: what;
+  }
+  .econrow .imp {
+    grid-area: imp;
+    justify-self: end;
+  }
+  .econrow td.num {
+    background: var(--soft) !important;
+    border-radius: 8px;
+    align-self: stretch;
+    padding: 6px 10px !important;
+  }
+  .econrow td.num:before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--t12);
+    font-weight: 400;
+    display: block;
+  }
+  .app .econrow .go {
+    display: none;
+  }
+  .econrow:active {
+    background: var(--tint);
+  }
+  .econmore > .primary {
+    justify-self: stretch;
+  }
+}
