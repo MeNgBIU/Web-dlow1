@@ -24,13 +24,13 @@
 }
 .lnhello h2 {
   letter-spacing: -0.02em;
-  font-size: var(--t30);
+  font-size: var(--t26);
   font-weight: 700;
   line-height: 1.35;
 }
 .lnhello p {
   color: var(--muted);
-  font-size: var(--t16);
+  font-size: var(--t15);
 }
 .lnheadacts {
   gap: 10px;
@@ -135,7 +135,7 @@
 .lnfeature h3 {
   overflow-wrap: anywhere;
   letter-spacing: -0.015em;
-  font-size: var(--t22);
+  font-size: var(--t20);
   font-weight: 700;
   line-height: 1.45;
 }
@@ -178,7 +178,7 @@
   display: grid;
 }
 .lncount b {
-  font-size: var(--t30);
+  font-size: var(--t26);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: 1.3;
@@ -226,7 +226,7 @@
 }
 .lnlibrary h2 {
   letter-spacing: -0.015em;
-  font-size: var(--t22);
+  font-size: var(--t20);
   font-weight: 700;
 }
 .lnlibrary > h3 {
@@ -793,10 +793,7 @@ label:has(> .lnfile:focus-visible) {
     gap: 16px;
   }
   .lnhello h2 {
-    font-size: 1.5rem;
-  }
-  .lnhello p {
-    font-size: var(--t15);
+    font-size: var(--t22);
   }
   .lnheadacts, .lnheadacts > *, .lnfeature .primary, .lnprogress > .outline, .lnmark, .lnmark > :is(.primary, .outline) {
     flex: 1;

@@ -3,6 +3,23 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-23 02:47: text that was too large is a little smaller (owner's brief)
+
+**On 3010 since 2026-12-23 02:52 and committed after it (owner asked). NOT pushed.** On top of `cd56d5f`. 3010 also has the logo of 02:27 and the label layout of 00:32, which are work of their own and not in this commit. Every old and new size: `TYPOGRAPHY.md`.
+- Only `font-size` lines in `app/{globals,sections,econ,clean,mt5,academy,brokers,account}.css` and two new tokens (`--t20`, `--t26`). Smaller-screen rules that had become equal to the general one are gone.
+  No component, server, data, chart, sign-in or MT5 change. No global size, zoom or scale.
+- Tests on a copy (SIMULATED, FIXTURE): tsc and build PASS; brokers-ui 12/12, academy-ui 11/11, econ-ui 7/7, pnl-ui 9/9, accounts-ui 15/15, account-ui 20/20, test:ui 29/29. NOT RUN: unit, api, mt5, market and chart suites (owner: targeted only).
+- The committed version was built and tested on its own, without the logo and label work (SIMULATED, FIXTURE): tsc and build PASS; test:ui 28/28 (the logo test belongs to the logo work), accounts-ui 15/15, account-ui 20/20, pnl-ui 9/9, academy-ui 11/11, brokers-ui 12/12, econ-ui 7/7.
+- Measured before and after: 13 pages of 3010 as a guest, 32 views of the copy; 1920, 1440, 820, 390 px, Khmer, Midnight. Only the intended text changed, none larger, nothing newly cut off or too wide, no button lower.
+- 3010: build `GnJm76j_F9fNidDvyDnTe`, the tested one, made outside the folder. Only 3010 restarted (away 5.5 s), 3020 kept running, no MT5 session was open. Backup `backups/angkor-backup-2026-12-23_025154-015`
+  undamaged; all 28 table counts unchanged, database 9, PILOT. Measured there as a guest at 1920, 1440, 820 and 390 px and in Khmer with Midnight: every size equals the tested copy; 13 page visits without a page error.
+- Way back: stop the 3010 window, put `backups/build-before-typography-4vV-baLL2AH3_cJqkqiTL` in place of `.next`, run the task "Dlowfinancial pilot". The data needs no change. NOT TESTED.
+- The "after" pictures of 3010 were made before that, with the new stylesheets put in by the test browser; the sizes are the same.
+- Pictures: `screenshots/typography/`.
+- NOT TESTED: physical phones, Safari, Firefox, a signed-in person on 3010, the Emerald theme.
+- Codex review prompt: review the commit "Smaller headings and figures" against `AGENTS.md` and `TYPOGRAPHY.md`. Look for: a rule for small screens that is now larger than the one for desktop; an amount that is cut off with
+  very large numbers; Khmer headings that touch or lose their marks; a text on the "leave alone" list of `TYPOGRAPHY.md` that changed; anything other than a font size in the difference.
+
 ## 2026-12-23 01:57: Bar Replay and several charts (owner's brief)
 
 **On 3010 since 01:57 and committed after it (owner asked). NOT pushed.** On top of `3013eb5`. 3010 also has the label layout of 00:32, which is work of its own and not in this commit. Everything in one document: `BAR_REPLAY_MULTI_CHART.md`.

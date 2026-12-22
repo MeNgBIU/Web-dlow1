@@ -38,4 +38,5 @@
   `lib/brokers.ts`, both parameters. The laptop picture is made by `tools/broker-laptop/render.mjs`; its candles are decoration.
 - My account (`/account`, a real page of the app): `docs/ACCOUNT_REDESIGN_REPORT.md`. Looks in `app/account.css` (names start with `ac-`), rules in `lib/avatars.ts`, tests
   `npm run test:account-ui` and `tests/account.test.mjs`. Show a person's picture only with `components/Avatar.tsx`. The photo is in the database (`user_avatars`), never a file.
+- Text sizes: `docs/TYPOGRAPHY.md` has the scale and each size. Use the `--t` tokens of `app/globals.css`; a new page heading is 26 px on desktop and 22 on phones.
 - Backup of 3010 before a deploy: its data is `data/mt5-pilot/`, not `data/angkor.db`. Set `ATC_DB_FILE` and `ATC_MT5_PILOTS_FILE` to the files there before `npm run backup`.

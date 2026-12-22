@@ -11,6 +11,12 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Smaller headings and figures (2026-12-23, on 3010, committed, not pushed)
+
+1. Done: sizes measured on all pages, too large ones reduced, tests, pictures (`TYPOGRAPHY.md`).
+2. Done 02:52: on 3010 (owner asked), measured there as a guest. **Owner:** look at it signed in and on a real phone.
+3. Done: committed on its own (owner asked), without the logo and the label layout of the same folder.
+
 ## Bar Replay and several charts (2026-12-23, on 3010, committed, not pushed)
 
 1. Done: replay, layouts, shared connection, saved workspace, tests, measurements, pictures (`BAR_REPLAY_MULTI_CHART.md`).

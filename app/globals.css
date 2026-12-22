@@ -1,6 +1,6 @@
 /* Dlowfinancial design system V2: tokens, base elements, controls and dialogs.
    Pages: shell.css (frame and menus), responsive.css (chart), sections.css, clean.css, phase2.css, brokers.css.
-   Text: 12 13 14 15 16 18 22 30 px. Weights: 400 500 600 700. Spacing: 4 px steps. Corners: 8 (small) 10 (control) 16 (surface). */
+   Text: 12 13 14 15 16 18 20 22 26 30 px (docs/TYPOGRAPHY.md). Weights: 400 500 600 700. Spacing: 4 px steps. Corners: 8 (small) 10 (control) 16 (surface). */
 * {
   box-sizing: border-box;
 }
@@ -32,7 +32,9 @@
   --t15: 0.9375rem;
   --t16: 1rem;
   --t18: 1.125rem;
+  --t20: 1.25rem;
   --t22: 1.375rem;
+  --t26: 1.625rem;
   --t30: 1.875rem;
   --r: 16px;
   --rc: 10px;
