@@ -1,15 +1,16 @@
 "use client";
-import { Analytics, clock, RefreshButton, StatusPill, tone } from "./Analytics";
+import { Analytics, RefreshButton, tone } from "./Analytics";
 import { BrokerLogo, Picker, TypeBadge, type Choice } from "./BrokerParts";
-import History, { DealRow, type Deal } from "./History";
+import History, { type Deal } from "./History";
 import { MetricCard, MetricCards, metricState } from "./MetricCard";
 import { dayName, Fold, MONTHS_KM, Segments, useMedia } from "./Parts";
-import { useSlide, useTurn } from "./motion";
+import { ConnectBanner, DayDetails, fullDay, Legend, MonthGrid, NoDay, SyncDot, SyncStatus, type DayFigure } from "./PnlParts";
+import { useSlide } from "./motion";
 import { selfProblem } from "./SelfConnect";
 import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight, List, NotebookPen, Plus, PlugZap, RefreshCw, Scale, Target, TrendingDown, TrendingUp, TrendingUpDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { dailyTotals, khDate, load, mt5Get, mt5Post, save, sessionOf, signed, type Session } from "@/lib/data";
-import { dayCosts, journalStats, shortMoney } from "@/lib/pnlView";
+import { journalPeriod, journalStats, monthsBetween } from "@/lib/pnlView";
 import type { AccountView, Pnl } from "@/lib/status";
 import { khDayStart } from "@/lib/time";
 import { Modal, type T } from "./ui";
@@ -30,98 +31,139 @@ type Ledger = { funding: number; adjustments: { type: string; count: number }[];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const monthOf = (d: string) => d.slice(0, 7);
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const MOST_MONTHS = 24; // the longest trade history read at once
+/** What the last answers for one account and one month said. An answer never outlives its account: `key` names both. */
+type Feed = { key: string; rows: Deal[]; sync: string; synced: number; ledger: Ledger | null };
+const NO_FEED: Feed = { key: "", rows: [], sync: "loading", synced: 0, ledger: null };
 
 /** P&L calendar: manual USD / USC ledgers, or read-only MT5 deals grouped by Cambodia day. */
 export default function Calendar({
   t,
   part,
-  openDate,
+  detail,
   session,
   setSession,
   items,
+  journal,
+  guest,
+  checked,
+  saved,
   add,
   edit,
   remove,
   connect,
+  signIn,
 }: {
   t: T;
   /** Which of the page's three parts is open. They share the account, the period and the figures. */
   part: "calendar" | "history" | "analytics";
-  openDate: string; // a day asked for in the address, e.g. from the dashboard
+  detail: string; // a day asked for in the address: opened in the calendar, or the only one listed in the history
   session: Session | null;
   setSession: (s: Session) => void;
   items: Entry[];
+  /** Whether the member's own entries have been read. Until then they are unknown, not zero. */
+  journal: "loading" | "failed" | "ready";
+  guest: boolean;
+  checked: boolean; // the server has said whether an MT5 account is linked
+  saved: Entry | null; // the entry that was just added or changed
   add: (date: string, currency: string) => void;
   edit: (e: Entry) => void;
   remove: (e: Entry) => void;
   connect: (manage?: boolean) => void;
+  signIn: () => void;
 }) {
   const today = khDate();
   const [month, setMonth] = useState(monthOf(today));
   const [day, setDay] = useState("");
   const [currency, setCurrency] = useState("USD");
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [sync, setSync] = useState("");
+  const [got, setGot] = useState<Feed>(NO_FEED);
   const [refresh, setRefresh] = useState(0);
-  const [synced, setSynced] = useState(0);
-  const [reason, setReason] = useState(""); // why the last sync did not complete
-  // Self-hosted MT5: the account's status and the figures for a month, a year or a chosen range.
   const [view, setView] = useState<"month" | "year" | "range">("month");
   const [range, setRange] = useState({ from: month + "-01", to: today });
   const [accounts, setAccounts] = useState<AccountView[]>([]);
-  const [account, setAccount] = useState<AccountView | null>(null);
-  const [pnl, setPnl] = useState<Pnl | null>(null);
+  // Self-hosted MT5: the account's status and the figures for a month, a year or a chosen range.
+  const [status, setStatus] = useState<AccountView | null>(null);
+  const [figures, setFigures] = useState<{ key: string; pnl: Pnl } | null>(null);
+  const [listed, setListed] = useState<{ key: string; rows: Deal[]; done: boolean; failed: string[] }>({ key: "", rows: [], done: false, failed: [] }); // the deals of a longer period, for the history
   const [offline, setOffline] = useState(false);
   const [cool, setCool] = useState(0); // the time Refresh works again
   const [layout, setLayout] = useState<"grid" | "list">(() => (load<string>("pnl-layout", "grid") === "list" ? "list" : "grid"));
+  const [banner, setBanner] = useState(() => !closedBanner);
   const narrow = useMedia("(max-width: 590px)"); // phones: short amounts and a choice of calendar or list
   const wide = useMedia("(min-width: 1180px)"); // room for the day's details beside the calendar
+  // The window became too narrow for the panel: its day does not jump up as a sheet that nobody asked for.
+  const [wasWide, setWasWide] = useState(wide);
+  if (wasWide !== wide) {
+    setWasWide(wide);
+    if (!wide) setDay("");
+  }
   const shown = useRef({ deals: "", pnl: "" });
   const tabs = useSlide<HTMLElement>("[aria-current]", part);
-  const grid = useTurn<HTMLDivElement>(month);
-  const [asked, setAsked] = useState(false); // Refresh was pressed and the server has not answered yet
-  const [ledger, setLedger] = useState<Ledger | null>(null);
+  const [askedFor, setAskedFor] = useState(""); // the account whose Refresh was pressed, until the server has answered
   const [mode, setMode] = useState(session ? "mt5" : "manual");
   const mt5 = !!session && mode === "mt5";
   const self = session?.provider === "self-hosted";
+  const online = mt5 && self; // the parts that only the self-hosted connector has
   const unit = mt5 ? session!.currency : currency;
   const [year, mon] = month.split("-").map(Number);
   const days = new Date(Date.UTC(year, mon, 0)).getUTCDate();
-  const lead = (new Date(Date.UTC(year, mon - 1, 1)).getUTCDay() + 6) % 7; // Monday first
   const shifted = (n: number) => new Date(Date.UTC(year, mon + n - 1, 1)).toISOString().slice(0, 7);
   const monthNames = t(MONTHS_KM.join(" "), "January February March April May June July August September October November December").split(" ");
   const thisYear = Number(today.slice(0, 4));
   const firstYear = Math.min(2015, year);
   const years = Array.from({ length: Math.max(thisYear, year) - firstYear + 1 }, (_, i) => firstYear + i).reverse();
-  const online = mt5 && self; // the parts that only the self-hosted connector has
-  const period = online && part !== "history" ? view : "month"; // deals are read one month at a time
+  const periodic = online || !mt5; // the other connections give one month at a time
+  const period = periodic ? view : "month";
   const [from, to] = period === "year" ? [year + "-01-01", year + "-12-31"] : period === "range" ? [range.from, range.to] : [month + "-01", month + "-" + pad(days)];
+  const only = part === "history" && isDay(detail) ? detail : ""; // the history of one day
+
+  // Every answer is kept with the account and the period it belongs to. Another account's figures are never on the screen, not even for a moment.
+  const id = session ? session.id || "mt5:" + session.account : "";
+  const here = useRef(id);
+  here.current = id;
+  const asked = askedFor !== "" && askedFor === id;
+  const wanted = useRef("");
+  const dealsKey = id + "|" + month;
+  const pnlKey = [id, from, to].join("|");
+  const feed = !mt5 ? { ...NO_FEED, sync: "" } : got.key === dealsKey ? got : NO_FEED;
+  const { sync, synced, ledger } = feed;
+  const account = online && status?.id === id ? status : null;
+  const pnl = online && figures?.key === pnlKey ? figures.pnl : null;
 
   useEffect(() => {
     setMode(session ? "mt5" : "manual");
-    setDeals([]);
-    setDay("");
+    setCool(0);
+    setOffline(false);
   }, [session]);
   useEffect(() => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(openDate) && openDate <= today) openDay(openDate);
-  }, [openDate]);
+    if (!isDay(detail)) return;
+    if (part === "calendar" && detail <= today) openDay(detail);
+    if (part === "history") {
+      setMonth(monthOf(detail));
+      setView("month");
+    }
+  }, [detail, part]);
+  // An entry that was just saved is shown where it went.
+  useEffect(() => {
+    if (!saved?.date) return;
+    setCurrency(saved.currency || "USD");
+    if (part === "calendar") {
+      setMonth(monthOf(saved.date));
+      setView("month");
+      if (wide) setDay(saved.date);
+    }
+  }, [saved]);
 
   // MT5 deals for the month, refreshed every 30 s.
   useEffect(() => {
-    if (!mt5) {
-      setSync("");
-      return;
-    }
+    if (!mt5) return;
     let dead = false;
     let timer: ReturnType<typeof setTimeout>;
-    const key = session!.id + "|" + month;
-    if (!self || shown.current.deals !== key) {
-      setDeals([]);
-      setSync("loading");
-      setSynced(0);
-      setReason("");
-      setLedger(null);
-    }
+    const key = dealsKey;
+    const put = (change: Partial<Feed>) => setGot((now) => ({ ...(now.key === key ? now : NO_FEED), ...change, key }));
+    if (shown.current.deals !== key) put({ ...NO_FEED });
+    else if (!self) put({ sync: "loading" }); // Refresh was pressed: the last copy stays while the new one comes
     shown.current.deals = key;
     let wait = 3e4;
     let force = refresh > 0 && !self; // self-hosted: the Refresh button asks for the sync itself
@@ -136,22 +178,15 @@ export default function Calendar({
         force = false;
         if (dead) return;
         if (!Array.isArray(r.deals)) throw Error();
-        setDeals(r.deals);
         if (cloud) {
           // The server reports whether the month is fully synced; anything else is not shown as zero.
           // After a failure, the last complete copy stays on screen and is marked as old.
           const state = r.sync?.state;
-          setSync(r.sync?.complete ? "" : state === "error" || state === "partial" ? state : "loading");
-          setSynced(r.sync?.lastOk || 0);
-          setReason(r.sync?.error || "");
-          setLedger(r.ledger ?? null);
+          put({ rows: r.deals, sync: r.sync?.complete ? "" : state === "error" || state === "partial" ? state : "loading", synced: r.sync?.lastOk || 0, ledger: r.ledger ?? null });
           wait = state === "syncing" || state === "partial" || r.sync?.refreshing ? 3e3 : 3e4;
-        } else {
-          setSync("");
-          setSynced(Date.now());
-        }
+        } else put({ rows: r.deals, sync: "", synced: Date.now() });
       } catch {
-        if (!dead) setSync("error");
+        if (!dead) put({ sync: "error" });
       }
       if (!dead) timer = setTimeout(poll, wait);
     }
@@ -165,9 +200,8 @@ export default function Calendar({
   // Self-hosted: totals and status for the chosen period. The stored copy comes at once; a running sync is asked again soon.
   useEffect(() => {
     if (!online) return;
-    const key = [session!.id, from, to].join("|");
+    const key = pnlKey;
     let open = shown.current.pnl !== key;
-    if (open) setPnl(null);
     shown.current.pnl = key;
     if (!from || !to || from > to) return;
     let dead = false;
@@ -184,8 +218,8 @@ export default function Calendar({
         const j = await r.json();
         if (dead) return;
         open = false;
-        setPnl(j.pnl);
-        setAccount(j.account);
+        setFigures({ key, pnl: j.pnl });
+        setStatus(j.account);
         setOffline(false);
         if (["queued", "connecting", "synchronizing"].includes(j.account.status)) wait = 3e3;
       } catch {
@@ -199,14 +233,42 @@ export default function Calendar({
       clearTimeout(timer);
     };
   }, [online, session, from, to, refresh]);
+
+  // The history of a year or a range: the stored deals, one month after the other, the newest first.
+  const span = online && part === "history" && period !== "month";
+  const spanMonths = span ? monthsBetween(from, to).filter((m) => m <= monthOf(today)) : [];
   useEffect(() => {
-    setAccount(null);
+    if (!span) return;
+    let dead = false;
+    (async () => {
+      let rows: Deal[] = [];
+      const failed: string[] = [];
+      for (const m of spanMonths.slice(0, MOST_MONTHS)) {
+        const r = await mt5Get(session!, "deals?month=" + m).catch(() => null);
+        if (dead) return;
+        if (Array.isArray(r?.deals)) rows = [...rows, ...r.deals];
+        else failed.push(m);
+        setListed((now) => (now.key === pnlKey && now.done ? now : { key: pnlKey, rows, done: false, failed: [] }));
+      }
+      if (!dead) setListed({ key: pnlKey, rows, done: true, failed });
+    })();
+    return () => {
+      dead = true;
+    };
+  }, [span, pnlKey, refresh, account?.lastSync]);
+
+  // The accounts of the list, with their status. Asked again when the status of the open one changes.
+  useEffect(() => {
     if (!self) return setAccounts([]);
+    let dead = false;
     fetch("/api/mt5/accounts", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => j && setAccounts(j.accounts.filter((a: AccountView) => a.provider === "self-hosted")))
+      .then((j) => j && !dead && setAccounts(j.accounts.filter((a: AccountView) => a.provider === "self-hosted")))
       .catch(() => {});
-  }, [self, session]);
+    return () => {
+      dead = true;
+    };
+  }, [self, session, account?.status, refresh]);
   // Connected, disconnected or deleted in the accounts dialog: ask for the new status now, not at the next poll.
   useEffect(() => {
     const changed = () => setRefresh((n) => n + 1);
@@ -216,27 +278,31 @@ export default function Calendar({
 
   async function pull() {
     if (asked) return;
-    setAsked(true);
+    setAskedFor(id);
     const r = await mt5Post("refresh", { account: session!.id, month: period === "month" ? month : monthOf(today) }).catch(() => null);
     const j = r?.ok ? await r.json().catch(() => null) : null;
-    setAsked(false);
+    setAskedFor((now) => (now === id ? "" : now));
+    if (here.current !== id) return; // another account was opened while the server was answering
     if (!j) return setOffline(true);
     setCool(Date.now() + (j.started ? 30 : j.wait) * 1e3);
-    setAccount(j.account);
+    setStatus(j.account);
     setRefresh((n) => n + 1);
   }
-  async function change(id: string) {
-    const next = accounts.find((a) => a.id === id);
+  async function change(to: string) {
+    const next = accounts.find((a) => a.id === to);
     if (!next) return;
-    await mt5Post("choose", { account: id }).catch(() => null);
-    setSession(sessionOf(next));
+    wanted.current = to;
+    await mt5Post("choose", { account: to }).catch(() => null);
+    if (wanted.current === to) setSession(sessionOf(next)); // the last choice wins, whichever answer comes first
   }
 
-  const rows: (Entry | Deal)[] = (mt5 ? deals : items.filter((e) => e.currency === unit)).filter((e) => e.date?.startsWith(month + "-"));
-  const totals = dailyTotals(rows);
+  const entries = items.filter((e) => e.currency === currency && e.date && e.date >= from && e.date <= to);
+  const rows: (Entry | Deal)[] = !mt5 ? entries : span ? (listed.key === pnlKey ? listed.rows : []).filter((e) => e.date >= from && e.date <= to) : feed.rows.filter((e) => e.date?.startsWith(month + "-"));
+  const book = mt5 ? pnl : journalPeriod(entries, from, to); // days and months of the period; null: not known (yet)
+  const totals = period === "month" ? dailyTotals(rows) : {};
   const values = Object.values(totals);
-  const net = values.reduce((s, v) => s + Math.round(v * 1e6), 0) / 1e6;
-  const waiting = period === "month" ? mt5 && !!sync && !synced : !pnl; // failed or pending sync is not zero P&L
+  const net = rows.reduce((s, e) => s + Math.round((e.amount || 0) * 1e6), 0) / 1e6;
+  const waiting = !mt5 ? journal !== "ready" : period === "month" ? !!sync && !synced : !pnl; // failed or pending is not zero P&L
   const missing = pnl?.missing || [];
   const unknown = online ? !pnl || (!!missing.length && !pnl.months.length) : waiting; // nothing stored for this period yet
   const busy = !!account && ["queued", "connecting", "synchronizing"].includes(account.status);
@@ -258,6 +324,15 @@ export default function Calendar({
     .filter(Boolean)
     .join(" ");
 
+  // What the history of a longer period does not hold is said under it.
+  const unread = span && listed.key === pnlKey ? listed.failed.join(", ") : "";
+  const historyNote = [
+    unread && t(`មិនអាចអានប្រតិបត្តិការនៃ ${unread} បានទេ ដូច្នេះបញ្ជីនេះមិនពេញលេញ។`, `The deals of ${unread} could not be read, so this list is not complete.`),
+    span && spanMonths.length > MOST_MONTHS && t(`បង្ហាញតែ ${MOST_MONTHS} ខែចុងក្រោយនៃចន្លោះនេះ។`, `Only the last ${MOST_MONTHS} months of this range are listed.`),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const warnings =
     mt5 && period === "month" && ledger && !waiting
       ? [
@@ -268,34 +343,40 @@ export default function Calendar({
       : [];
 
   // Net P&L, win rate, trades and profit factor. The server calculates them for MT5; hand-written entries are counted here.
-  const journal = journalStats(rows.map((e) => e.amount || 0));
-  const total = online ? Number(pnl?.totals.net || 0) : 0;
-  const shownNet = period === "month" ? net : total;
-  const rate = online ? pnl?.totals.winRate : mt5 ? null : journal.winRate;
-  const factor = online ? pnl?.totals.profitFactor : mt5 ? null : journal.profitFactor;
+  const stats = journalStats(rows.map((e) => e.amount || 0));
+  const total = Number(pnl?.totals.net || 0);
+  const shownNet = online && period !== "month" ? total : net;
+  const rate = online ? pnl?.totals.winRate : mt5 ? null : stats.winRate;
+  const factor = online ? pnl?.totals.profitFactor : mt5 ? null : stats.profitFactor;
   const noNet = period === "month" ? waiting : unknown;
   // Missing figures that are still on their way. After a failure, or without an open MT5 session, nothing is coming: a dash, not a loading bar.
   const asking = !offline && !!from && !!to && from <= to;
-  const statsComing = online ? asking && (!pnl || busy) : sync === "loading";
+  const statsComing = online ? asking && (!pnl || busy) : mt5 ? sync === "loading" : journal === "loading";
   const netComing = online && period === "month" ? asking && (busy || (sync === "loading" && (!account || account.live))) : statsComing;
   const coming = t("កំពុងទាញទិន្នន័យ…", "Syncing…");
 
   // What the chart draws: the days of a month, or the months of a longer period. An unknown month is left out, not drawn as zero.
   const long = period === "year" || (period === "range" && (Date.parse(range.to) - Date.parse(range.from)) / 864e5 > 62);
-  const bars = online
-    ? ((long ? pnl?.months.map((m) => ({ key: m.month, value: Number(m.net) })) : pnl?.days.map((d) => ({ key: d.date, value: Number(d.net) }))) ?? [])
-    : Object.entries(totals).map(([key, value]) => ({ key, value }));
-  const peak = Math.max(1e-9, ...(period === "year" ? (pnl?.months.map((m) => Math.abs(Number(m.net))) ?? []) : period === "range" ? (pnl?.days.map((d) => Math.abs(Number(d.net))) ?? []) : values.map(Math.abs)));
+  const bars = book ? (long ? book.months.map((m) => ({ key: m.month, value: Number(m.net) })) : book.days.map((d) => ({ key: d.date, value: Number(d.net) }))) : Object.entries(totals).map(([key, value]) => ({ key, value }));
+  const peak = Math.max(1e-9, ...(period === "month" ? values : ((period === "year" ? book?.months : book?.days) ?? []).map((x) => Number(x.net))).map(Math.abs));
   /** How large a result is beside the largest one shown. */
   const size = (v: number) => <i className="size" style={{ width: Math.max(8, (Math.abs(v) / peak) * 100) + "%" }} />;
+  const trades = new Map((book && !unknown ? book.days : []).map((d) => [d.date, d.trades]));
+  const squares = new Map<string, DayFigure>(Object.entries(totals).map(([date, v]) => [date, { net: v, trades: trades.get(date) ?? null }]));
 
   // The day whose details are open. On a wide screen the panel is always there, so it starts on the latest trading day.
   const latest = Object.keys(totals).sort().at(-1) || "";
   const picked = period !== "month" ? "" : day.startsWith(month) ? day : wide ? latest : "";
-  const go = (next: string) => {
-    setMonth(next);
-    setDay("");
+  /** Another period: the list of one single day ends with it. */
+  const turn = (f: () => void) => {
+    f();
+    if (only) location.hash = "history";
   };
+  const go = (next: string) =>
+    turn(() => {
+      setMonth(next);
+      setDay("");
+    });
   function openDay(date: string) {
     setMonth(monthOf(date));
     setView("month");
@@ -305,12 +386,13 @@ export default function Calendar({
   const details = picked && (
     <DayDetails
       t={t}
+      date={picked}
       unit={unit}
       rows={rows.filter((e) => e.date === picked)}
       net={totals[picked] || 0}
       waiting={waiting}
       mt5={mt5}
-      trades={online ? (pnl && !unknown ? (pnl.days.find((d) => d.date === picked)?.trades ?? 0) : null) : null}
+      trades={online && !unknown ? (trades.get(picked) ?? 0) : null}
       edit={(e) => {
         leaveDay();
         edit(e);
@@ -326,6 +408,9 @@ export default function Calendar({
     />
   );
   const dayTitle = (date: string, size: "short" | "long" = "short") => dayName(t, khDayStart(date), size);
+  const newDate = month === monthOf(today) ? today : month + "-01";
+  const periodName =
+    period === "month" ? monthNames[mon - 1] + " " + year : period === "year" ? String(year) : isDay(from) && isDay(to) ? dayName(t, khDayStart(from), "day") + " " + from.slice(0, 4) + " – " + dayName(t, khDayStart(to), "day") + " " + to.slice(0, 4) : "";
 
   // Every account the member can look at, plus the hand-written journal, in one list.
   const linked = accounts.length ? accounts : session ? [{ id: session.id || "mt5", broker: session.broker || "MT5", account: session.account, currency: session.currency, server: session.server || "", real: !!session.real }] : [];
@@ -340,6 +425,7 @@ export default function Calendar({
             {a.account} · {a.currency}
             <small>{a.server}</small>
           </span>
+          {"status" in a && <SyncDot t={t} account={a.id === account?.id ? account : a} />}
           {(session?.kind === "cloud" || a.real) && <TypeBadge real={a.real} />}
         </>
       ),
@@ -377,37 +463,35 @@ export default function Calendar({
     ["year", t("ឆ្នាំ", "Year")],
     ["range", t("ចន្លោះថ្ងៃ", "Range")],
   ];
-  function choose(id: string) {
-    if (id === "manage") return connect(true);
-    if (id === "manual") return setMode("manual");
+  function choose(to: string) {
+    if (to === "manage") return connect(true);
+    if (to === "manual") {
+      wanted.current = "";
+      return setMode("manual");
+    }
     setMode("mt5");
-    if (id !== (session?.id || "mt5")) change(id);
+    if (to !== (session?.id || "mt5")) change(to);
   }
 
   return (
-    <>
+    <div className="pnl">
+      {banner && checked && !session && (
+        <ConnectBanner
+          t={t}
+          guest={guest}
+          connect={() => connect()}
+          signIn={signIn}
+          close={() => {
+            closedBanner = true;
+            setBanner(false);
+          }}
+        />
+      )}
       <section className="acct" aria-label={t("គណនី", "Account")}>
         <Picker t={t} label={t("គណនី", "Account")} value={mt5 ? session!.id || "mt5" : "manual"} change={choose} choices={choices} />
         <div className="acctstate" role="status">
-          {online && account ? (
-            <>
-              <span>
-                <StatusPill t={t} account={account} />
-                {account.simulated && <b className="neg">SIMULATED</b>}
-              </span>
-              <small>
-                {t("សមកាលកម្មចុងក្រោយ", "Last sync")} {account.lastSync ? clock(account.lastSync) : "—"}
-                {account.nextSync && (
-                  <em>
-                    {" · "}
-                    {t("បន្ទាប់", "next")} {clock(account.nextSync)}
-                  </em>
-                )}
-                {" · UTC+7"}
-              </small>
-            </>
-          ) : online ? (
-            <small>{offline ? "" : t("កំពុងទាញទិន្នន័យ…", "Syncing…")}</small>
+          {online ? (
+            <SyncStatus t={t} account={account} offline={offline} asked={asked} />
           ) : mt5 ? (
             <small className={sync === "error" ? "neg" : ""}>
               {session?.real && <b className="neg">LIVE · </b>}
@@ -428,7 +512,7 @@ export default function Calendar({
           )}
         </div>
         {!mt5 ? (
-          <button className="primary" onClick={() => add(month === monthOf(today) ? today : month + "-01", currency)}>
+          <button className="primary" onClick={() => add(newDate, currency)}>
             <Plus size={18} />
             {t("បន្ថែម P&L", "Add P&L")}
           </button>
@@ -445,7 +529,7 @@ export default function Calendar({
           <RefreshButton t={t} busy={asked || busy || !account} until={cool} refresh={pull} />
         )}
       </section>
-      {online && problem && <p className={"notice" + ((account?.status === "disconnected" || account?.status === "unsupported-broker") && !offline ? " calm" : "")}>{problem}</p>}
+      {online && problem && <p className={"notice pnlproblem" + ((account?.status === "disconnected" || account?.status === "unsupported-broker") && !offline ? " calm" : "")}>{problem}</p>}
 
       <div className="pnlbar">
         <nav className="subtabs" aria-label="P&L" ref={tabs}>
@@ -461,57 +545,63 @@ export default function Calendar({
             </a>
           ))}
         </nav>
-            {period === "range" ? (
-              <div className="rangepick">
-                <input type="date" aria-label={t("ពីថ្ងៃ", "From")} value={range.from} max={range.to} onChange={(e) => setRange({ ...range, from: e.target.value })} />
-                <span>→</span>
-                <input type="date" aria-label={t("ដល់ថ្ងៃ", "To")} value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} />
-              </div>
-            ) : (
-              <div className="monthnav">
-                <button className="ic" aria-label={period === "year" ? t("ឆ្នាំមុន", "Previous year") : t("ខែមុន", "Previous month")} onClick={() => go(shifted(period === "year" ? -12 : -1))}>
-                  <ChevronLeft />
-                </button>
-                <h2 className="pick">
-                  {period === "month" && (
-                    <select aria-label={t("ខែ", "Month")} value={mon} onChange={(e) => go(year + "-" + pad(Number(e.target.value)))}>
-                      {monthNames.map((m, i) => (
-                        <option key={m} value={i + 1}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <select aria-label={t("ឆ្នាំ", "Year")} value={year} onChange={(e) => go(e.target.value + "-" + pad(mon))}>
-                    {years.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
+        <div className="datebar">
+          {period === "range" ? (
+            <div className="rangepick">
+              <input type="date" aria-label={t("ពីថ្ងៃ", "From")} value={range.from} max={range.to} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+              <span>→</span>
+              <input type="date" aria-label={t("ដល់ថ្ងៃ", "To")} value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            </div>
+          ) : (
+            <div className="monthnav">
+              <button className="ic" aria-label={period === "year" ? t("ឆ្នាំមុន", "Previous year") : t("ខែមុន", "Previous month")} onClick={() => go(shifted(period === "year" ? -12 : -1))}>
+                <ChevronLeft />
+              </button>
+              <h2 className="pick">
+                {period === "month" && (
+                  <select aria-label={t("ខែ", "Month")} value={mon} onChange={(e) => go(year + "-" + pad(Number(e.target.value)))}>
+                    {monthNames.map((m, i) => (
+                      <option key={m} value={i + 1}>
+                        {m}
                       </option>
                     ))}
                   </select>
-                </h2>
-                <button className="ic" aria-label={period === "year" ? t("ឆ្នាំបន្ទាប់", "Next year") : t("ខែបន្ទាប់", "Next month")} onClick={() => go(shifted(period === "year" ? 12 : 1))}>
-                  <ChevronRight />
-                </button>
-                {(period === "year" ? year !== thisYear : month !== monthOf(today)) && (
-                  <button className="today" onClick={() => go(monthOf(today))}>
-                    {period === "year" ? t("ឆ្នាំនេះ", "This year") : t("ខែនេះ", "This month")}
-                  </button>
                 )}
-              </div>
-            )}
-            {online && part !== "history" && (
-              <div className="period">
-                <Segments label={t("រយៈពេល", "Period")} value={view} change={setView} choices={periods} />
-                <select aria-label={t("រយៈពេល", "Period")} value={view} onChange={(e) => setView(e.target.value as typeof view)}>
-                  {periods.map(([v, text]) => (
-                    <option key={v} value={v}>
-                      {text}
+                <select aria-label={t("ឆ្នាំ", "Year")} value={year} onChange={(e) => go(e.target.value + "-" + pad(mon))}>
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
+              </h2>
+              <button className="ic" aria-label={period === "year" ? t("ឆ្នាំបន្ទាប់", "Next year") : t("ខែបន្ទាប់", "Next month")} onClick={() => go(shifted(period === "year" ? 12 : 1))}>
+                <ChevronRight />
+              </button>
+              <button
+                className="today"
+                onClick={() => {
+                  go(monthOf(today));
+                  if (wide && period === "month") setDay(today);
+                }}
+              >
+                {t("ថ្ងៃនេះ", "Today")}
+              </button>
+            </div>
+          )}
+          {periodic && (
+            <div className="period">
+              <Segments label={t("រយៈពេល", "Period")} value={view} change={(v) => turn(() => setView(v))} choices={periods} />
+              <select aria-label={t("រយៈពេល", "Period")} value={view} onChange={(e) => turn(() => setView(e.target.value as typeof view))}>
+                {periods.map(([v, text]) => (
+                  <option key={v} value={v}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
       <MetricCards>
@@ -528,7 +618,7 @@ export default function Calendar({
         <MetricCard
           icon={ChartNoAxesColumnIncreasing}
           color="blue"
-          label={online ? t("ការជួញដូរសរុប", "Total Trades") : mt5 ? t("ប្រតិបត្តិការ", "Deals") : t("កំណត់ត្រា", "Entries")}
+          label={mt5 && !online ? t("ប្រតិបត្តិការ", "Deals") : t("ការជួញដូរសរុប", "Total Trades")}
           value={unknown ? null : online ? (pnl?.totals.trades ?? 0) : rows.length}
           loading={statsComing}
           loadingText={coming}
@@ -538,152 +628,134 @@ export default function Calendar({
 
       {part === "history" && (
         <History
+          key={id + mode + unit}
           t={t}
-          rows={rows}
+          rows={only ? rows.filter((e) => e.date === only) : rows}
+          day={only}
           unit={unit}
           mt5={mt5}
-          waiting={waiting}
+          waiting={waiting || (span && !(listed.key === pnlKey && listed.done) && !rows.length)}
+          note={historyNote}
           edit={edit}
           remove={remove}
         />
       )}
 
-      {part === "analytics" &&
-        (unknown ? (
-          <section className="block">
-            <p className="nothing">{t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data")}</p>
-          </section>
-        ) : (
-          <Analytics t={t} unit={unit} bars={bars} pnl={online ? pnl : null} account={online ? account : null} weeks={period !== "year"} span={long ? "months" : period === "month" ? month : "days"} />
-        ))}
+      {part === "analytics" && (
+        <>
+          <p className="periodname">
+            {t("រយៈពេល", "Period")}: <b>{periodName}</b> · {mt5 ? session!.account : t("កត់ដោយដៃ", "Manual journal")} · {unit}
+          </p>
+          {unknown ? (
+            <section className="block">
+              <p className="nothing">{t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data")}</p>
+            </section>
+          ) : (
+            <Analytics t={t} unit={unit} bars={bars} list={book?.days} pnl={pnl} account={account} weeks={period !== "year"} span={long ? "months" : period === "month" ? month : "days"} />
+          )}
+        </>
+      )}
 
       {part === "calendar" && (
-      <div className={"pnlbody" + (wide && period === "month" ? " split" : "")}>
-        <section className="cal">
-          {narrow && period === "month" && (
-            <div className="calbar">
-              <h3>{t("ចំណេញខាតប្រចាំថ្ងៃ", "Daily P&L")}</h3>
-              <div className="grow" />
-              <Segments
-                label={t("របៀបមើល", "Layout")}
-                value={layout}
-                change={(v) => {
-                  setLayout(v);
-                  save("pnl-layout", v);
-                }}
-                choices={[
-                  ["grid", <CalendarDays key="g" size={18} aria-label={t("ប្រតិទិន", "Calendar view")} />],
-                  ["list", <List key="l" size={18} aria-label={t("បញ្ជី", "List view")} />],
-                ]}
-              />
-            </div>
-          )}
-          {period === "year" && (
-            <div className="periodgrid">
-              {monthNames.map((name, i) => {
-                const key = year + "-" + pad(i + 1);
-                const m = pnl?.months.find((x) => x.month === key);
-                const v = Number(m?.net || 0);
-                const none = !pnl || missing.includes(key) || key > monthOf(today);
-                return (
-                  <button
-                    key={key}
-                    className={"day " + (key === monthOf(today) ? "current " : "") + (v > 0 ? "win" : v < 0 ? "loss" : "")}
-                    onClick={() => {
-                      go(key);
-                      setView("month");
+        <div className={"pnlbody" + (wide && period === "month" ? " split" : "")}>
+          <div>
+            <section className="cal">
+              {narrow && period === "month" && (
+                <div className="calbar">
+                  <h3>{t("ចំណេញខាតប្រចាំថ្ងៃ", "Daily P&L")}</h3>
+                  <div className="grow" />
+                  <Segments
+                    label={t("របៀបមើល", "Layout")}
+                    value={layout}
+                    change={(v) => {
+                      setLayout(v);
+                      save("pnl-layout", v);
                     }}
-                  >
-                    {name}
-                    <b className={tone(v)}>{m ? signed(v) : none ? "—" : signed(0)}</b>
-                    {v !== 0 && size(v)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {period === "range" && (
-            <div className="periodgrid">
-              {pnl?.days.map((d) => {
-                const v = Number(d.net);
-                return (
-                  <button key={d.date} className={"day " + (v > 0 ? "win" : v < 0 ? "loss" : "")} onClick={() => openDay(d.date)}>
-                    {dayTitle(d.date)}
-                    <b className={tone(v)}>{signed(v)}</b>
-                    {v !== 0 && size(v)}
-                  </button>
-                );
-              })}
-              {!pnl?.days.length && (
-                <p className="nothing">
-                  {range.from > range.to || !range.from || !range.to
-                    ? t("សូមជ្រើសថ្ងៃចាប់ផ្ដើម និងថ្ងៃបញ្ចប់។", "Choose a start and an end date.")
-                    : !pnl || missing.length
-                      ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data")
-                      : t("គ្មានប្រតិបត្តិការក្នុងចន្លោះនេះទេ។", "No deals in this range.")}
-                </p>
+                    choices={[
+                      ["grid", <CalendarDays key="g" size={18} aria-label={t("ប្រតិទិន", "Calendar view")} />],
+                      ["list", <List key="l" size={18} aria-label={t("បញ្ជី", "List view")} />],
+                    ]}
+                  />
+                </div>
               )}
-            </div>
+              {period === "year" && (
+                <div className="periodgrid">
+                  {monthNames.map((name, i) => {
+                    const key = year + "-" + pad(i + 1);
+                    const m = book?.months.find((x) => x.month === key);
+                    const v = Number(m?.net || 0);
+                    const none = waiting || !book || missing.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        className={"day " + (key === monthOf(today) ? "current " : "") + (v > 0 ? "win" : v < 0 ? "loss" : "")}
+                        onClick={() => {
+                          go(key);
+                          setView("month");
+                        }}
+                      >
+                        {name}
+                        {m && (m.trades > 0 || v) ? <b className={tone(v)}>{signed(v)}</b> : <small>{key > monthOf(today) ? "" : none ? t("មិនទាន់មានទិន្នន័យ", "No data yet") : t("គ្មានការជួញដូរ", "No trades")}</small>}
+                        {v !== 0 && size(v)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {period === "range" && (
+                <div className="periodgrid">
+                  {book?.days.map((d) => {
+                    const v = Number(d.net);
+                    return (
+                      <button key={d.date} className={"day " + (v > 0 ? "win" : v < 0 ? "loss" : "")} onClick={() => openDay(d.date)}>
+                        {dayTitle(d.date)}
+                        <b className={tone(v)}>{signed(v)}</b>
+                        {v !== 0 && size(v)}
+                      </button>
+                    );
+                  })}
+                  {!book?.days.length && (
+                    <p className="nothing">
+                      {range.from > range.to || !range.from || !range.to
+                        ? t("សូមជ្រើសថ្ងៃចាប់ផ្ដើម និងថ្ងៃបញ្ចប់។", "Choose a start and an end date.")
+                        : waiting || missing.length
+                          ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data")
+                          : t("គ្មានការជួញដូរក្នុងចន្លោះនេះទេ។", "No trades in this range.")}
+                    </p>
+                  )}
+                </div>
+              )}
+              {period === "month" && narrow && layout === "list" && (
+                <div className="daylist">
+                  {Object.keys(totals)
+                    .sort()
+                    .reverse()
+                    .map((date) => (
+                      <button key={date} className="dayrow" aria-haspopup="dialog" onClick={() => setDay(date)}>
+                        <i className={totals[date] > 0 ? "win" : totals[date] < 0 ? "loss" : ""} />
+                        <span>{dayTitle(date)}</span>
+                        <b className={tone(totals[date])}>{signed(totals[date])}</b>
+                        <ChevronRight size={18} />
+                      </button>
+                    ))}
+                  {!values.length && <p className="nothing">{waiting ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data") : t("គ្មានកំណត់ត្រាក្នុងខែនេះទេ។", "Nothing recorded this month.")}</p>}
+                </div>
+              )}
+              {period === "month" && !(narrow && layout === "list") && <MonthGrid t={t} month={month} today={today} picked={picked} days={squares} unit={unit} journal={!mt5} narrow={narrow} wide={wide} bar={size} pick={setDay} />}
+            </section>
+            <Legend t={t} today={period === "month"} />
+          </div>
+          {wide && period === "month" && (
+            <aside className="cal daypanel" aria-live="polite">
+              <div className="calbar">
+                <h2>{picked ? fullDay(t, picked) : t("លម្អិតប្រចាំថ្ងៃ", "Daily details")}</h2>
+              </div>
+              <div className="daybody" key={id + mode + picked}>
+                {details || <NoDay t={t} waiting={waiting} empty={!rows.length} add={mt5 ? undefined : () => add(newDate, currency)} />}
+              </div>
+            </aside>
           )}
-          {period === "month" && narrow && layout === "list" && (
-            <div className="daylist">
-              {Object.keys(totals)
-                .sort()
-                .reverse()
-                .map((date) => (
-                  <button key={date} className="dayrow" aria-haspopup="dialog" onClick={() => setDay(date)}>
-                    <i className={totals[date] > 0 ? "win" : totals[date] < 0 ? "loss" : ""} />
-                    <span>{dayTitle(date)}</span>
-                    <b className={tone(totals[date])}>{signed(totals[date])}</b>
-                    <ChevronRight size={18} />
-                  </button>
-                ))}
-              {!values.length && <p className="nothing">{waiting ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data") : t("គ្មានកំណត់ត្រាក្នុងខែនេះទេ។", "Nothing recorded this month.")}</p>}
-            </div>
-          )}
-          {period === "month" && !(narrow && layout === "list") && (
-            <div className="monthgrid" onKeyDown={arrows} ref={grid}>
-              {t("ចន្ទ អង្គារ ពុធ ព្រហ. សុក្រ សៅរ៍ អាទិត្យ", "Mon Tue Wed Thu Fri Sat Sun")
-                .split(" ")
-                .map((d) => (
-                  <div key={d} className="dow">
-                    {d}
-                  </div>
-                ))}
-              {Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => {
-                const n = i - lead + 1;
-                const date = month + "-" + pad(n);
-                const v = totals[date];
-                return n < 1 || n > days ? (
-                  <div key={i} className="blank" />
-                ) : (
-                  <button
-                    key={i}
-                    aria-label={dayTitle(date, "long") + (v == null ? "" : ", " + signed(v) + " " + unit)}
-                    aria-pressed={wide ? date === picked : undefined}
-                    aria-haspopup={wide ? undefined : "dialog"}
-                    aria-current={date === today ? "date" : undefined}
-                    className={"day " + (date === today ? "current " : "") + (date === picked ? "picked " : "") + (v > 0 ? "win" : v < 0 ? "loss" : "")}
-                    onClick={() => setDay(date)}
-                  >
-                    <span>{n}</span>
-                    {v != null && <b className={tone(v)}>{narrow ? shortMoney(v) : signed(v)}</b>}
-                    {!!v && size(v)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-        {wide && period === "month" && (
-          <aside className="cal daypanel" aria-live="polite">
-            <div className="calbar">
-              <h2>{picked ? dayTitle(picked, "long") : t("លម្អិតប្រចាំថ្ងៃ", "Day details")}</h2>
-            </div>
-            <div className="daybody" key={picked}>{details || <p className="nothing">{waiting ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data") : t("ចុចលើថ្ងៃណាមួយ ដើម្បីមើលលម្អិត។", "Choose a day to see its details.")}</p>}</div>
-          </aside>
-        )}
-      </div>
+        </div>
       )}
 
       {warnings.length > 0 && (
@@ -726,95 +798,11 @@ export default function Calendar({
       </Fold>
 
       {part === "calendar" && picked && !wide && (
-        <Modal sheet title={dayTitle(picked, "long")} close={() => setDay("")}>
+        <Modal sheet title={fullDay(t, picked)} close={() => setDay("")}>
           {details}
         </Modal>
       )}
-    </>
+    </div>
   );
 }
-
-/** Arrow keys move between the days of the month. */
-function arrows(e: React.KeyboardEvent<HTMLDivElement>) {
-  const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-  const days = [...e.currentTarget.querySelectorAll<HTMLElement>(".day")];
-  const at = days.indexOf(document.activeElement as HTMLElement);
-  if (!by || at < 0) return;
-  e.preventDefault();
-  days[at + by]?.focus();
-}
-
-/** One day: net P&L, closed trades, costs and the deals or entries behind them. */
-function DayDetails({
-  t,
-  unit,
-  rows,
-  net,
-  waiting,
-  mt5,
-  trades,
-  edit,
-  remove,
-  add,
-}: {
-  t: T;
-  unit: string;
-  rows: (Entry | Deal)[];
-  net: number;
-  waiting: boolean;
-  mt5: boolean;
-  trades: number | null; // null: not supplied by this connection
-  edit: (e: Entry) => void;
-  remove: (e: Entry) => void;
-  add: () => void;
-}) {
-  const costs = mt5 && !waiting ? dayCosts(rows) : null;
-  const cost = (v: number | undefined) => (v == null ? "—" : signed(v));
-  return (
-    <>
-      <div className="daynet">
-        <small>{t("ចំណេញខាតសុទ្ធ", "Net P&L")}</small>
-        <strong className={waiting ? "" : tone(net)}>
-          {waiting ? "—" : signed(net)} <small>{unit}</small>
-        </strong>
-      </div>
-      {mt5 && (
-        <dl className="facts">
-          <div>
-            <dt>{t("ការជួញដូរបានបិទ", "Closed trades")}</dt>
-            <dd>{trades ?? "—"}</dd>
-          </div>
-          <div>
-            <dt>Commission</dt>
-            <dd>{cost(costs?.commission)}</dd>
-          </div>
-          <div>
-            <dt>Swap</dt>
-            <dd>{cost(costs?.swap)}</dd>
-          </div>
-          <div>
-            <dt>{t("ថ្លៃសេវាជួញដូរ", "Trading fees")}</dt>
-            <dd>{cost(costs?.fee)}</dd>
-          </div>
-        </dl>
-      )}
-      <h3 className="historytitle">
-        {mt5 ? t("ប្រវត្តិជួញដូរ", "Trade history") : t("កំណត់ត្រា", "Entries")} {!!rows.length && <small>{rows.length}</small>}
-      </h3>
-      {!rows.length && <p className="nothing">{waiting ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data") : t("មិនមានកំណត់ត្រាសម្រាប់ថ្ងៃនេះទេ។", "No entries for this day.")}</p>}
-      {!!rows.length && (
-        <div className="history">
-          {rows.map((e, i) => (
-            <DealRow key={e.id ?? i} t={t} e={e} mt5={mt5} edit={edit} remove={remove} />
-          ))}
-        </div>
-      )}
-      {!mt5 && (
-        <button className="primary" onClick={add}>
-          <Plus size={18} />
-          {t("បន្ថែម P&L", "Add P&L")}
-        </button>
-      )}
-    </>
-  );
-}
+let closedBanner = false; // closed by hand: it stays away until the site is opened again

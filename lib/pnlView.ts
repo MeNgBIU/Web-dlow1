@@ -57,3 +57,40 @@ export function niceScale(low: number, high: number): { min: number; max: number
   const round = (n: number) => Number((n * step).toPrecision(12)) + 0; // "+ 0" turns -0 into 0
   return { min: round(first), max: round(last), ticks: Array.from({ length: last - first + 1 }, (_, i) => round(first + i)) };
 }
+
+export type MonthCell = { date: string; day: number; inside: boolean };
+const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+
+/** The squares of a month's calendar, Monday first: whole weeks, with the neighbouring months' days marked as outside. Dates only, so no time zone can move them. */
+export function monthCells(month: string): MonthCell[] {
+  const [y, m] = month.split("-").map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => {
+    const date = iso(y, m - 1, i - lead + 1);
+    return { date, day: Number(date.slice(8)), inside: date.startsWith(month) };
+  });
+}
+
+/** "2026-11", "2026-12": the months a range touches, the newest first. Nothing when the range is not a range. */
+export function monthsBetween(from: string, to: string): string[] {
+  const list: string[] = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return list;
+  for (let at = to.slice(0, 7); at >= from.slice(0, 7); at = iso(Number(at.slice(0, 4)), Number(at.slice(5)) - 2, 1).slice(0, 7)) list.push(at);
+  return list;
+}
+
+export type JournalPeriod = { days: { date: string; net: string; trades: number }[]; months: { month: string; net: string; trades: number }[] };
+/** Hand-written entries of one currency added up per day and per month, in the shape the server uses for MT5. The caller chooses the currency: two are never added together. */
+export function journalPeriod(rows: { date?: string; amount?: number }[], from: string, to: string): JournalPeriod {
+  const sum = (key: (date: string) => string) => {
+    const out = new Map<string, { net: number; trades: number }>();
+    for (const r of rows) {
+      if (!r.date || r.date < from || r.date > to || !Number.isFinite(r.amount)) continue;
+      const at = out.get(key(r.date)) || { net: 0, trades: 0 };
+      out.set(key(r.date), { net: at.net + micro(r.amount!), trades: at.trades + 1 });
+    }
+    return [...out].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, { net: String(v.net / 1e6), trades: v.trades }] as const);
+  };
+  return { days: sum((d) => d).map(([date, v]) => ({ date, ...v })), months: sum((d) => d.slice(0, 7)).map(([month, v]) => ({ month, ...v })) };
+}

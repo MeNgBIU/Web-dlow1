@@ -109,6 +109,25 @@ Only `tests/market-ui.test.mjs` (the zoomed-in step of "Dlow ICT … added from 
   213/213. NOT run: build in the project folder, the whole `test:market-ui`, `test:api`, `test:mt5`, `test:ui` (no product file changed).
 - Codex review prompt: review the zoomed-in step of that test. Look for: a way it could pass although gaps are lost or painted wrongly.
 
+## 2026-12-22 12:53: P&L Calendar redesign (owner's reference pictures), and two chart tests repaired
+
+**On 3010 since 2026-12-22 13:30 (owner: "push now"), committed 2026-12-22 (owner), not pushed.** Prepared commit tested alone: tsc and build PASS, unit 223/223, api 39/39, mt5 29 + 27/27, pnl-ui 9/9, ui 28/28, brokers-ui 12/12, accounts-ui 15/15, econ-ui 7/7, academy-ui 11 and 1 skipped (pictures), market-ui 42/43 (FIXTURE, SIMULATED; mt5, accounts, econ, academy and the whole market-ui ran without the Brokers commit under it). The one failure: "Dlow ICT ... added from the menu", its Remove click had no effect once; the same test passed in every other normal run (4 of 4); cause NOT PROVEN. Also seen: the "reload" just before that click seems to be no real reload. **Correction (18:15): the backup of 13:29 (`132911-549`) holds the wrong database (`data/angkor.db`), and the "unchanged counts" were of that file too; the pilot's data was NOT backed up or counted at this deploy.** Pilot data against the 11:27 backup: every difference is explained by the audit log after 13:32. only the 3010 window stopped (3020 kept running); build PASS in the
+project folder from the same files as the tested copy (with the ICT files already on 3010); started by the task "Dlowfinancial pilot"; mode PILOT.
+Seen there as a guest: P&L page in Khmer at 1440 and 390 px and in midnight, all pages open, chart with real history, no page errors. NOT seen there: a signed-in member or the real demo account.
+Branch `ict-liquidity-fvg`; the ICT session's uncommitted files were not touched. Details: `PNL_REDESIGN_REPORT.md`.
+- One layout for a guest, a member without MT5 and a connected account. Guests may now open Calendar, Trade history and Analytics (empty);
+  before, a dialog covered them. No server file, API, package or calculation changed.
+- Files: `components/{Calendar,History,Analytics,Sections,App,PnlParts,PnlForm}.tsx`, `lib/{pnlView,status}.ts`, `app/{pnl.css,layout.tsx}`,
+  `package.json` (`test:pnl-ui`), `tests/{pnl-ui,ui,market-ui}.test.mjs`, `tests/views.unit.test.ts`, docs, `docs/screenshots/pnl-redesign/`.
+  `package.json` and `tests/market-ui.test.mjs` also hold uncommitted ICT changes: pick lines when committing.
+- Chart tests: both "angle alignment" failures were faults of the tests (`CHART_TEST_REPORT.md`, Watch). Drawing code unchanged.
+- Tests on copies: tsc and build PASS; `npm test` 213/213; `test:api` 31/31; `test:mt5` 29 + 27/27; `test:ui` 28/28; `test:pnl-ui` 9/9;
+  `test:econ-ui` 7/7; `test:market-ui` 41/43: the guest test was updated and then passed; "Dlow ICT ... added from the menu" still fails, also without this work. No linter.
+- NOT TESTED: a real MT5 account on the new page; physical phones; Safari and Firefox.
+- Codex review prompt: review the uncommitted P&L changes against `AGENTS.md` and `docs/PNL_REDESIGN_REPORT.md`. Look for: a figure of one account
+  or period shown under another; unknown shown as zero; USD mixed with USC or Demo with Real; a check mark while not synced; a guest or another
+  member getting private data; a journal entry touching MT5 history; CSS that reaches other pages; missing Khmer; contrast in midnight and emerald.
+
 ## 2026-12-22 11:35: Economic Calendar redesign (owner's reference picture)
 
 **On 3010 since 11:28** (owner: "Put it on 3010"). **Committed 2026-12-22 (owner asked), not pushed.** Backup `backups/angkor-backup-2026-12-22_112727-667` checked undamaged; only the

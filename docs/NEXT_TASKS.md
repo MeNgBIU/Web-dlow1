@@ -41,6 +41,12 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `backups/angkor-backup-2026-12-22_112727-667`, and a new connection reads the history from the broker again); look on a real iPhone, iPad and Android.
 4. **Owner:** check the steps for the investor password (Help) in the Lirunex MT5 terminal.
 
+## P&L Calendar redesign (2026-12-22, on 3010 since 13:30, committed, not pushed)
+
+1. Done: page, tests, docs (`PNL_REDESIGN_REPORT.md`).
+2. **Owner:** sign in on 3010 and look at the P&L page with the real demo account, then on a real iPhone, iPad and Android.
+3. Committed 2026-12-22 (owner asked). Not pushed.
+
 ## Economic Calendar redesign (2026-12-22, on 3010 since 11:28, committed, not pushed)
 
 1. Done: page, tests, docs (`CALENDAR_REDESIGN.md`).

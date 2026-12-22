@@ -1,5 +1,5 @@
 "use client";
-import { Pencil, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Search, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { signed } from "@/lib/data";
 import { dealParts } from "@/lib/pnlView";
@@ -13,6 +13,8 @@ export type Deal = { id?: string; date: string; amount: number; title: string; b
 type Change = { edit: (e: Entry) => void; remove: (e: Entry) => void };
 const PAGE = 50;
 const side = (s: string) => s.replaceAll("_", " ");
+/** BUY and SELL in their own colours; anything else (a separate commission posting) stays grey. */
+export const Side = ({ name, volume = "" }: { name: string; volume?: string }) => <em className={"side " + (name === "BUY" ? "buy" : name === "SELL" ? "sell" : "")}>{[side(name), volume].filter(Boolean).join(" ")}</em>;
 
 function Actions({ t, e, edit, remove }: { t: T; e: Entry } & Change) {
   return (
@@ -35,7 +37,7 @@ export function DealRow({ t, e, mt5, edit, remove }: { t: T; e: Entry | Deal; mt
     <div className="deal">
       <div>
         <b>
-          {e.title} {p && <em>{[side(p.side), p.volume].filter(Boolean).join(" ")}</em>}
+          {mt5 ? side(e.title) : e.title} {p && side(p.side) !== side(e.title) && <Side name={p.side} volume={p.volume} />}
         </b>
         <small>{p ? ["Profit " + signed(p.profit), ...extra!.map(([k, v]) => k + " " + signed(v))].join(" · ") : e.body}</small>
       </div>
@@ -45,19 +47,24 @@ export function DealRow({ t, e, mt5, edit, remove }: { t: T; e: Entry | Deal; mt
   );
 }
 
-/** Every deal (or journal entry) of the month: a table on a computer, lines under each day on a phone. */
-export default function History({ t, rows, unit, mt5, waiting, edit, remove }: { t: T; rows: (Entry | Deal)[]; unit: string; mt5: boolean; waiting: boolean } & Change) {
+/** Every deal (or journal entry) of the period, or of one `day`: a table on a computer, lines under each day on a phone. */
+export default function History({ t, rows, day: only = "", unit, mt5, waiting, note = "", edit, remove }: { t: T; rows: (Entry | Deal)[]; day?: string; unit: string; mt5: boolean; waiting: boolean; note?: string } & Change) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<"all" | "win" | "loss">("all");
-  const [all, setAll] = useState(false);
+  const [symbol, setSymbol] = useState("");
+  const [turned, setTurned] = useState(0);
   const phone = useMedia("(max-width: 760px)");
   const q = query.toLowerCase().trim();
+  const symbols = [...new Set(rows.filter((e) => !mt5 || /^(BUY|SELL)\b/.test(e.body)).map((e) => e.title).filter(Boolean))].sort(); // a separate commission posting has no symbol
+  const chosen = symbols.includes(symbol) ? symbol : ""; // another month may not have it
   const found = rows
-    .filter((e) => (result === "all" || (result === "win" ? (e.amount || 0) > 0 : (e.amount || 0) < 0)) && (e.title + " " + side(e.body)).toLowerCase().includes(q))
+    .filter((e) => (!chosen || e.title === chosen) && (result === "all" || (result === "win" ? (e.amount || 0) > 0 : (e.amount || 0) < 0)) && (e.title + " " + side(e.body)).toLowerCase().includes(q))
     .map((e, i) => ({ e, i }))
     .sort((a, b) => (b.e.date || "").localeCompare(a.e.date || "") || a.i - b.i)
     .map((x) => x.e);
-  const shown = all ? found : found.slice(0, PAGE);
+  const pages = Math.max(1, Math.ceil(found.length / PAGE));
+  const page = Math.min(turned, pages - 1);
+  const shown = found.slice(page * PAGE, (page + 1) * PAGE);
   const net = found.reduce((s, e) => s + Math.round((e.amount || 0) * 1e6), 0) / 1e6;
   const day = (date = "") => dayName(t, khDayStart(date));
   const groups = new Map<string, (Entry | Deal)[]>();
@@ -69,18 +76,32 @@ export default function History({ t, rows, unit, mt5, waiting, edit, remove }: {
       <div className="tradebar">
         <div className="finder">
           <Search size={18} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={mt5 ? t("ស្វែងរក XAUUSD, BUY…", "Search XAUUSD, BUY…") : t("ស្វែងរក…", "Search…")} aria-label={t("ស្វែងរកប្រវត្តិ", "Search history")} />
+          <input type="search" value={query} onChange={(e) => (setQuery(e.target.value), setTurned(0))} placeholder={mt5 ? t("ស្វែងរក XAUUSD, BUY…", "Search XAUUSD, BUY…") : t("ស្វែងរក…", "Search…")} aria-label={t("ស្វែងរកប្រវត្តិ", "Search history")} />
         </div>
+        {symbols.length > 1 && (
+          <select aria-label="Symbol" value={chosen} onChange={(e) => (setSymbol(e.target.value), setTurned(0))}>
+            <option value="">{t("គ្រប់ Symbol", "All symbols")}</option>
+            {symbols.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        )}
         <Segments
           label={t("លទ្ធផល", "Result")}
           value={result}
-          change={setResult}
+          change={(v) => (setResult(v), setTurned(0))}
           choices={[
             ["all", t("ទាំងអស់", "All")],
             ["win", t("ចំណេញ", "Profit")],
             ["loss", t("ខាត", "Loss")],
           ]}
         />
+        {only && (
+          <a className="onlyday" href="#history" aria-label={t("បង្ហាញគ្រប់ថ្ងៃ", "Show every day")}>
+            {dayName(t, khDayStart(only), "day")} {only.slice(0, 4)}
+            <X size={15} aria-hidden="true" />
+          </a>
+        )}
         <div className="grow" />
         {!waiting && (
           <small className="found">
@@ -94,7 +115,9 @@ export default function History({ t, rows, unit, mt5, waiting, edit, remove }: {
             ? t("មិនទាន់ទទួលទិន្នន័យ", "Waiting for data")
             : rows.length
               ? t("គ្មានលទ្ធផលត្រូវនឹងការស្វែងរក", "Nothing matches")
-              : t("គ្មានកំណត់ត្រាក្នុងខែនេះទេ។", "Nothing recorded this month.")}
+              : only
+                ? t("គ្មានកំណត់ត្រាសម្រាប់ថ្ងៃនេះទេ។", "Nothing recorded on this day.")
+                : t("គ្មានកំណត់ត្រាក្នុងរយៈពេលនេះទេ។", "Nothing recorded in this period.")}
         </p>
       ) : phone ? (
         [...groups].map(([date, list]) => (
@@ -138,11 +161,11 @@ export default function History({ t, rows, unit, mt5, waiting, edit, remove }: {
                   <tr key={e.id ?? i}>
                     <td className="date">{day(e.date)}</td>
                     <td>
-                      <b>{e.title}</b>
+                      <b>{mt5 ? side(e.title) : e.title}</b>
                     </td>
                     {mt5 ? (
                       <>
-                        <td>{p ? side(p.side) : e.body}</td>
+                        <td>{p ? <Side name={p.side} /> : e.body}</td>
                         <td className="num">{p?.volume || "—"}</td>
                         {money(p?.profit)}
                         {money(p?.commission)}
@@ -167,10 +190,19 @@ export default function History({ t, rows, unit, mt5, waiting, edit, remove }: {
           </table>
         </div>
       )}
-      {found.length > PAGE && (
-        <button className="btn-flat more" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? t("បង្ហាញតិចវិញ", "Show less") : t(`បង្ហាញទាំងអស់ (${found.length})`, `Show all (${found.length})`)}
-        </button>
+      {note && <p className="hintline">{note}</p>}
+      {pages > 1 && (
+        <nav className="pager" aria-label={t("ទំព័រ", "Pages")}>
+          <button className="ic" aria-label={t("ទំព័រមុន", "Previous page")} disabled={!page} onClick={() => setTurned(page - 1)}>
+            <ChevronLeft />
+          </button>
+          <span aria-live="polite">
+            {page * PAGE + 1}–{page * PAGE + shown.length} / {found.length}
+          </span>
+          <button className="ic" aria-label={t("ទំព័របន្ទាប់", "Next page")} disabled={page === pages - 1} onClick={() => setTurned(page + 1)}>
+            <ChevronRight />
+          </button>
+        </nav>
       )}
     </section>
   );

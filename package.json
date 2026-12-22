@@ -11,6 +11,7 @@
     "test:api": "node --test --test-concurrency=1 tests/api.test.mjs tests/phase2.test.mjs tests/accounts.test.mjs tests/academy.test.mjs",
     "test:ui": "node --test tests/ui.test.mjs",
     "test:econ-ui": "node --test tests/econ-ui.test.mjs",
+    "test:pnl-ui": "node --test tests/pnl-ui.test.mjs",
     "test:accounts-ui": "node --test tests/accounts-ui.test.mjs",
     "test:academy-ui": "node --test tests/academy-ui.test.mjs",
     "test:brokers-ui": "node --test tests/brokers-ui.test.mjs",

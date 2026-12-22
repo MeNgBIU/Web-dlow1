@@ -8,6 +8,7 @@ import "./brokers.css";
 import "./phase2.css";
 import "./clean.css";
 import "./econ.css";
+import "./pnl.css";
 import "./mt5.css";
 import "./academy.css";
 import "./native.css";

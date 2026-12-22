@@ -76,11 +76,6 @@ test("a visitor can open every page from the menu, and the active page is marked
     await p.click(`.sidebar a[href="#${r}"]`);
     await p.until(`document.querySelector('.sidebar a[href="#${r}"]').getAttribute("aria-current") === "page"`);
     assert.equal(await p.ev(`document.querySelectorAll('.sidebar [aria-current="page"]').length`), 1, r);
-    if (r === "calendar") {
-      // Personal pages ask a visitor to sign in; the question can be closed.
-      await p.until(`document.querySelector("dialog[open] h2")?.textContent === "Sign in or create an account"`);
-      await p.key("Escape");
-    }
     // The MT5 accounts page is open to a visitor too: the sign-in is offered in the form, and nothing can be typed before it.
     if (r === "accounts") await p.until(`document.querySelector(".mt5guest button")?.textContent.trim() === "Sign in to the website" && document.querySelector('input[name="login"]').disabled`);
     await p.until(`!document.querySelector("dialog[open]")`);
@@ -254,15 +249,15 @@ test("the P&L cards take their colour and icon from the real result, in every pe
   const p = await browser.page(BASE, { cookie, hash: "calendar" });
   const icon = `document.querySelector(".metricicon svg").getAttribute("class")`;
   await p.until(`/\\+100\\.00/.test(document.querySelector(".stats").innerText)`);
-  assert.deepEqual(await p.ev(CARDS), ["positive|Monthly Net P&L|+100.00 USD", "purple|Win Rate|50%", "blue|Entries|2", "amber|Profit Factor|6"]);
+  assert.deepEqual(await p.ev(CARDS), ["positive|Monthly Net P&L|+100.00 USD", "purple|Win Rate|50%", "blue|Total Trades|2", "amber|Profit Factor|6"]);
   assert.match(await p.ev(icon), /trending-up(?!-down)/);
   await p.click('button[aria-label="Previous month"]');
   await p.until(`/-75\\.50/.test(document.querySelector(".stats").innerText)`);
-  assert.deepEqual(await p.ev(CARDS), ["negative|Monthly Net P&L|-75.50 USD", "purple|Win Rate|0%", "blue|Entries|1", "amber|Profit Factor|0"]);
+  assert.deepEqual(await p.ev(CARDS), ["negative|Monthly Net P&L|-75.50 USD", "purple|Win Rate|0%", "blue|Total Trades|1", "amber|Profit Factor|0"]);
   assert.match(await p.ev(icon), /trending-down/);
   await p.click('button[aria-label="Previous month"]');
   await p.until(`/0\\.00/.test(document.querySelector(".metric b").innerText) && document.querySelector(".metric").dataset.color === "neutral"`);
-  assert.deepEqual(await p.ev(CARDS), ["neutral|Monthly Net P&L|0.00 USD", "purple|Win Rate|—", "blue|Entries|0", "amber|Profit Factor|—"]);
+  assert.deepEqual(await p.ev(CARDS), ["neutral|Monthly Net P&L|0.00 USD", "purple|Win Rate|—", "blue|Total Trades|0", "amber|Profit Factor|—"]);
   assert.match(await p.ev(icon), /trending-up-down/);
   await p.click(".segments button", "USC");
   await p.until(`/USC/.test(document.querySelector(".metric b").innerText)`);
@@ -285,7 +280,7 @@ test("the P&L cards take their colour and icon from the real result, in every pe
   await q.click(".period button", "Month");
   await q.click(".pickerbutton");
   await q.click('[role="option"]', "Manual journal");
-  await q.until(`document.querySelectorAll(".metric > small")[2].textContent === "Entries"`);
+  await q.until(`!!document.querySelector('.acct .segments[aria-label="Currency"]') && document.querySelectorAll(".metric b")[2].innerText === "0"`);
   await q.click(".pickerbutton");
   await q.click('[role="option"]', "SIM-Lirunex-Demo2");
   await q.until(`/\\+16\\.50/.test(document.querySelector(".stats").innerText)`);

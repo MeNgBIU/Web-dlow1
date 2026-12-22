@@ -1,13 +1,14 @@
 "use client";
-import { Building2, Check, Copy, Info, Landmark, Plus, SquarePen, Trash2 } from "lucide-react";
+import { Building2, Check, CircleCheck, Copy, Info, Landmark, Plus, SquarePen, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { youtubeId, type Person, type Route, type Session } from "@/lib/data";
+import { signed, youtubeId, type Person, type Route, type Session } from "@/lib/data";
 import type { EconEvent } from "@/lib/newsView";
 import type { ChartTheme } from "@/lib/themes";
 import type { Entry } from "./Calendar";
 import Dashboard from "./Dashboard";
 import { Waiting } from "./Parts";
+import PnlForm from "./PnlForm";
 import { Modal, Spinner, type T } from "./ui";
 
 const placeholder = () => <Waiting t={(km) => km} rows={4} />;
@@ -28,6 +29,7 @@ export default function Sections({
   checked,
   setSession,
   connect,
+  signIn: askSignIn,
   theme,
   symbols,
   select,
@@ -40,6 +42,7 @@ export default function Sections({
   checked: boolean;
   setSession: (s: Session) => void;
   connect: (manage?: boolean) => void;
+  signIn: () => void; // the sign-in dialog; it comes back to this page
   theme: ChartTheme;
   symbols: string[];
   select: (s: string) => void;
@@ -54,6 +57,7 @@ export default function Sections({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [guest, setGuest] = useState(false);
+  const [saved, setSaved] = useState<{ text: string; entry: Entry | null } | null>(null); // said for a moment after a P&L entry was stored
   const signIn = "/signin-with-chatgpt?return_to=" + encodeURIComponent("/#" + route);
   const [copied, setCopied] = useState("");
   const [event, setEvent] = useState<EconEvent | null>(null); // the event chosen on the dashboard or the News page
@@ -86,6 +90,11 @@ export default function Sections({
     return () => ctl.abort();
   }, []);
   useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(null), 4e3);
+    return () => clearTimeout(timer);
+  }, [saved]);
+  useEffect(() => {
     setEditing(null);
     setDeleting(null);
     setPlaying(null);
@@ -102,7 +111,7 @@ export default function Sections({
   };
   const mine = entries.filter((e) => e.kind === kind);
   const create = (date?: string, currency?: string) =>
-    setEditing({ id: crypto.randomUUID(), kind, title: kind === "trade" ? "XAUUSD" : "", body: "", url: "", date, currency });
+    kind === "trade" && guest ? askSignIn() : setEditing({ id: crypto.randomUUID(), kind, title: kind === "trade" ? "XAUUSD" : "", body: "", url: "", date, currency });
 
   async function store(entry: Entry, remove = false) {
     if (busy) return;
@@ -121,6 +130,11 @@ export default function Sections({
           (a, b) => (b.created || 0) - (a.created || 0),
         ),
       );
+      if (entry.kind === "trade")
+        setSaved({
+          text: remove ? t("បានលុបកំណត់ត្រា។", "Entry deleted.") : t("បានរក្សាទុក៖ ", "Saved: ") + [entry.title, signed(entry.amount || 0), entry.currency].join(" "),
+          entry: remove ? null : entry,
+        });
       setPlaying(null);
       setEditing(null);
       setDeleting(null);
@@ -148,7 +162,7 @@ export default function Sections({
   return (
     <div key={kind || route} className="scrollpage">
       <div className="inner">
-        {guest && (kind === "trade" || kind === "broker") && (
+        {guest && kind === "broker" && (
           <div className="signin">
             <Info size={19} />
             <span>{t("ចូលគណនីដើម្បីមើល និងរក្សាទុកកំណត់ត្រាផ្ទាល់ខ្លួន។", "Sign in to view and save your personal entries.")}</span>
@@ -168,10 +182,15 @@ export default function Sections({
           <Calendar
             t={t}
             part={route === "history" || route === "analytics" ? route : "calendar"}
-            openDate={route === "calendar" ? detail : ""}
+            detail={detail}
             session={session}
             setSession={setSession}
             items={mine}
+            journal={loading ? "loading" : failed ? "failed" : "ready"}
+            guest={guest}
+            checked={checked && !loading}
+            saved={saved?.entry ?? null}
+            signIn={askSignIn}
             add={create}
             edit={setEditing}
             remove={setDeleting}
@@ -251,7 +270,18 @@ export default function Sections({
             </a>
           </Modal>
         )}
-        {editing && !guest && (
+        {kind === "trade" && (
+          <div className="pnlsaved" role="status">
+            {saved && (
+              <span>
+                <CircleCheck size={18} />
+                {saved.text}
+              </span>
+            )}
+          </div>
+        )}
+        {editing?.kind === "trade" && !guest && <PnlForm t={t} entry={editing} busy={busy} error={error} store={store} close={close} />}
+        {editing && editing.kind !== "trade" && !guest && (
           <Modal title={editing.created ? t("កែប្រែ", "Edit entry") : addLabel[editing.kind]} close={close}>
             <form
               onSubmit={(ev) => {
@@ -260,10 +290,6 @@ export default function Sections({
                 const v = (k: string) => String(f.get(k) || "").trim();
                 const next: Entry = { ...editing, title: v("title"), body: v("body"), url: v("url") };
                 if (!next.title) return setError(t("សូមបំពេញឈ្មោះ។", "Enter a title."));
-                if (editing.kind === "trade") {
-                  next.date = v("date");
-                  next.amount = Number(v("amount"));
-                }
                 if (editing.kind === "lesson" && !youtubeId(next.url))
                   return setError(t("សូមបញ្ចូលតំណ YouTube ត្រឹមត្រូវ។", "Enter a valid YouTube video URL."));
                 if (next.url && !next.url.startsWith("https://")) return setError(t("សូមប្រើតំណ HTTPS។", "Use an HTTPS link."));
@@ -271,41 +297,15 @@ export default function Sections({
               }}
             >
               <label className="field">
-                {editing.kind === "trade" ? "Symbol" : editing.kind === "broker" ? t("ឈ្មោះ Broker", "Broker name") : t("ចំណងជើង", "Title")}
+                {editing.kind === "broker" ? t("ឈ្មោះ Broker", "Broker name") : t("ចំណងជើង", "Title")}
                 <input required autoFocus maxLength={160} name="title" defaultValue={editing.title} />
               </label>
-              {editing.kind === "trade" ? (
-                <>
-                  <label className="field">
-                    {t("កាលបរិច្ឆេទ", "Date")}
-                    <input type="date" required name="date" defaultValue={editing.date} />
-                  </label>
-                  <label className="field">
-                    {t("ចំណេញខាតសុទ្ធ", "Net P&L")} ({editing.currency})
-                    <input
-                      type="number"
-                      required
-                      name="amount"
-                      step="0.01"
-                      min="-10000000000"
-                      max="10000000000"
-                      placeholder="0.00"
-                      defaultValue={editing.amount}
-                    />
-                  </label>
-                </>
-              ) : (
-                <label className="field">
-                  {editing.kind === "lesson" ? "YouTube URL" : editing.kind === "broker" ? "Referral URL" : t("តំណប្រភព (បើមាន)", "Source URL (optional)")}
-                  <input type="url" required={editing.kind !== "news"} name="url" maxLength={2048} defaultValue={editing.url} placeholder="https://…" />
-                </label>
-              )}
               <label className="field">
-                {editing.kind === "trade"
-                  ? t("កំណត់ចំណាំ", "Notes")
-                  : editing.kind === "news"
-                    ? t("ខ្លឹមសារព័ត៌មាន", "News post")
-                    : t("សេចក្ដីពិពណ៌នា", "Description")}
+                {editing.kind === "lesson" ? "YouTube URL" : editing.kind === "broker" ? "Referral URL" : t("តំណប្រភព (បើមាន)", "Source URL (optional)")}
+                <input type="url" required={editing.kind !== "news"} name="url" maxLength={2048} defaultValue={editing.url} placeholder="https://…" />
+              </label>
+              <label className="field">
+                {editing.kind === "news" ? t("ខ្លឹមសារព័ត៌មាន", "News post") : t("សេចក្ដីពិពណ៌នា", "Description")}
                 <textarea maxLength={5e3} required={editing.kind === "news"} rows={3} name="body" defaultValue={editing.body} />
               </label>
               {editing.kind === "lesson" && (
@@ -326,12 +326,22 @@ export default function Sections({
         )}
         {deleting && (
           <Modal title={t("លុបកំណត់ត្រានេះ?", "Delete this entry?")} close={close}>
-            <p>{deleting.title}</p>
+            <p>
+              {deleting.title}
+              {deleting.kind === "trade" && ` · ${deleting.date} · ${signed(deleting.amount || 0)} ${deleting.currency}`}
+            </p>
             {error && <small className="neg">{error}</small>}
-            <button disabled={busy} aria-busy={busy} className="primary" onClick={() => store(deleting, true)}>
-              {busy && <Spinner />}
-              {t("បញ្ជាក់ការលុប", "Confirm delete")}
-            </button>
+            <div className="formacts">
+              {deleting.kind === "trade" && (
+                <button className="outline" disabled={busy} onClick={close}>
+                  {t("បោះបង់", "Cancel")}
+                </button>
+              )}
+              <button disabled={busy} aria-busy={busy} className="primary" onClick={() => store(deleting, true)}>
+                {busy && <Spinner />}
+                {t("បញ្ជាក់ការលុប", "Confirm delete")}
+              </button>
+            </div>
           </Modal>
         )}
         {playing && (

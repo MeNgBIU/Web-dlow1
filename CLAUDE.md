@@ -24,6 +24,8 @@
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.
 - Economic Calendar: `docs/CALENDAR_REDESIGN.md`. Rules in `lib/econView.ts`, looks in `app/econ.css`, browser test `npm run test:econ-ui` (FIXTURE). Never show a figure,
   forecast, description or currency that a connected source does not give.
+- P&L Calendar: `docs/PNL_REDESIGN_REPORT.md`. Looks in `app/pnl.css`, rules in `lib/pnlView.ts`, browser test `npm run test:pnl-ui` (SIMULATED). Every answer is
+  kept with its account and period: never show a figure without checking that key. Unknown is a dash, never zero.
 - MT5 accounts page: `docs/MT5_ACCOUNTS_REDESIGN_REPORT.md`. Looks in `app/mt5.css`, form `components/SelfConnect.tsx`, browser test `npm run test:accounts-ui`
   (SIMULATED). The password lives only in its input with `data-secret`: never in state, storage, a log or a picture. Say only what the server reported.
 - Connected accounts (same page, after connecting): `docs/MT5_CONNECTED_PAGE_REPORT.md`. Parts in `components/AccountParts.tsx`, words and check marks in `lib/status.ts`

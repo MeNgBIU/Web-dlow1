@@ -2,7 +2,7 @@
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { signed } from "@/lib/data";
-import { STATUS_TEXT, type AccountView, type Pnl } from "@/lib/status";
+import type { AccountView, Pnl } from "@/lib/status";
 import { khDayStart } from "@/lib/time";
 import { dayName } from "./Parts";
 import PnlChart, { type Bar } from "./PnlChart";
@@ -10,12 +10,6 @@ import type { T } from "./ui";
 
 export const tone = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 export const clock = (ms: number) => new Date(ms).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-
-/** Short name and colour of an account's status. */
-export function StatusPill({ t, account }: { t: T; account: AccountView }) {
-  const s = STATUS_TEXT[account.status];
-  return <em className={"statuspill " + s.tone}>{t(s.km, s.en)}</em>;
-}
 
 /** Refresh with its own countdown, so waiting for it does not redraw the calendar every second. */
 export function RefreshButton({ t, busy, until, refresh }: { t: T; busy: boolean; until: number; refresh: () => void }) {
@@ -60,13 +54,13 @@ function Group({ title, side, rows }: { title: string; side?: string; rows: Row[
 
 /**
  * A chart of the period and its figures in groups. `pnl` holds the server's totals; without it (journal, other connections)
- * only what the days themselves say is shown. Open positions stand apart: they are not realized.
+ * only what the days themselves say is shown (`list`: the days behind bars that are months). Open positions stand apart: they are not realized.
  */
-export function Analytics({ t, unit, bars, pnl, account, weeks, span }: { t: T; unit: string; bars: Bar[]; pnl: Pnl | null; account: AccountView | null; weeks: boolean; span: string }) {
+export function Analytics({ t, unit, bars, list, pnl, account, weeks, span }: { t: T; unit: string; bars: Bar[]; list?: { date: string; net: string }[]; pnl: Pnl | null; account: AccountView | null; weeks: boolean; span: string }) {
   const money = (v: string | number) => signed(Number(v));
   const amount = (label: string, v: string | number): Row => [label, money(v), tone(Number(v))];
   const x = pnl?.totals;
-  const days = pnl ? pnl.days.map((d) => ({ key: d.date, value: Number(d.net) })) : bars;
+  const days = list ? list.map((d) => ({ key: d.date, value: Number(d.net) })) : bars;
   const sorted = [...days].sort((a, b) => b.value - a.value);
   const best = x ? x.best && { key: x.best.date, value: Number(x.best.net) } : sorted[0];
   const worst = x ? x.worst && { key: x.worst.date, value: Number(x.worst.net) } : sorted.at(-1);

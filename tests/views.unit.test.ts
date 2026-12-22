@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { artOf, categoriesOf, topicOf } from "../lib/newsView.ts";
 import { routeOf } from "../lib/data.ts";
-import { dayCosts, dealParts, journalStats, niceScale, shortMoney } from "../lib/pnlView.ts";
+import { dayCosts, dealParts, journalPeriod, journalStats, monthCells, monthsBetween, niceScale, shortMoney } from "../lib/pnlView.ts";
 import { accountLook, linkSteps, STATUS_TEXT, syncLook, type Status } from "../lib/status.ts";
 
 test("a deal's text is split into its parts, and other text is not guessed", () => {
@@ -31,6 +31,41 @@ test("manual entries: win rate and profit factor", () => {
 test("short amounts for a phone's calendar cell", () => {
   const cases: [number, string][] = [[0, "0.00"], [48.05, "+48.05"], [-5.6, "-5.60"], [99.999, "+100"], [-924.3, "-924"], [999.7, "+1K"], [1302.85, "+1.3K"], [-150_000, "-150K"], [2_500_000, "+2.5M"]];
   for (const [v, text] of cases) assert.equal(shortMoney(v), text);
+});
+
+test("the squares of a month: whole weeks from Monday, 28 to 31 days, leap years, a new year", () => {
+  const cases: [string, number, string, string][] = [
+    ["2026-12", 31, "2026-11-30", "2027-01-03"], // starts on a Tuesday, ends in the next year
+    ["2027-02", 28, "2027-02-01", "2027-02-28"], // four weeks exactly
+    ["2028-02", 29, "2028-01-31", "2028-03-05"], // a leap year
+    ["2100-02", 28, "2100-02-01", "2100-02-28"], // not a leap year
+    ["2026-11", 30, "2026-10-26", "2026-12-06"], // starts on a Sunday: six weeks
+  ];
+  for (const [month, days, first, last] of cases) {
+    const cells = monthCells(month);
+    const inside = cells.filter((c) => c.inside);
+    assert.deepEqual([cells.length % 7, inside.length, cells[0].date, cells.at(-1)!.date], [0, days, first, last], month);
+    assert.deepEqual(inside.map((c) => c.day), Array.from({ length: days }, (_, i) => i + 1), month);
+    assert.equal(new Date(cells[0].date + "T00:00:00Z").getUTCDay(), 1, "Monday first");
+    assert.ok(inside.every((c) => c.date.startsWith(month + "-")));
+    cells.forEach((c, i) => i && assert.equal(Date.parse(c.date) - Date.parse(cells[i - 1].date), 864e5, "no day twice, none left out"));
+  }
+});
+
+test("the months a range touches, the newest first", () => {
+  assert.deepEqual(monthsBetween("2026-11-30", "2027-01-01"), ["2027-01", "2026-12", "2026-11"]);
+  assert.deepEqual(monthsBetween("2026-12-05", "2026-12-05"), ["2026-12"]);
+  assert.deepEqual([monthsBetween("2026-12-05", "2026-12-04"), monthsBetween("", "2026-12-04"), monthsBetween("2026-12-05", "")], [[], [], []]);
+});
+
+test("manual entries of a period: days and months add up exactly, break-even days count, days outside do not", () => {
+  const rows = [
+    { date: "2026-11-30", amount: 5 }, { date: "2026-12-01", amount: 0.1 }, { date: "2026-12-01", amount: 0.2 },
+    { date: "2026-12-02", amount: 10 }, { date: "2026-12-02", amount: -10 }, { date: "2027-01-01", amount: -1 }, { amount: 7 },
+  ];
+  assert.deepEqual(journalPeriod(rows, "2026-12-01", "2026-12-31"), { days: [{ date: "2026-12-01", net: "0.3", trades: 2 }, { date: "2026-12-02", net: "0", trades: 2 }], months: [{ month: "2026-12", net: "0.3", trades: 4 }] });
+  assert.deepEqual(journalPeriod(rows, "2026-11-01", "2027-01-31").months.map((m) => [m.month, m.net]), [["2026-11", "5"], ["2026-12", "0.3"], ["2027-01", "-1"]]);
+  assert.deepEqual(journalPeriod([], "2026-12-01", "2026-12-31"), { days: [], months: [] });
 });
 
 test("the connection's status: a check mark only for the server's own synced, never while something is running", () => {

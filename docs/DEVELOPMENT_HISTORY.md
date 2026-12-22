@@ -55,6 +55,7 @@ handover log and file dates.
 | 2026-12-22 11:35 | Economic Calendar redesign after the owner's picture: periods, time zones, filters, countdown, table, details; no new source; on 3010 since 11:28; committed 2026-12-22 |
 | 2026-12-22 | Two chart tests repaired ("angle alignment"): the tests depended on the invented prices, drawing was right; committed 2026-12-22 |
 | 2026-12-22 13:35 | ICT browser test repaired: it zoomed in at the wrong candles, so at many hours no gap was on screen; the indicator was right; committed 2026-12-22 |
+| 2026-12-22 | P&L Calendar redesign after the owner's pictures: guest, member and connected in one layout; calculations unchanged; committed 2026-12-22 |
 | 2026-12-22 14:14 | MT5 accounts page redesign after the owner's picture: open to guests, cards for Real and Demo, server list, result after connecting, account cards, help; connector and server unchanged; committed 2026-12-22 |
 | 2026-12-22 17:33 | Pilot site rebuilt and restarted with the MT5 accounts page redesign |
 | 2026-12-22 18:37 | Connected MT5 accounts page after the owner's second picture: message, cards, filters, Connection & sync, Manage dialog; form, server and sync unchanged; committed 2026-12-22 |

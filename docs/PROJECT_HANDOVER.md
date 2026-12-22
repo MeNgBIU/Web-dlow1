@@ -34,6 +34,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Drawings in steps of 45 degrees; ellipse, circle, channel | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 22:30. FIXTURE, and real history |
 | Motion and small interactions | Complete, on 3000 and 3010 | `MOTION_AUDIT.md`, `MOTION_SYSTEM.md`, 2026-12-21. SIMULATED and FIXTURE |
 | Dashboard redesign V5 | Complete, on 3000, 3010 and 3105 | `HANDOVER.md`, 2026-12-20 12:15 |
+| P&L Calendar redesign | On 3010 since 2026-12-22 13:30, committed, not pushed | `PNL_REDESIGN_REPORT.md`, 2026-12-22. SIMULATED accounts only |
 | Coloured P&L cards | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 19:42. SIMULATED |
 | Same Dashboard for everyone | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 18:50. SIMULATED |
 | Frontend redesign V2 | Complete, on 3000, 3010 and 3105 | `FRONTEND_REDESIGN_V2.md`. Tested with SIMULATED accounts |

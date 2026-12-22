@@ -2266,15 +2266,15 @@ test("a guest has the whole native chart without an account, on every size", { s
 test("a guest is asked to sign in for personal pages only, and comes back to the page that was wanted", { skip }, async () => {
   const p = await guestPage();
   const asked = `document.querySelector("dialog[open] h2")?.textContent === "Sign in or create an account"`;
-  for (const route of ["news", "economy", "lessons", "brokers", "settings", "dashboard", "credits", "accounts"]) {
+  for (const route of ["news", "economy", "lessons", "brokers", "settings", "dashboard", "credits", "calendar", "history", "analytics", "accounts"]) {
     await p.ev(`location.hash = "${route}"`);
     await sleep(250);
     assert.equal(await p.ev(asked), false, route + " is open to guests");
   }
-  // The MT5 accounts page is open to a guest and offers the sign-in in its form; the P&L pages ask at once.
+  // The P&L pages and the MT5 accounts page are open to a guest; each offers the sign-in where it is needed.
   for (const route of ["calendar", "history", "analytics", "accounts"]) {
     await p.ev(`location.hash = "${route}"`);
-    if (route === "accounts") await p.click(".mt5guest button", "Sign in");
+    await p.click(route === "accounts" ? ".mt5guest button" : ".pnlbanner button", "Sign in");
     await p.until(asked);
     assert.deepEqual(await p.ev(`[...document.querySelectorAll("dialog[open] a")].map((a) => a.getAttribute("href"))`), ["/signin-with-chatgpt", "/account/register"].map((u) => u + "?return_to=" + encodeURIComponent("/#" + route)));
     await p.key("Escape");
@@ -2290,6 +2290,7 @@ test("a guest is asked to sign in for personal pages only, and comes back to the
   await p.until(asked);
   await p.key("Escape");
   await p.ev(`location.hash = "calendar"`);
+  await p.click(".pnlbanner button", "Sign in");
   await p.until(asked);
   await p.click("dialog a", "Create an account");
   await p.until(`location.pathname === "/account/register" && !!document.querySelector('input[name="email"]')`);

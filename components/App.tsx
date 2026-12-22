@@ -47,9 +47,6 @@ const SignIn = dynamic(() => import("./SignIn"), { ssr: false });
 /** The menu item that is lit for a page. Trade history and Analytics are parts of the P&L page. */
 const homeOf = (route: Route): Route => (route === "history" || route === "analytics" ? "calendar" : route === "credits" ? "settings" : route);
 
-/** Pages about one person's own trading. Everything else is open to guests; the page of the MT5 accounts offers the sign-in itself. */
-const PERSONAL: Route[] = ["calendar", "history", "analytics"];
-
 export default function App() {
   const [route, setRoute] = useState<Route | null>(null); // known in the browser only: it is the part after "#"
   const [detail, setDetail] = useState("");
@@ -182,10 +179,6 @@ export default function App() {
   useEffect(() => {
     if (title) document.title = title + " · " + BRAND;
   }, [title]);
-  // A guest who opens a personal page is asked to sign in, and comes back to that page.
-  useEffect(() => {
-    if (guest && route && PERSONAL.includes(route)) askSignIn("/" + location.hash);
-  }, [guest, route]);
   // Never fall back to Demo: without a connection the private source returns to the native chart.
   useEffect(() => {
     if (!hasCharts(session) && source === "mt5") setSource("native");
@@ -298,7 +291,7 @@ export default function App() {
   };
   const help = t("ជំនួយ", "Help");
   const sections = route && (
-    <Sections route={route} detail={detail} theme={theme} t={t} session={session} person={person} checked={checked} setSession={setSession} connect={openConnect} symbols={symbols} select={select} />
+    <Sections route={route} detail={detail} theme={theme} t={t} session={session} person={person} checked={checked} setSession={setSession} connect={openConnect} signIn={() => askSignIn("/" + location.hash)} symbols={symbols} select={select} />
   );
 
   return (
