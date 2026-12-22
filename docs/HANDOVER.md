@@ -99,6 +99,16 @@ NOT seen there: a signed-in member or a real account.
   server did not report; two sign-ins from one press; a guest or another member getting data; Remove or Disconnect without a second yes; an
   explanation that the connector does not keep; CSS that reaches other pages; missing Khmer; contrast in midnight and emerald.
 
+## 2026-12-22 13:35: ICT browser test that failed at some hours: fault of the test
+
+Committed 2026-12-22 (owner) with the ICT work, not pushed. Prepared commit tested alone: tsc and build PASS, unit 220/220, the ICT, angle and guest tests of `test:market-ui` 12/12 (FIXTURE).
+Only `tests/market-ui.test.mjs` (the zoomed-in step of "Dlow ICT … added from the menu") and notes changed; the indicator was not.
+- Cause: the test zoomed in about 25 candles before the newest one, so gaps formed later were off the screen. Evidence and numbers:
+  `ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted".
+- Tests on copies (FIXTURE): that test 3/3 now, 3/3 with the candles of 12:44 (a failing hour), 4 other hours once each; tsc PASS; `npm test`
+  213/213. NOT run: build in the project folder, the whole `test:market-ui`, `test:api`, `test:mt5`, `test:ui` (no product file changed).
+- Codex review prompt: review the zoomed-in step of that test. Look for: a way it could pass although gaps are lost or painted wrongly.
+
 ## 2026-12-22 11:35: Economic Calendar redesign (owner's reference picture)
 
 **On 3010 since 11:28** (owner: "Put it on 3010"). **Committed 2026-12-22 (owner asked), not pushed.** Backup `backups/angkor-backup-2026-12-22_112727-667` checked undamaged; only the
@@ -149,6 +159,61 @@ unchanged. Seen there as a guest: calendar in Khmer and at 390 px, countdown run
   `app/clean.css`, `lib/newsView.ts`) against `AGENTS.md` and `docs/NEWS_REDESIGN.md`. Look for: any invented headline, summary, picture or
   event; a category that could be wrong or empty; CSS that reaches other pages; a filter or Load more state that hides stories; missing
   Khmer labels; contrast in midnight and emerald; anything that changes `/api/market-news` or `/api/econ`.
+
+## 2026-12-21 16:39: ICT clean chart (owner's request "remove excessive visual clutter")
+
+**On 3010 since 16:42** (owner: "Put it on 3010"). Committed 2026-12-22. Branch `ict-liquidity-fvg`. Backup before:
+`backups/angkor-backup-2026-12-21_164213-160` (checked undamaged). After: PILOT, site and health 200, record counts unchanged. Seen on
+real XAUUSD.std H1: 3 Buyside, 2 Sell Side, 1 bullish gap, no history. **VPS bridge disconnected since 16:29:23** (13 min before the
+restart; `npm run market -- status`): the chart shows the last prices; the owner checks the VPS (`C:\DlowMarketData\STATUS.cmd`).
+- Cause: the defaults painted all history (40 taken levels, 40 filled gaps) plus up to 30 lines and 20 gaps: 102-110 objects on real
+  candles. No duplicates, overlaps or stale layers found.
+- New `ictVisible` (lib/ict.ts): a filter of the picture only, before painting, chosen again when the result, settings or latest price
+  change (`ictShown` in lib/chartEngine.ts). Nearest the price: 3 Buyside, 3 Sell Side, 2 bullish, 2 bearish; touched gaps hidden
+  (`touched` recorded beside `mitigated`, never changes it); gaps under 0.15 × the ATR at confirmation (`atr` recorded) hidden, or ticks,
+  or off; history off; no border. Settings version 4; v3 saves still at the old defaults take the new ones.
+- Painter paints what it is given (no own history filter); unused `countShown` removed.
+- Files: lib/ict.ts, lib/ictPaint.ts, lib/chartEngine.ts, components/IctSettings.tsx (General → Clean chart), tests/ict.unit.test.ts,
+  tests/ict-paint.unit.test.ts, tests/market-ui.test.mjs (new clean-chart test with same-minute before/after), ICT docs, screenshots f10, f11.
+- Tests: `npm test` 196/196; tsc PASS; ICT browser tests 3/3 PASS on a copy (FIXTURE); whole market-ui 40/43 (two drawing tests fail also
+  on commit `2a83b9c`, see the ICT test report; the third follows from them).
+- Real candles (3010, read as a guest, nothing written): 8-9 objects shown instead of 102-110.
+
+## 2026-12-21 15:53: new look of the ICT fair value gaps (owner's request)
+
+**On 3010 since 15:58** (owner: "Put it on 3010"). Committed 2026-12-22. Branch `ict-liquidity-fvg`. Backup before:
+`backups/angkor-backup-2026-12-21_155822-025` (checked undamaged). After: PILOT, site and health 200, all record counts unchanged
+(chart_drawings=3, user_settings=3, sync_history=67). Seen in the browser pane with real XAUUSD.std H1 prices: open gaps end with the lines,
+"FVG" inside a red gap.
+- Open gaps end where the open liquidity lines end (`extendBars`, 5, past the latest candle), never at the chart's edge; filled ones at
+  the filling candle. Bullish `#16a34a`, bearish `#dc2626`, 12%, 1 px solid border. "FVG" 500 11 px (setting), the gap's colour,
+  right-aligned 5 px inside, centred, hidden when the box is too small or the word would touch a liquidity label. Rules unchanged.
+- Saved looks of versions 1 and 2 still at the old gap defaults take the new ones; chosen values stay (`cleanIct`, version 3).
+- Word margin 3 px → 1 px: the wider margin hid every "FVG" next to a Sell Side label once both ended at the same point.
+- Files: `lib/ict.ts`, `lib/ictPaint.ts` (also `.ts` import endings), `components/IctSettings.tsx`, `tests/ict.unit.test.ts`,
+  new `tests/ict-paint.unit.test.ts`, `tests/market-ui.test.mjs`, `package.json`, ICT docs, screenshots.
+- Tests: `npm test` 192/192; tsc PASS; on a copy (FIXTURE) both ICT browser tests PASS. Whole market-ui suite: see below when it ends.
+- 3010 window closing (15:30–15:32): no crash record, owner did not close it. Likeliest cause (NOT PROVEN): the start-up script ends, Windows
+  reuses its process number, and a tree stop of an unrelated process with that number also closes the 3010 window. Not fixed yet.
+
+## 2026-12-21 15:28: new look of the ICT liquidity lines (owner's request)
+
+**On 3010 since 15:32 (owner: "Put it on 3010"). Committed 2026-12-22** (branch `ict-liquidity-fvg`).
+- 3010: backups `angkor-backup-2026-12-21_152921-119` and `_153202-828` checked complete; build PASS (feed 3020); only 3010 restarted;
+  PILOT; site and market health 200; record counts unchanged. Seen with real prices (H1): new colours, labels and 5-bar ends; a guest's
+  saved old look was updated automatically.
+- Fixed after the first look on 3010 (15:29): a Buyside label lay over an FVG label (the overlap check compared only where words start);
+  now whole label boxes are compared. Both ICT browser tests PASS again on the copy.
+- **3010 went down between 15:30:07 and 15:32:05** while only the test copy was being worked on: its whole window was gone, no crash
+  record (the window stays open after an error). Cause NOT PROVEN (possibly closed by hand). Started again at 15:32 by the scheduled task.
+- Buyside green `#16a34a`, Sell Side red `#dc2626`, solid 1 px; labels "Buyside" above / "Sell Side" below the right end of the line,
+  600 12 px, 5 px offset, the line's colour, no background, right-aligned at the line's end. Active lines end 5 bars past the latest
+  candle; new setting "Bars past the latest candle" (General, 0–500). FVG look and all rules unchanged ("FVG" word pinned at 9 px).
+- Saved settings of version 1 still at the old look take the new one; chosen colours, line style and size stay (`cleanIct`, unit test).
+- Files: `lib/ict.ts`, `lib/ictPaint.ts`, `lib/chartEngine.ts` (bar step), `components/IctSettings.tsx`, `tests/ict.unit.test.ts`,
+  `tests/market-ui.test.mjs`, ICT docs, screenshots.
+- Tests: `npm test` 188/188, tsc PASS; on a copy (FIXTURE) both ICT browser tests PASS with checks of colour, width, font, offset, alignment
+  and extension. Whole market-ui suite NOT run again.
 
 ## 2026-12-21 15:15: ICT indicator "Dlow ICT Liquidity & FVG" on 3010
 

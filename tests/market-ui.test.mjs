@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import { chrome, launch, sleep } from "./browser.mjs";
 import { SECRET } from "./market-fixture.mjs";
 import { TOOLS } from "../lib/draw/tools.ts";
@@ -23,6 +23,7 @@ const PY = path.join(ROOT, "mt5-connector/.venv/Scripts/python.exe");
 const SHOTS = process.env.ATC_SHOTS;
 let logs = "";
 let browser, owner, server, bridge, site, openSite;
+const pages = []; // opened by the test that runs now
 const OPEN = "http://127.0.0.1:" + (Number(PORT) + 1); // the same build and data, with guests let in
 const run = (cmd, args, env = {}) => {
   const p = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ATC_MARKET_DIR: market, ATC_MARKET_PORT: feedPort, ATC_MARKET_ALLOW_FIXTURE: "1", ...env }, stdio: ["ignore", "pipe", "pipe"] });
@@ -234,6 +235,16 @@ before(async () => {
   const r = await fetch(BASE + "/signin-with-chatgpt", { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: "as=owner" });
   owner = r.headers.get("set-cookie").split(";")[0];
   browser = await launch();
+  const page = browser.page;
+  browser.page = async (...o) => {
+    const p = await page(...o);
+    pages.push(p);
+    return p;
+  };
+});
+// A test that fails leaves its page open. That page would still send its last drawing to the account, into the next test, and count as a viewer.
+afterEach(async () => {
+  for (const p of pages.splice(0)) await p.close();
 });
 after(async () => {
   await browser?.close();
@@ -1206,6 +1217,15 @@ async function spotOf(p, d, n) {
   await p.until(`knobs.length >= ${d.points.length}`);
   return p.ev(`knobs.slice(-${d.points.length})[${n}]`);
 }
+/** Open, high, low and close of the candle at a place, as the chart shows them under the pointer. */
+async function candleAt(p, [x, y]) {
+  const legend = `document.querySelector(".ohlc")?.textContent`;
+  const before = await p.ev(legend);
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0] + x, y: r[1] + y });
+  const text = await p.until(`(() => { const t = ${legend}; return t !== ${JSON.stringify(before)} && t })()`);
+  return [...text.matchAll(/[OHLC]\s*([\d,]+\.\d\d)/g)].map((q) => Number(q[1].replace(/,/g, "")));
+}
 const shapeTool = async (p, name) => {
   await pick(p, name);
 };
@@ -1404,11 +1424,19 @@ test("angle alignment of shapes: square, round ellipse, circle, channel; the mag
   m = await newest(p);
   assert.equal(m.points[0].p, m.points[1].p);
   assert.equal(m.points[1].t % 3600, 0);
+  // Upright, two candles beside the anchor. The end goes to the nearest price of that candle, and a line without a length is not made. So
+  // the hand goes to the side where the candle is farther from the anchor: which side that is depends on the invented prices.
+  const beside = from[0] + (2 * 160 * 3600) / (m.points[1].t - m.points[0].t);
+  await spotOf(p, m, 0); // the pointer is away from that candle now
+  const prices = await candleAt(p, [beside, from[1]]);
+  const up = Math.max(...prices) - m.points[0].p > m.points[0].p - Math.min(...prices);
+  const level = m.id;
   await pick(p, "Trend Line");
-  await sweep(p, [from, [from[0] + 12, from[1] + (from[1] > 200 ? -180 : 180)]]);
+  await sweep(p, [from, [beside, from[1] + (up ? -180 : 180)]]);
   m = await newest(p);
+  assert.notEqual(m.id, level, "a new line was made");
   assert.equal(m.points[0].t, m.points[1].t);
-  assert.ok(Math.abs(m.points[1].p * 100 - Math.round(m.points[1].p * 100)) < 1e-6, "a price of a candle has two digits");
+  assert.ok(prices.includes(m.points[1].p), `ends at a price of the candle: ${m.points[1].p} in ${prices}`);
   await angle(p, false);
   assert.equal(await p.ev(`document.querySelector('.draw [aria-label="Magnet"]').className.includes("chosen")`), true);
   assert.deepEqual(p.errors, []);
@@ -1847,7 +1875,7 @@ const ICT = "Dlow ICT Liquidity & FVG";
 const ictMarks = async (p) => {
   await p.ev("words = {}, fills = {}");
   await sleep(2600);
-  const [labels, gaps] = await p.ev(`[Object.keys(words).filter((w) => /^(BSL|SSL|EQH|EQL|FVG)/.test(w)), Object.keys(fills).filter((f) => ["rgba(20, 163, 139, 0.1", "rgba(224, 96, 110, 0.1"].some((c) => f.startsWith(c)))]`);
+  const [labels, gaps] = await p.ev(`[Object.keys(words).filter((w) => /^(Buyside|Sell Side|FVG)/.test(w)), Object.keys(fills).filter((f) => ["rgba(22, 163, 74, 0.1", "rgba(220, 38, 38, 0.1"].some((c) => f.startsWith(c)))]`);
   return { labels, gaps, levels: labels.filter((w) => !w.startsWith("FVG")) };
 };
 const addIct = async (p) => {
@@ -1883,12 +1911,12 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   await shot(p, "f2-ict-inputs");
   await p.click("dialog .setrow", "Show buy-side liquidity (BSL)");
   m = await ictMarks(p);
-  assert.ok(m.levels.length > 0 && m.levels.every((w) => /^(SSL|EQL)/.test(w)), "only SSL is left: " + m.levels);
+  assert.ok(m.levels.length > 0 && m.levels.every((w) => w.startsWith("Sell Side")), "only Sell Side is left: " + m.levels);
   assert.equal(await p.ev(`window.canvas0 === ${CANVAS}`), true, "the same chart: nothing was made or loaded again");
   await section(p, "Style");
   await p.click("dialog .setrow", "Price beside the label");
   m = await ictMarks(p);
-  assert.ok(m.levels.some((w) => /^(SSL|EQL) [\d,]+\.\d\d$/.test(w)), "the price beside the label: " + m.levels);
+  assert.ok(m.levels.some((w) => /^Sell Side( \(EQL\))? [\d,]+\.\d\d$/.test(w)), "the price beside the label: " + m.levels);
   await shot(p, "f3-ict-style");
   await section(p, "Visibility");
   await p.click("dialog .setrow", "All timeframes");
@@ -1898,8 +1926,83 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   await section(p, "General");
   await p.click("dialog .addlevel", "Restore defaults");
   m = await ictMarks(p);
-  assert.ok(m.levels.some((w) => /^(BSL|EQH)$/.test(w)) && m.gaps.length > 0, "the usual settings again: " + m.labels);
+  assert.ok(m.levels.some((w) => /^Buyside( \(EQH\))?$/.test(w)) && m.gaps.length > 0, "the usual settings again: " + m.labels);
+  // The look of the liquidity lines: solid, 1 px, green Buyside and red Sell Side; the label 600 12 px in the line's colour, right-aligned
+  // at the end of its line, Buyside 5 px above it and Sell Side 5 px below; the line ends so many bars past the latest candle.
+  await p.ev(`(() => { const c = CanvasRenderingContext2D.prototype; const ft = c.fillText, st = c.stroke, fr = c.fillRect, sr = c.strokeRect; window.texts = []; window.strokes = []; window.boxes = []; window.borders = []; window.fvgs = [];
+    const GAP = { "rgba(22, 163, 74": "#16a34a", "rgba(220, 38, 38": "#dc2626" };
+    c.fillRect = function (x, y, w, h) { const k = Object.keys(GAP).find((g) => this.fillStyle.startsWith(g + ", 0.1")); if (k) boxes.push({ color: GAP[k], x, y, w, h, fill: this.fillStyle }); return fr.apply(this, arguments) };
+    c.strokeRect = function (x, y, w, h) { if (["#16a34a", "#dc2626"].includes(this.strokeStyle)) borders.push({ color: this.strokeStyle, x, y, w, h, width: this.lineWidth, dash: this.getLineDash() }); return sr.apply(this, arguments) };
+    c.fillText = function (s, x, y) { if (s === "FVG") fvgs.push({ x, y, w: this.measureText(s).width, font: this.font, color: this.fillStyle, base: this.textBaseline }); if (/^(Buyside|Sell Side)/.test(s)) texts.push({ s, x, y, w: this.measureText(s).width, font: this.font, color: this.fillStyle, base: this.textBaseline, align: this.textAlign }); return ft.apply(this, arguments) };
+    c.stroke = function () { const r = st.apply(this, arguments); if (["#16a34a", "#dc2626"].includes(this.strokeStyle)) strokes.push({ color: this.strokeStyle, width: this.lineWidth, dash: this.getLineDash(), path: ends[this.strokeStyle] }); return r }; })()`);
+  const looks = async () => {
+    await p.ev("texts = [], strokes = [], boxes = [], borders = [], fvgs = []");
+    await sleep(2600);
+    return p.ev("({ texts, strokes, boxes, borders, fvgs, w: " + CANVAS + ".clientWidth })");
+  };
+  /** `words`: at least one "FVG" must be there. The test's gaps are thin stripes, too thin to hold the word, until the chart is zoomed in. */
+  const ending = async (bars, words = false) => {
+    if (bars !== null) await p.ev(`(() => { const i = document.querySelector('dialog input[aria-label="Bars past the latest candle"]'); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "${bars}"); i.blur(); })()`);
+    const { texts, strokes, boxes, borders, fvgs, w } = await looks();
+    assert.ok(texts.length > 0 && strokes.length > 0, "labels and lines are painted");
+    for (const l of strokes) assert.deepEqual([l.width, l.dash], [1, []], "a solid 1 px line");
+    for (const t of texts) {
+      const buy = t.s.startsWith("Buyside");
+      assert.equal(t.font.replace(/ Inter.*/, ""), "600 12px", t.s);
+      assert.equal(t.color, buy ? "#16a34a" : "#dc2626", t.s);
+      assert.equal(t.base, buy ? "bottom" : "top", t.s);
+      // The label's line: the same colour, 5 px below the bottom of Buyside or above the top of Sell Side.
+      const line = strokes.find((l) => l.color === t.color && Math.abs(l.path.at(-1)[1] - (buy ? t.y + 5 : t.y - 5)) < 0.01);
+      assert.ok(line, "a label 5 px from its line: " + t.s + " " + t.y);
+      const end = line.path.at(-1)[0];
+      assert.ok(Math.abs(t.x + t.w - Math.min(w - 4, end)) < 0.5, `right-aligned at the end of the line: ${t.x + t.w} ${end}`);
+    }
+    // Gaps: green or red at 12%, no border (the usual setting), "FVG" 500 11 px in the gap's colour, right-aligned 5 px inside the box and in the
+    // middle of its height. Open gaps end where the open liquidity lines end, never at the edge of the chart.
+    assert.ok(boxes.length > 0 && borders.length === 0 && (fvgs.length > 0 || !words), `gaps and labels painted, no border: ${boxes.length} ${borders.length} ${fvgs.length}; tallest box ${Math.max(...boxes.map((b) => b.h)).toFixed(1)} px, widest ${Math.max(...boxes.map((b) => b.w)).toFixed(0)} px`);
+    for (const b of boxes) assert.match(b.fill, /, 0\.12\d*\)$/, "12% background");
+    for (const t of fvgs) {
+      assert.deepEqual([t.font.replace(/ Inter.*/, ""), t.base], ["500 11px", "middle"]);
+      // The visible right side of the box: a box that goes on past the edge of the chart is cut there.
+      const box = boxes.find((b) => b.color === t.color && Math.abs(Math.min(b.x + b.w, w) - 5 - (t.x + t.w)) < 0.5 && Math.abs(b.y + b.h / 2 - t.y) < 0.5);
+      assert.ok(box, `"FVG" right-aligned 5 px inside a box of its colour, in the middle: ${JSON.stringify(t)}`);
+      assert.ok(box.h >= 15 && box.w >= t.w + 10, "only in a box that holds it");
+    }
+    const lineEnd = Math.max(...strokes.filter((l) => l.path.at(-1)[0] < w).map((l) => l.path.at(-1)[0]));
+    // Both are cut 2 px past the edge when their end is beyond it (zoomed in); otherwise both end inside the chart.
+    const boxEnd = Math.max(...boxes.map((b) => b.x + b.w));
+    const linesEnd = Math.max(...strokes.map((l) => l.path.at(-1)[0]));
+    assert.ok(Math.abs(boxEnd - linesEnd) < 0.5 && (words || boxEnd < w), `open gaps end with the lines, not at the edge: ${boxEnd} ${linesEnd} ${w}`);
+    // The ends of the active lines (all at the same place: so many bars past the latest candle).
+    return lineEnd;
+  };
+  const [five, none, three] = [await ending(null), await ending(0), await ending(3)];
+  const bar = (five - none) / 5;
+  assert.ok(bar > 1 && Math.abs(three - none - 3 * bar) < 1, `5 bars past the latest candle by default, and as set: ${none} ${five} ${three}`);
+  await ending(5);
+  await shot(p, "f8-ict-liquidity-look");
   await done(p);
+  // Zoomed in on the newest candle (at `none` in the pane): the price scale fits fewer candles, so the gaps are taller and "FVG" fits in
+  // some. The invented prices follow the clock: at some hours the shown gaps lie above or below these candles, are too thin, or their
+  // "FVG" would touch a Buyside or Sell Side label and is left out. Then the chart goes back in time until one is painted, and once more
+  // from the newest candle, zoomed in further.
+  const left = await p.ev(`document.querySelector(".plot").getBoundingClientRect().x`);
+  const wheel = (deltaX, deltaY) => p.s("Input.dispatchMouseEvent", { type: "mouseWheel", x: left + none, y: 480, deltaX, deltaY });
+  const word = async (back) => {
+    await p.ev("texts = [], fvgs = []");
+    if (back) await wheel(-back, 0);
+    await sleep(back ? 300 : 2600); // moving the chart paints it at once; standing still, the next price does
+    return p.ev("texts.length > 0 && fvgs.length > 0");
+  };
+  for (const turns of [20, 4]) {
+    for (let i = 0; i < turns; i++) await wheel(0, -240);
+    let [found, moves] = [await word(0), 0];
+    for (; !found && moves < 20; moves++) found = await word(200);
+    if (found) break;
+    await wheel(200 * moves, 0);
+  }
+  await ending(null, true);
+  await shot(p, "f9-ict-fvg-look");
   assert.equal(await p.ev(`window.canvas0 === ${CANVAS}`), true, "still the same chart");
 
   await p.click(".ictchip button", "Hide");
@@ -1930,6 +2033,102 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   assert.ok((await ictMarks(g)).labels.length > 0, "a guest's indicator after a reload");
   assert.deepEqual(g.errors, []);
   await g.close();
+});
+
+/** Counts what the indicator paints in the next pictures: its lines, gap boxes, gap borders and words, each kind once by its place (a
+ *  picture is painted many times a second). Faint ones are taken lines and filled gaps. */
+const ICT_COUNT = `(() => { const c = CanvasRenderingContext2D.prototype; const st = c.stroke, fr = c.fillRect, sr = c.strokeRect, ft = c.fillText, mt = c.moveTo, lt = c.lineTo; let path = [];
+  window.ictSeen = { lines: {}, boxes: {}, borders: 0, words: {} };
+  c.moveTo = function (x, y) { path = [[x, y]]; return mt.apply(this, arguments) };
+  c.lineTo = function (x, y) { path.push([x, y]); return lt.apply(this, arguments) };
+  c.stroke = function () { if (["#16a34a", "#dc2626"].includes(this.strokeStyle) && path.length) { const k = this.strokeStyle + "|" + Math.round(path[0][1]) + "|" + this.globalAlpha; ictSeen.lines[k] = 1 } return st.apply(this, arguments) };
+  c.fillRect = function (x, y, w, h) { const m = /^rgba\\((22, 163, 74|220, 38, 38), ([\\d.]+)\\)$/.exec(this.fillStyle); if (m) ictSeen.boxes[m[1] + "|" + Math.round(y) + "|" + Math.round(h) + "|" + m[2]] = 1; return fr.apply(this, arguments) };
+  c.strokeRect = function () { if (["#16a34a", "#dc2626"].includes(this.strokeStyle)) ictSeen.borders++; return sr.apply(this, arguments) };
+  c.fillText = function (s) { if (/^(Buyside|Sell Side|FVG)/.test(s)) ictSeen.words[s + "|" + Math.round(arguments[2])] = 1; return ft.apply(this, arguments) }; })()`;
+const ictCount = async (p) => {
+  await p.ev("ictSeen.lines = {}, ictSeen.boxes = {}, ictSeen.borders = 0, ictSeen.words = {}");
+  await sleep(2600);
+  const s = await p.ev("ictSeen");
+  const lines = Object.keys(s.lines).map((k) => k.split("|"));
+  const boxes = Object.keys(s.boxes).map((k) => k.split("|"));
+  return {
+    buyside: lines.filter((l) => l[0] === "#16a34a" && Number(l[2]) === 1).length,
+    sellside: lines.filter((l) => l[0] === "#dc2626" && Number(l[2]) === 1).length,
+    faintLines: lines.filter((l) => Number(l[2]) < 1).length,
+    bull: boxes.filter((b) => b[0] === "22, 163, 74" && Number(b[3]) >= 0.12).length,
+    bear: boxes.filter((b) => b[0] === "220, 38, 38" && Number(b[3]) >= 0.12).length,
+    faintBoxes: boxes.filter((b) => Number(b[3]) < 0.12).length,
+    borders: s.borders,
+    words: Object.keys(s.words).map((w) => w.split("|")[0]),
+  };
+};
+
+test("Dlow ICT Liquidity & FVG, clean chart on M1, M5, M15, H1 and H4: at most 3 + 3 lines and 2 + 2 gaps, no history", { skip }, async () => {
+  const p = await custom(await native());
+  await on(p, "M1");
+  await addIct(p);
+  await p.ev(ICT_COUNT);
+  const counts = {};
+  for (const tf of ["M1", "M5", "M15", "H1", "H4"]) {
+    if (tf !== "M1") await on(p, tf);
+    counts[tf] = await ictCount(p);
+    await shot(p, `f10-ict-clean-${tf.toLowerCase()}`);
+  }
+  console.log("ICT objects painted: " + JSON.stringify(counts));
+  for (const [tf, c] of Object.entries(counts)) {
+    assert.ok(c.buyside + c.sellside > 0 && c.buyside <= 3 && c.sellside <= 3, `${tf}: at most 3 Buyside and 3 Sell Side lines: ${JSON.stringify(c)}`);
+    assert.ok(c.bull <= 2 && c.bear <= 2, `${tf}: at most 2 bullish and 2 bearish gaps: ${JSON.stringify(c)}`);
+    assert.deepEqual([c.faintLines, c.faintBoxes, c.borders], [0, 0, 0], `${tf}: no taken lines, no filled gaps, no borders: ${JSON.stringify(c)}`);
+  }
+  // Before and after on the same candles. "Before" is the look before this change, made again with its settings (history, borders, every
+  // level and gap, touched and small gaps); the painter itself was not changed, only what it is given. The two pictures of a timeframe are
+  // taken in the same minute, so no candle closed between them (taken again if one did).
+  const open = async () => {
+    await p.click(".ictchip .ictname");
+    await p.until(`!!document.querySelector("dialog .ictset")`);
+    await section(p, "General");
+  };
+  const num = (label, v) => p.ev(`(() => { const i = document.querySelector('dialog input[aria-label="${label}"]'); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "${v}"); i.blur(); })()`);
+  await open();
+  for (const l of ["Buyside lines shown", "Sell Side lines shown", "Bullish gaps shown", "Bearish gaps shown"]) await num(l, 100);
+  await p.click("dialog .setrow", "Hide a gap after its first touch");
+  await p.ev(`(() => { const s = document.querySelector('dialog select[aria-label="Smallest gap shown: unit"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "off"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await p.click("dialog .setrow", "Show history (taken levels and filled gaps)");
+  await p.click("dialog .setrow", "Show taken liquidity");
+  await p.click("dialog .setrow", "Show filled gaps");
+  await section(p, "Style");
+  await p.click("dialog .setcheck", "Border");
+  await section(p, "General");
+  await p.type('dialog [aria-label="Preset name"]', "Before");
+  await p.click("dialog .setrow button", "Save");
+  await p.click("dialog .addlevel", "Restore defaults");
+  await done(p);
+  const pairs = {};
+  for (const tf of ["M1", "M5", "M15", "H1", "H4"]) {
+    await on(p, tf);
+    for (let tries = 0; ; tries++) {
+      const minute = Math.floor(Date.now() / 60e3);
+      const after = await ictCount(p);
+      await shot(p, `f11-ict-after-${tf.toLowerCase()}`);
+      await open();
+      await p.click("dialog .template .btn-flat", "Before");
+      await done(p);
+      const before = await ictCount(p);
+      await shot(p, `f11-ict-before-${tf.toLowerCase()}`);
+      await open();
+      await p.click("dialog .addlevel", "Restore defaults");
+      await done(p);
+      pairs[tf] = { before, after, sameMinute: Math.floor(Date.now() / 60e3) === minute };
+      if (pairs[tf].sameMinute || tries === 3) break;
+    }
+  }
+  console.log("ICT before and after: " + JSON.stringify(Object.fromEntries(Object.entries(pairs).map(([tf, x]) => [tf, { sameMinute: x.sameMinute, before: x.before.buyside + x.before.sellside + x.before.faintLines + x.before.bull + x.before.bear + x.before.faintBoxes, after: x.after.buyside + x.after.sellside + x.after.bull + x.after.bear }]))));
+  for (const [tf, x] of Object.entries(pairs)) {
+    assert.ok(x.sameMinute, `${tf}: both pictures in one minute`);
+    assert.ok(x.before.faintLines + x.before.faintBoxes + x.before.buyside + x.before.sellside + x.before.bull + x.before.bear >= x.after.buyside + x.after.sellside + x.after.bull + x.after.bear, `${tf}: never more after than before`);
+  }
+  assert.deepEqual(p.errors, []);
+  await p.close();
 });
 
 test("Dlow ICT Liquidity & FVG on a phone, dark: the legend and the settings fit and can be read", { skip }, async () => {

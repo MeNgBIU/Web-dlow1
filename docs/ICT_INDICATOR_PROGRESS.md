@@ -1,8 +1,8 @@
 # "Dlow ICT Liquidity & FVG": progress
 
 Started 2026-12-21 (owner's brief: BSL, SSL and FVG only; no order blocks, BOS, CHoCH, MSS, IFVG, premium/discount, signals or trading).
-Branch: work is in the working tree on top of `chart-upgrade-task-o` (pull request #1). **Not committed. On 3010 since 2026-12-21 15:10**
-(owner asked), built from this uncommitted working tree.
+Branch: `ict-liquidity-fvg`, on top of `chart-upgrade-task-o` (pull request #1). **Committed (`2a83b9c`; the later looks 2026-12-22), not pushed. On 3010 since 2026-12-21 15:10**
+(owner asked).
 
 ## Phase 00: audit (done)
 - Lightweight Charts **5.4.0**. Indicators live in `lib/indicators.ts` (machines that read closed candles once); the engine feeds them in
@@ -34,6 +34,19 @@ Branch: work is in the working tree on top of `chart-upgrade-task-o` (pull reque
   (state used before it was made), labels cut at the left edge or lying on each other, words on taken levels and filled gaps (now none),
   "FVG" under the candles (now at the right end of the box), phone buttons under 30 px.
 - Two browser tests, speed test, guide, rules, test report. Screenshots and a short video: `docs/screenshots/ict-indicator/`.
+
+## New look of the liquidity lines (2026-12-21, owner's request)
+Green "Buyside" and red "Sell Side", solid 1 px, labels 12 px at the end of the line (5 px above / below), lines end 5 bars past the
+latest candle (setting "Bars past the latest candle" in General). FVG unchanged. Rules unchanged. Tested on a copy; **on 3010 since 15:32; committed 2026-12-22.** Labels no longer lie on each other (whole boxes compared).
+
+## New look of the gaps (2026-12-21, owner's request)
+Green/red at 12% with a 1 px border, open gaps end with the liquidity lines 5 bars past the latest candle, "FVG" 11 px right-aligned and
+centred inside. Rules unchanged. Tested on a copy; on 3010 since 15:58; **committed 2026-12-22.** Bar replay does not exist: nothing to check there.
+
+## Clean chart (2026-12-21 16:39, owner's request)
+Shown by default: the 3 Buyside and 3 Sell Side lines and the 2 bullish and 2 bearish open gaps nearest the price; no history, no touched
+gaps (first touch recorded apart from the filling), no gaps under 0.15 × ATR(14), no border. All settings in General → Clean chart. Only
+the picture is filtered (`ictVisible`); detection, taken and filled rules unchanged. Tested on a copy; on 3010 since 16:42; **committed 2026-12-22.**
 
 ## Remaining
 1. **Owner:** look at it on 3010, then approve a commit (suggested: a new branch on top of PR #1's branch).

@@ -13,7 +13,7 @@ export type Mitigation = "touch" | "half" | "full" | "close";
 export type Dash = "solid" | "dashed" | "dotted";
 
 export type IctSettings = {
-  v: 1;
+  v: 4;
   // Inputs
   bsl: boolean;
   ssl: boolean;
@@ -49,18 +49,28 @@ export type IctSettings = {
   borderColor: string; // "" = the colour of the gap
   mid: boolean; // the 50% line of a gap
   labels: boolean; // "FVG" in a gap
+  fvgLabelSize: number;
   // Visibility: the timeframes where it is shown; null = all
   frames: string[] | null;
   // General
-  extendLevels: boolean;
+  extendLevels: boolean; // liquidity lines go on past the latest candle
+  extendBars: number; // how many bars past it (liquidity lines and gaps end at the same place)
   extendZones: boolean;
   hideConsumed: boolean;
   hideMitigated: boolean;
   history: boolean; // show consumed levels and filled gaps at all
+  // What is shown (version 4). Only the picture: the levels and gaps worked out, and how they are taken or filled, stay as they are.
+  showBsl: number; // the active Buyside levels shown: those nearest the price
+  showSsl: number;
+  showBull: number; // the open gaps shown in each direction: those nearest the price
+  showBear: number;
+  hideTouched: boolean; // an open gap that price has entered since it formed (not yet filled) is not shown
+  viewMinUnit: "off" | "ticks" | "atr"; // gaps smaller than this are not shown
+  viewMin: number;
 };
 
 export const ICT_DEFAULTS: IctSettings = {
-  v: 1,
+  v: 4,
   bsl: true,
   ssl: true,
   left: 5,
@@ -81,25 +91,34 @@ export const ICT_DEFAULTS: IctSettings = {
   maxZones: 10,
   maxHistory: 20,
   lookback: 5000,
-  bslColor: "#e0606e",
-  sslColor: "#14a38b",
+  bslColor: "#16a34a", // Buyside: green
+  sslColor: "#dc2626", // Sell Side: red
   width: 1,
-  dash: "dashed",
-  labelSize: 10,
+  dash: "solid",
+  labelSize: 12,
   prices: false,
-  bullColor: "#14a38b",
-  bearColor: "#e0606e",
-  opacity: 0.15,
-  border: false,
+  bullColor: "#16a34a", // the colours of Buyside and Sell Side
+  bearColor: "#dc2626",
+  opacity: 0.12,
+  border: false, // 1 px, solid, when on
   borderColor: "",
   mid: false,
   labels: true,
+  fvgLabelSize: 11,
   frames: null,
   extendLevels: true,
+  extendBars: 5,
   extendZones: true,
-  hideConsumed: false,
-  hideMitigated: false,
-  history: true,
+  hideConsumed: true,
+  hideMitigated: true,
+  history: false,
+  showBsl: 3,
+  showSsl: 3,
+  showBull: 2,
+  showBear: 2,
+  hideTouched: true,
+  viewMinUnit: "atr",
+  viewMin: 0.15,
 };
 
 /** Limits of each number, so a stored or received value can never make the chart do unbounded work. */
@@ -113,15 +132,23 @@ const RANGES: Partial<Record<keyof IctSettings, [number, number]>> = {
   maxLevels: [1, 100],
   maxZones: [1, 100],
   maxHistory: [0, 200],
+  extendBars: [0, 500],
+  showBsl: [0, 100],
+  showSsl: [0, 100],
+  showBull: [0, 100],
+  showBear: [0, 100],
+  viewMin: [0, 1e6],
   lookback: [100, 20000],
   width: [1, 5],
   labelSize: [8, 16],
+  fvgLabelSize: [8, 16],
   opacity: [0, 1],
 };
 const CHOICES: Partial<Record<keyof IctSettings, readonly string[]>> = {
   tolUnit: ["ticks", "atr"],
   consume: ["touch", "breach"],
   minUnit: ["off", "ticks", "atr"],
+  viewMinUnit: ["off", "ticks", "atr"],
   mitigation: ["touch", "half", "full", "close"],
   dash: ["solid", "dashed", "dotted"],
 };
@@ -139,10 +166,21 @@ export function cleanIct(v: unknown): IctSettings {
     else if (typeof usual === "number") {
       const [lo, hi] = RANGES[k] ?? [0, 1e6];
       const n = Number(x);
-      out[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, ["left", "right", "atrLength", "maxLevels", "maxZones", "maxHistory", "lookback", "width", "labelSize"].includes(k) ? Math.round(n) : n)) : usual;
+      out[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, ["left", "right", "atrLength", "maxLevels", "maxZones", "maxHistory", "lookback", "width", "labelSize", "fvgLabelSize", "extendBars", "showBsl", "showSsl", "showBull", "showBear"].includes(k) ? Math.round(n) : n)) : usual;
     } else if (CHOICES[k]) out[k] = CHOICES[k]!.includes(x as string) ? x : usual;
     else if (k.endsWith("Color")) out[k] = typeof x === "string" && (COLOR.test(x) || (k === "borderColor" && x === "")) ? x.toLowerCase() : usual;
   }
+  // Version 1 had dashed red BSL and teal SSL lines with 10 px labels. A look still at those old defaults becomes the new one; a look the
+  // person chose stays.
+  // Version 2 changed the liquidity lines; version 3 the gaps (teal and red, 15%, no border); version 4 the clean chart (no border, no
+  // taken levels or filled gaps).
+  const was = typeof s.v === "number" ? s.v : 1;
+  const OLD: [number, Partial<Record<keyof IctSettings, unknown>>][] = [
+    [2, { bslColor: "#e0606e", sslColor: "#14a38b", dash: "dashed", labelSize: 10 }],
+    [3, { bullColor: "#14a38b", bearColor: "#e0606e", opacity: 0.15, border: false }],
+    [4, { border: true, history: true, hideConsumed: false, hideMitigated: false }],
+  ];
+  for (const [v, old] of OLD) if (was < v) for (const [k, x] of Object.entries(old) as [keyof IctSettings, unknown][]) if (out[k] === x) out[k] = ICT_DEFAULTS[k];
   return out as IctSettings;
 }
 
@@ -166,6 +204,8 @@ export type Gap = {
   confirmed: number; // time of candle 3, whose close confirmed it
   mitigated: number | null;
   jumped: boolean; // the mitigating candle did not trade inside the gap: price opened beyond it
+  touched: number | null; // time of the first later candle that entered the gap (it may still be open: entered is not filled)
+  atr: number; // the ATR when the gap was confirmed, for the size filter of the picture
 };
 export type IctResult = {
   levels: Level[];
@@ -222,6 +262,8 @@ export function ictMachine(settings: IctSettings, tick: number) {
         const bull = way === "bull";
         const line = { touch: bull ? g.top : g.bottom, half: g.mid, full: bull ? g.bottom : g.top, close: bull ? g.bottom : g.top }[s.mitigation];
         const hit = s.mitigation === "close" ? (bull ? b.close <= line : b.close >= line) : bull ? b.low <= line : b.high >= line;
+        // The first touch is only written down: it never fills a gap. A candle that fills it touches it too.
+        if (g.touched === null && (hit || (bull ? b.low <= g.top : b.high >= g.bottom))) g.touched = b.time;
         if (!hit) {
           still.push(g);
           continue;
@@ -278,7 +320,7 @@ export function ictMachine(settings: IctSettings, tick: number) {
         filtered.weak++;
         continue;
       }
-      open[way].push({ id: `fvg:${way}:${m.time}`, way, top, bottom, mid: clean((top + bottom) / 2), start: a.time, created: m.time, confirmed: z.time, mitigated: null, jumped: false });
+      open[way].push({ id: `fvg:${way}:${m.time}`, way, top, bottom, mid: clean((top + bottom) / 2), start: a.time, created: m.time, confirmed: z.time, mitigated: null, jumped: false, touched: null, atr: atr ?? 0 });
       keep(open[way], s.maxZones);
     }
   }
@@ -305,6 +347,42 @@ export function ictMachine(settings: IctSettings, tick: number) {
       };
     },
   };
+}
+
+/**
+ * What the chart shows of a result: a filter of the picture only. It never changes the result, so turning a setting back shows the rest
+ * again. Active levels and open gaps: the nearest to `price` (the latest price) on each side, then the newer, then by id, so the same
+ * candles and price always give the same picture. A gap counts as near 0 while price is inside it. No two shown levels of one side lie at
+ * the same price, and no two shown gaps of one direction have the same edges.
+ */
+export function ictVisible(r: IctResult, s: IctSettings, price: number | null, tick: number): IctResult {
+  const eps = tick * 1e-6;
+  const far = (lo: number, hi: number) => (price === null ? 0 : price < lo ? lo - price : price > hi ? price - hi : 0);
+  const pick = <X extends { id: string }>(list: X[], max: number, away: (x: X) => number, time: (x: X) => number, same: (a: X, b: X) => boolean) => {
+    const out: X[] = [];
+    for (const x of [...list].sort((a, b) => away(a) - away(b) || time(b) - time(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+      if (out.length >= max) break;
+      if (!out.some((y) => same(x, y))) out.push(x);
+    }
+    return out;
+  };
+  const levels: Level[] = [];
+  for (const side of ["bsl", "ssl"] as const) {
+    if (!(side === "bsl" ? s.bsl : s.ssl)) continue;
+    const mine = r.levels.filter((l) => l.side === side);
+    if (s.history && !s.hideConsumed) levels.push(...mine.filter((l) => l.consumed !== null));
+    levels.push(...pick(mine.filter((l) => l.consumed === null), side === "bsl" ? s.showBsl : s.showSsl, (l) => far(l.price, l.price), (l) => l.confirmed, (a, b) => Math.abs(a.price - b.price) <= eps));
+  }
+  const big = (g: Gap) => s.viewMinUnit === "off" || g.top - g.bottom >= (s.viewMinUnit === "ticks" ? s.viewMin * tick : s.viewMin * g.atr) - eps;
+  const gaps: Gap[] = [];
+  for (const way of ["bull", "bear"] as const) {
+    if (!(way === "bull" ? s.bull : s.bear)) continue;
+    const mine = r.gaps.filter((g) => g.way === way && big(g));
+    if (s.history && !s.hideMitigated) gaps.push(...mine.filter((g) => g.mitigated !== null));
+    const open = mine.filter((g) => g.mitigated === null && !(s.hideTouched && g.touched !== null));
+    gaps.push(...pick(open, way === "bull" ? s.showBull : s.showBear, (g) => far(g.bottom, g.top), (g) => g.confirmed, (a, b) => Math.abs(a.top - b.top) <= eps && Math.abs(a.bottom - b.bottom) <= eps));
+  }
+  return { ...r, levels, gaps };
 }
 
 /**

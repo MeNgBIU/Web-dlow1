@@ -1,9 +1,12 @@
 # "Dlow ICT Liquidity & FVG": how to use it
 
 An indicator on the Dlowfinancial chart that marks three things, from closed candles only:
-- **BSL** (buy-side liquidity, soft red dashed line): the high of a confirmed swing high, until a later candle reaches it.
-- **SSL** (sell-side liquidity, teal dashed line): the low of a confirmed swing low, until a later candle reaches it.
-- **FVG** (fair value gap, light box): a price range that three candles in a row left untraded, until price fills it.
+- **Buyside** (buy-side liquidity, green solid line, label above its end): the high of a confirmed swing high, until a later candle reaches it.
+- **Sell Side** (sell-side liquidity, red solid line, label below its end): the low of a confirmed swing low, until a later candle reaches it.
+- **FVG** (fair value gap, light green or red box): a price range that three candles in a row left untraded, until price fills it.
+
+To keep the chart clean it shows only the 3 Buyside and 3 Sell Side lines and the 2 bullish and 2 bearish gaps nearest the price, and
+no gaps that price has already entered or that are very small. Everything else is still worked out and comes back when a setting is changed.
 
 It is **not** a signal to buy or sell, and it places no trades. The exact rules: `docs/ICT_INDICATOR_ALGORITHM.md`.
 
@@ -23,30 +26,33 @@ Every change shows on the chart at once; the chart is not loaded again. **Done**
 **Inputs**
 - Show buy-side / sell-side liquidity.
 - Swing: candles on the left and on the right (5 and 5). More candles: fewer, larger swings. A swing shows only after the candles on its right have closed.
-- Equal highs and lows (off): swings at nearly the same price become one level, labelled EQH or EQL. Tolerance in ticks or in ATR.
+- Equal highs and lows (off): swings at nearly the same price become one level, labelled "Buyside (EQH)" or "Sell Side (EQL)". Tolerance in ticks or in ATR.
 - Liquidity is taken when: **Reached (≥)**, the usual, or **Beyond (>)**, price must go past it.
 - Show bullish / bearish FVG.
 - Minimum size (off): leave out gaps smaller than so many ticks or ATR.
 - Displacement (off): keep only gaps whose middle candle has a body of at least so many ATR.
 - ATR length (14).
 - A gap is mitigated at: first touch, 50% fill, full fill (the usual), or a close through the far edge.
-- How many: active levels per side (15), active gaps per direction (10), taken or filled ones kept (20), candles read (5,000).
+- How many are worked out: active levels per side (15), active gaps per direction (10), taken or filled ones kept (20), candles read (5,000).
 - When the filters leave gaps out, the number is shown here: nothing is hidden without saying so.
 
-**Style**: colours of BSL, SSL and the two kinds of gap; line width; solid, dashed or dotted; label size; price beside the label;
-background opacity of gaps (15%); border; 50% line; the "FVG" word.
+**Style**: colours of Buyside, Sell Side and the two kinds of gap; line width; solid, dashed or dotted; label size; price beside the label;
+background opacity of gaps (12%); border (off); 50% line; the "FVG" word and its size (11).
 
 **Visibility**: the timeframes where it is shown (all). On each timeframe it is worked out from that timeframe's candles.
 
-**General**: extend lines and gaps to the right; show taken levels and filled gaps at all; hide only the taken levels or only the filled
-gaps; **Restore defaults**; **presets**: type a name and press Save, press a preset's name to use it, the bin deletes it.
+**General**: extend liquidity lines and open gaps past the latest candle, and by how many bars (5, the same for both).
+**Clean chart** (only what is shown changes): Buyside lines shown (3), Sell Side lines shown (3), bullish gaps shown (2), bearish gaps
+shown (2), the nearest to the price; hide a gap after its first touch (on: price entered it, even if it is not filled); smallest gap shown
+(0.15 × ATR, or ticks, or off); show history (off), and then the taken liquidity and the filled gaps (both off). **Restore defaults**; **presets**: type a name and press Save, press a preset's name to use it, the bin deletes it.
 
 ## Reading the chart
-- A level that was taken and a gap that was filled stay faintly where they ended, without a word, while "Show taken levels and filled gaps" is on.
+- With "Show history" on, a level that was taken and a gap that was filled stay faintly where they ended, without a word.
+- Which lines and gaps are shown can change as price moves: always the nearest ones.
 - The newest candle is still running, so it never makes, takes or fills anything until it closes.
 - Your drawings always lie on top of the indicator, and it never catches a click.
 
 ## Not there yet
 - A higher-timeframe overlay (for example H4 gaps on M15).
 - Bar replay and several charts side by side do not exist on the site; the indicator is ready for them (see the algorithm document).
-- Checked only with the invented test prices so far; on real prices it needs the owner's look on 3010 after an approved build.
+- The clean chart was counted on real XAUUSD candles of 3010 (8 or 9 objects shown instead of 102 to 110); its look on 3010 needs the owner's go.

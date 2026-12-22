@@ -2,7 +2,7 @@
 // Invented candles only; nothing here is market data.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calcIct, cleanIct, ICT_DEFAULTS, ictMachine, type IctSettings } from "../lib/ict.ts";
+import { calcIct, cleanIct, ICT_DEFAULTS, ictMachine, ictVisible, type Gap, type IctResult, type IctSettings, type Level } from "../lib/ict.ts";
 
 const TICK = 0.01;
 const T0 = 1_790_000_000;
@@ -90,7 +90,8 @@ test("equal lows with a tolerance in ATR", () => {
 
 test("a bullish gap: the third low above the first high; the zone keeps the exact edges", () => {
   const r = gaps([[9.5, 10, 9, 9.8], [9.8, 11, 9.7, 10.9], [10.9, 11.5, 10.5, 11.2]]);
-  assert.deepEqual(r.gaps, [{ id: `fvg:bull:${t(1)}`, way: "bull", top: 10.5, bottom: 10, mid: 10.25, start: t(0), created: t(1), confirmed: t(2), mitigated: null, jumped: false }]);
+  assert.deepEqual(r.gaps, [{ id: `fvg:bull:${t(1)}`, way: "bull", top: 10.5, bottom: 10, mid: 10.25, start: t(0), created: t(1), confirmed: t(2), mitigated: null, jumped: false, touched: null, atr: r.gaps[0]?.atr }]);
+  assert.ok(Math.abs(r.gaps[0].atr - 1.1) < 1e-9, "the ATR when it was confirmed: the mean of the true ranges 1, 1.3 and 1");
 });
 
 test("a bearish gap: the third high below the first low", () => {
@@ -188,4 +189,99 @@ test("stored settings: numbers are bounded, choices and colours checked, unknown
   assert.equal("extra" in s, false);
   assert.deepEqual(cleanIct(null), ICT_DEFAULTS);
   assert.deepEqual(cleanIct(ICT_DEFAULTS), ICT_DEFAULTS);
+  assert.deepEqual([cleanIct({ extendBars: -3 }).extendBars, cleanIct({ extendBars: 9999 }).extendBars, cleanIct({ extendBars: 7.6 }).extendBars], [0, 500, 8]);
+});
+
+test("settings saved before take the new look of the lines and gaps, unless the person chose their own", () => {
+  const OLD = { v: 1, bslColor: "#e0606e", sslColor: "#14a38b", dash: "dashed", labelSize: 10, bullColor: "#14a38b", bearColor: "#e0606e", opacity: 0.15 };
+  const s = cleanIct(OLD);
+  assert.deepEqual([s.v, s.bslColor, s.sslColor, s.dash, s.labelSize, s.extendBars], [4, "#16a34a", "#dc2626", "solid", 12, 5]);
+  assert.deepEqual([s.bullColor, s.bearColor, s.opacity, s.border, s.fvgLabelSize], ["#16a34a", "#dc2626", 0.12, false, 11], "the gaps take the new look");
+  // Version 2 already had the new lines: only the gaps change, and a gap colour of the person's own stays.
+  const two = cleanIct({ v: 2, bslColor: "#e0606e", bullColor: "#14a38b", bearColor: "#654321", opacity: 0.15, border: false });
+  assert.deepEqual([two.bslColor, two.bullColor, two.bearColor, two.opacity, two.border], ["#e0606e", "#16a34a", "#654321", 0.12, false]);
+  // Version 3 painted borders and the history: a look still at those defaults becomes the clean chart; one chosen stays.
+  const three = cleanIct({ v: 3, border: true, history: true, hideConsumed: false, hideMitigated: false });
+  assert.deepEqual([three.border, three.history, three.hideConsumed, three.hideMitigated, three.hideTouched, three.showBsl, three.showBull], [false, false, true, true, true, 3, 2]);
+  const kept = cleanIct({ v: 3, border: false, history: true, hideConsumed: true, hideMitigated: false });
+  assert.deepEqual([kept.border, kept.history, kept.hideConsumed, kept.hideMitigated], [false, false, true, true]);
+  assert.equal(cleanIct({ ...ICT_DEFAULTS, border: true, history: true }).border, true, "chosen under version 4: kept");
+  const own = cleanIct({ ...OLD, bslColor: "#123456", dash: "dotted", labelSize: 14 });
+  assert.deepEqual([own.bslColor, own.sslColor, own.dash, own.labelSize], ["#123456", "#dc2626", "dotted", 14]);
+  // Chosen under version 2, the old values stay too.
+  assert.deepEqual(cleanIct({ ...ICT_DEFAULTS, dash: "dashed", sslColor: "#14a38b" }).dash, "dashed");
+  assert.equal(cleanIct({ ...ICT_DEFAULTS, dash: "dashed", sslColor: "#14a38b" }).sslColor, "#14a38b");
+});
+
+// ---------- what is shown: the clean chart (version 4) ----------
+test("the first touch is written down apart from the filling: entered is not filled", () => {
+  const rows = [[9.5, 10, 9, 9.8], [9.8, 11, 9.7, 10.9], [10.9, 11.5, 10.5, 11.2], [11.2, 11.4, 10.8, 11], [11, 11.1, 10.3, 10.6], [10.6, 10.7, 9.9, 10]];
+  const at = (n: number) => calcIct(bars(rows.slice(0, n)), ICT_DEFAULTS, TICK).gaps[0];
+  assert.deepEqual([at(3).touched, at(3).mitigated], [null, null], "just formed");
+  assert.deepEqual([at(4).touched, at(4).mitigated], [null, null], "the next candle stays above the gap");
+  assert.deepEqual([at(5).touched, at(5).mitigated], [t(4), null], "the low 10.3 entered the gap (10 to 10.5) without filling it");
+  assert.deepEqual([at(6).touched, at(6).mitigated], [t(4), t(5)], "filled by the low 9.9; the first touch stays where it was");
+  // With "first touch" as the mitigation, both are the same candle, as before.
+  const touch = calcIct(bars(rows.slice(0, 5)), with_({ mitigation: "touch" }), TICK).gaps[0];
+  assert.deepEqual([touch.touched, touch.mitigated], [t(4), t(4)]);
+});
+
+const lv = (side: "bsl" | "ssl", price: number, at: number, consumed: number | null = null): Level => ({ id: `${side}:${t(at)}`, side, price, pivot: t(at), confirmed: t(at + 5), consumed, count: 1 });
+const gp = (way: "bull" | "bear", bottom: number, top: number, at: number, more: Partial<Gap> = {}): Gap => ({
+  id: `fvg:${way}:${t(at)}`, way, top, bottom, mid: (top + bottom) / 2, start: t(at - 1), created: t(at), confirmed: t(at + 1), mitigated: null, jumped: false, touched: null, atr: 2, ...more,
+});
+const R = (levels: Level[], gaps: Gap[]): IctResult => ({ levels, gaps, filtered: { small: 0, weak: 0 }, last: t(100) });
+const ids = (r: IctResult) => [...r.levels.map((l) => l.id), ...r.gaps.map((g) => g.id)];
+
+test("shown: 3 Buyside and 3 Sell Side lines, the nearest to the price; taken ones only with the history", () => {
+  const bsl = [101, 102, 103, 104, 105].map((p, i) => lv("bsl", p, i + 1));
+  const ssl = [99, 98, 97, 96].map((p, i) => lv("ssl", p, i + 10));
+  const taken = [lv("bsl", 100.5, 30, t(40)), lv("ssl", 99.5, 31, t(41))];
+  const r = R([...taken, ...bsl, ...ssl], []);
+  const v = ictVisible(r, ICT_DEFAULTS, 100, TICK);
+  assert.deepEqual(v.levels.map((l) => l.price), [101, 102, 103, 99, 98, 97]);
+  assert.deepEqual(ictVisible(r, with_({ history: true, hideConsumed: false }), 100, TICK).levels.map((l) => l.price), [100.5, 101, 102, 103, 99.5, 99, 98, 97]);
+  assert.deepEqual(ictVisible(r, with_({ showBsl: 1, showSsl: 0 }), 100, TICK).levels.map((l) => l.price), [101]);
+  assert.deepEqual(ictVisible(r, with_({ bsl: false }), 100, TICK).levels.map((l) => l.side), ["ssl", "ssl", "ssl"]);
+  // Price moved up to 104.2: the nearest Buyside lines are other ones now.
+  assert.deepEqual(ictVisible(r, ICT_DEFAULTS, 104.2, TICK).levels.filter((l) => l.side === "bsl").map((l) => l.price), [104, 105, 103]);
+  // Two lines at one price: one is shown, and the next one takes the free place.
+  const twice = R([lv("bsl", 101, 1), lv("bsl", 101, 2), lv("bsl", 102, 3), lv("bsl", 103, 4)], []);
+  assert.deepEqual(ictVisible(twice, ICT_DEFAULTS, 100, TICK).levels.map((l) => l.id), [`bsl:${t(2)}`, `bsl:${t(3)}`, `bsl:${t(4)}`], "the newer of the two, then the next");
+});
+
+test("shown: 2 open gaps in each direction, nearest the price; touched, small and filled ones left out unless asked", () => {
+  const gaps = [
+    gp("bull", 95, 96, 1), gp("bull", 97, 98, 2), gp("bull", 98.5, 99.5, 3, { touched: t(20) }), gp("bull", 93, 94, 4),
+    gp("bull", 99, 99.1, 5), // 0.1: smaller than 0.15 ATR (0.3)
+    gp("bear", 101, 102, 6), gp("bear", 103, 104, 7), gp("bear", 105, 106, 8), gp("bear", 100.5, 101, 9, { mitigated: t(30), touched: t(30) }),
+  ];
+  const r = R([], gaps);
+  const v = (s: Partial<IctSettings>, price = 100) => ictVisible(r, with_(s), price, TICK).gaps.map((g) => g.id.split(":")[1] + " " + g.bottom);
+  assert.deepEqual(v({}), ["bull 97", "bull 95", "bear 101", "bear 103"]);
+  assert.deepEqual(v({ hideTouched: false }), ["bull 98.5", "bull 97", "bear 101", "bear 103"], "a touched gap that is not filled, when asked");
+  assert.deepEqual(v({ viewMinUnit: "off", hideTouched: false, showBull: 3 }), ["bull 98.5", "bull 99", "bull 97", "bear 101", "bear 103"], "the size filter off");
+  assert.deepEqual(v({ viewMinUnit: "ticks", viewMin: 50, hideTouched: false, showBull: 9 }).filter((x) => x.startsWith("bull")), ["bull 98.5", "bull 97", "bull 95", "bull 93"], "50 ticks = 0.5");
+  assert.deepEqual(v({ viewMin: 0.5, showBull: 9 }).filter((x) => x.startsWith("bull")), ["bull 97", "bull 95", "bull 93"], "0.5 ATR = 1: gaps of 1 stay");
+  assert.deepEqual(v({ viewMin: 0.6, showBull: 9 }).filter((x) => x.startsWith("bull")), [], "0.6 ATR = 1.2: none is so big");
+  assert.deepEqual(v({ history: true, hideMitigated: false }).filter((x) => x.startsWith("bear")), ["bear 100.5", "bear 101", "bear 103"], "a filled gap with the history");
+  assert.deepEqual(v({ bear: false }), ["bull 97", "bull 95"]);
+  // Price inside a gap: it is the nearest.
+  assert.deepEqual(v({}, 95.5), ["bull 95", "bull 93", "bear 101", "bear 103"]);
+});
+
+test("shown: the same candles and price always give the same picture, and the result itself never changes", () => {
+  const bars2 = bars(Array.from({ length: 400 }, (_, i) => { const m = 100 + 6 * Math.sin(i / 9) + 2 * Math.sin(i / 2.3); return [m, m + 0.8 + (i % 3) * 0.3, m - 0.7 - (i % 4) * 0.2, m + 0.1]; }));
+  const r = calcIct(bars2, ICT_DEFAULTS, TICK);
+  const copy = JSON.stringify(r);
+  const a = ictVisible(r, ICT_DEFAULTS, 100.3, TICK);
+  const b = ictVisible(JSON.parse(copy), ICT_DEFAULTS, 100.3, TICK);
+  assert.deepEqual(ids(a), ids(b));
+  assert.equal(JSON.stringify(r), copy, "nothing in the result was changed or removed");
+  assert.ok(a.levels.filter((l) => l.side === "bsl").length <= 3 && a.levels.filter((l) => l.side === "ssl").length <= 3);
+  assert.ok(a.gaps.filter((g) => g.way === "bull").length <= 2 && a.gaps.filter((g) => g.way === "bear").length <= 2);
+  assert.ok(a.levels.every((l) => l.consumed === null) && a.gaps.every((g) => g.mitigated === null && g.touched === null));
+  // Turning a filter off again brings everything back: nothing was lost.
+  const all = ictVisible(r, with_({ showBsl: 100, showSsl: 100, showBull: 100, showBear: 100, hideTouched: false, viewMinUnit: "off", history: true, hideConsumed: false, hideMitigated: false }), 100.3, TICK);
+  assert.deepEqual(new Set(ids(all)), new Set(ids(r)));
 });

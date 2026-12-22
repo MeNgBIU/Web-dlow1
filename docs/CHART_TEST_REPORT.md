@@ -33,6 +33,20 @@ Run: `ATC_SHOTS=<folder> node --test --test-name-pattern="object manager|tool li
 on the copy. Pictures: `e1` … `e7` in that folder.
 
 ## Watch
+- 2026-12-22: both "angle alignment" tests failed every time around 11:30-11:50. Cause PROVEN, in the test file; drawing code is right and unchanged.
+  - *Shapes, the magnet*: the upright line went to a fixed side. Its end goes to the nearest price of the candle under the pointer (strong magnet).
+    At that hour this candle's high was almost the anchor's own price, so the line had no length (under 4 px), was not made, and the test read the
+    level line before it (22 hours long: the two different times). Of 22 candles tried, the old way made no line on one. Now the test
+    reads the candle and goes to the side where it is farther from the anchor: 18 of 18 candles right.
+  - *A finger*: only a knock-on. The failed test left its page open, and that page sent its last line to the account 1.2 s later, so the phone page
+    began with one drawing too many (the same id was seen on both pages). Alone it passed unchanged, 2 of 2; events of the finger were traced
+    on 6 fresh phone pages: 6 of 6 drawn. Now every page a test opened is closed after it, also when it fails.
+  - *Guests and members*: the same open page, counted as a viewer.
+  - After the repair: both angle tests 3 of 3 alone. One whole run (12:00-12:12, 714 s): 43 tests, 40 passed, 3 failed; both angle tests and
+    "guests and members" passed. Failed: "a rectangle", "candles and appearance", "Dlow ICT ... clean chart on M1"; each then passed 3 of 3 alone, cause NOT PROVEN.
+  - Second whole run, in three parts at the same time (about 12:38-12:46, with the new P&L page): 41 of 43. The angle tests and the three above passed.
+    Failed: the guest test (expected the old P&L page, changed, then PASS) and "Dlow ICT ... added from the menu" (0 gaps painted; also fails
+    without the P&L files at 12:50, passed around 12:00: changes with the hour, cause NOT FOUND).
 - 38/40 in one whole run: "angle alignment of shapes ... the magnet stays a mode of its own" (and, as a knock-on, the last test, which finds its page
   still open). Cause FOUND, in the test: the strong magnet puts the first anchor on the nearest price of its candle, which can be far from where the
   pointer pressed, and the angle is measured from that anchor (correct). The test assumed the anchor stays near the press, which depends on the

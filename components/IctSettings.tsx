@@ -16,10 +16,11 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
   const set = (patch: Partial<IctSettings>) => setPrefs({ ...prefs, ict: { ...prefs.ict, s: cleanIct({ ...s, ...patch }) } });
   const [tab, setTab] = useState<"inputs" | "style" | "shown" | "general">("inputs");
   const [name, setName] = useState("");
-  const check = (label: string, key: keyof IctSettings) => (
+  /** `flip`: the box is ticked when the setting is off (a "Hide …" setting shown as "Show …"). */
+  const check = (label: string, key: keyof IctSettings, flip = false, off = false) => (
     <label className="setrow">
       <span>{label}</span>
-      <input type="checkbox" checked={!!s[key]} onChange={(e) => set({ [key]: e.target.checked })} />
+      <input type="checkbox" checked={flip ? !s[key] : !!s[key]} disabled={off} onChange={(e) => set({ [key]: flip ? !e.target.checked : e.target.checked })} />
     </label>
   );
   /** A whole number or a decimal; what is out of range is brought inside it when it is kept. */
@@ -102,8 +103,8 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
             </select>
           </div>
           <hr />
-          {number(t("Liquidity សកម្ម ម្ខាងៗ", "Active liquidity levels per side"), "maxLevels")}
-          {number(t("FVG សកម្ម ម្ខាងៗ", "Active gaps per direction"), "maxZones")}
+          {number(t("Liquidity សកម្មដែលគណនា ម្ខាងៗ", "Active liquidity levels worked out per side"), "maxLevels")}
+          {number(t("FVG សកម្មដែលគណនា ម្ខាងៗ", "Active gaps worked out per direction"), "maxZones")}
           {number(t("ចំនួនចាស់ៗដែលរក្សាទុក ម្ខាងៗ", "Taken or filled ones kept per side"), "maxHistory")}
           {number(t("ទៀនដែលអាន", "Candles read (lookback)"), "lookback", 100)}
           {found && (found.filtered.small > 0 || found.filtered.weak > 0) && (
@@ -166,6 +167,14 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
           />
           {check(t("បន្ទាត់ 50%", "50% line"), "mid")}
           {check(t("ស្លាក FVG", "FVG label"), "labels")}
+          <div className="setrow">
+            <span>{t("ទំហំស្លាក FVG", "FVG label size")}</span>
+            <select aria-label={t("ទំហំស្លាក FVG", "FVG label size")} value={s.fvgLabelSize} disabled={!s.labels} onChange={(e) => set({ fvgLabelSize: +e.target.value })}>
+              {[8, 9, 10, 11, 12, 13, 14, 16].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </div>
         </div>
       )}
       {tab === "shown" && (
@@ -189,11 +198,29 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
       )}
       {tab === "general" && (
         <div className="setlist">
-          {check(t("បន្ត Liquidity ទៅស្ដាំ", "Extend liquidity lines to the right"), "extendLevels")}
-          {check(t("បន្ត FVG ទៅស្ដាំ", "Extend gaps to the right"), "extendZones")}
-          {check(t("បង្ហាញ Liquidity ដែលបានយក និង FVG ដែលបានបំពេញ", "Show taken levels and filled gaps"), "history")}
-          {check(t("លាក់ Liquidity ដែលបានយក", "Hide taken liquidity"), "hideConsumed")}
-          {check(t("លាក់ FVG ដែលបានបំពេញ", "Hide filled gaps"), "hideMitigated")}
+          {check(t("បន្តបន្ទាត់ Liquidity ហួសទៀនចុងក្រោយ", "Extend liquidity lines past the latest candle"), "extendLevels")}
+          {check(t("បន្ត FVG ហួសទៀនចុងក្រោយ", "Extend open gaps past the latest candle"), "extendZones")}
+          {number(t("ចំនួនទៀនហួសទៀនចុងក្រោយ (បន្ទាត់ និង FVG)", "Bars past the latest candle"), "extendBars", 1, !s.extendLevels && !s.extendZones)}
+          <hr />
+          <h3>{t("តារាងស្អាត", "Clean chart")}</h3>
+          <p className="muted">{t("បង្ហាញតែអ្វីដែលនៅជិតតម្លៃបច្ចុប្បន្នបំផុត។ ការគណនាមិនផ្លាស់ប្ដូរទេ។", "Only the nearest to the current price is shown. What is worked out does not change.")}</p>
+          {number(t("បន្ទាត់ Buyside ដែលបង្ហាញ", "Buyside lines shown"), "showBsl")}
+          {number(t("បន្ទាត់ Sell Side ដែលបង្ហាញ", "Sell Side lines shown"), "showSsl")}
+          {number(t("FVG ឡើង ដែលបង្ហាញ", "Bullish gaps shown"), "showBull")}
+          {number(t("FVG ចុះ ដែលបង្ហាញ", "Bearish gaps shown"), "showBear")}
+          {check(t("លាក់ FVG បន្ទាប់ពីការប៉ះលើកដំបូង", "Hide a gap after its first touch"), "hideTouched")}
+          <div className="setrow">
+            <span>{t("FVG តូចបំផុតដែលបង្ហាញ", "Smallest gap shown")}</span>
+            <input type="number" step={0.05} min={0} key={"viewMin:" + s.viewMin} defaultValue={s.viewMin} disabled={s.viewMinUnit === "off"} aria-label={t("FVG តូចបំផុតដែលបង្ហាញ", "Smallest gap shown")} onBlur={(e) => e.target.value !== "" && Number.isFinite(+e.target.value) && set({ viewMin: +e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+            <select aria-label={t("ឯកតានៃ FVG តូចបំផុតដែលបង្ហាញ", "Smallest gap shown: unit")} value={s.viewMinUnit} onChange={(e) => set({ viewMinUnit: e.target.value as IctSettings["viewMinUnit"] })}>
+              <option value="off">{t("បិទ", "Off")}</option>
+              <option value="atr">{"× ATR(" + s.atrLength + ")"}</option>
+              <option value="ticks">{t("Tick", "ticks")}</option>
+            </select>
+          </div>
+          {check(t("បង្ហាញប្រវត្តិ (Liquidity ដែលបានយក និង FVG ដែលបានបំពេញ)", "Show history (taken levels and filled gaps)"), "history")}
+          {check(t("បង្ហាញ Liquidity ដែលបានយក", "Show taken liquidity"), "hideConsumed", true, !s.history)}
+          {check(t("បង្ហាញ FVG ដែលបានបំពេញ", "Show filled gaps"), "hideMitigated", true, !s.history)}
           <button type="button" className="btn-flat addlevel" onClick={() => setPrefs({ ...prefs, ict: { ...prefs.ict, s: ICT_DEFAULTS } })}>
             <RotateCcw size={17} />
             {t("កំណត់ដូចដើម", "Restore defaults")}

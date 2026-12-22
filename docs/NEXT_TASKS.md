@@ -2,6 +2,15 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Open since 2026-12-22
+
+1. MT5 connector is back: checked in 2026-12-22 11:38:36, demo account reconnected 11:39. Its first sync ended `history-incomplete` (MT5 gave 0 trades just after sign-in); the 121 stored trades are kept, last full sync still 2026-12-21 15:08. Check that the next sync (automatic, or the Sync button) is complete.
+2. Done: the two "angle alignment" tests of `test:market-ui` were faults of the tests, not of drawing. Fixed in `tests/market-ui.test.mjs` (`CHART_TEST_REPORT.md`, Watch). Committed 2026-12-22.
+3. Done: `test:market-ui` "Dlow ICT Liquidity & FVG: added from the menu" failed at some hours because of the test, not the indicator: it zoomed in
+   about 25 candles before the newest one, where the newest gaps are off the screen to the right. No gap is lost. Fixed in
+   `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
+   The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
+
 ## Brokers page redesign (2026-12-22, on 3010 since 21:39, committed, not pushed)
 
 1. Done: page, laptop picture, tests, pictures, docs (`BROKERS_REDESIGN_REPORT.md`).
@@ -64,7 +73,7 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    Off: `Disable-ScheduledTask -TaskName "Dlowfinancial pilot"`. Remove: `Unregister-ScheduledTask -TaskName "Dlowfinancial pilot"`.
    Note: an approved new build in this folder is served at the next sign-in; test builds stay in copies (`CLAUDE.md`).
 
-## ICT indicator "Dlow ICT Liquidity & FVG" (2026-12-21, on 3010 since 15:10, not committed)
+## ICT indicator "Dlow ICT Liquidity & FVG" (2026-12-21, on 3010 since 15:10, committed, not pushed)
 
 1. Done: rules, painting, settings, menu, tests (unit 187/187, market-ui 42/42, api 31/31 on a copy), speed, docs. `ICT_INDICATOR_PROGRESS.md`.
 2. **Owner:** look at it on 3010 (Indicators > ICT / Smart Money Concepts), then approve a commit.

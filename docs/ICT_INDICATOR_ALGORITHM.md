@@ -30,7 +30,7 @@ Wilder's: true range = max(high − low, |high − previous close|, |low − pre
   Before that, nothing is shown.
 - **Equal highs and lows** (`equal` on): a new swing within the tolerance of an active level of the same side is merged into it instead of
   making a second level. The level moves to the outermost price (the highest for BSL, the lowest for SSL), keeps its first id and counts the
-  swings (`count`). Its label becomes EQH or EQL. Tolerance: `tol` ticks or `tol` × ATR at the time of confirmation.
+  swings (`count`). Its label gets "(EQH)" or "(EQL)". Tolerance: `tol` ticks or `tol` × ATR at the time of confirmation.
   Exactly equal prices are one level even with the option off. (With "Reached" that cannot happen: the second swing's candle has already
   taken the first level. It happens with "Beyond".)
 - **Taken (consumed):** checked from the first candle after the confirming one.
@@ -75,14 +75,37 @@ than the minimum, n without displacement".
 4. A gap of the last three candles.
 5. The limits.
 
+## What is shown (the clean chart, settings version 4, 2026-12-21)
+The result above is never changed by what is shown. `ictVisible` (lib/ict.ts) picks, before painting and again when the result, the
+settings or the latest price change:
+- **Active levels**: on each side the `showBsl` / `showSsl` (3 / 3) nearest the latest price (|price − level|), then the newer
+  (confirmation time), then by id. Two levels of one side at the same price: only the first is shown, the next one takes the free place.
+- **Open gaps**: in each direction the `showBull` / `showBear` (2 / 2) nearest the latest price (0 while price is inside the gap, else the
+  distance to its nearer edge), same order and the same rule for two gaps with the same edges. Left out first:
+  - **touched** gaps while `hideTouched` (on): a gap that a later closed candle entered (bullish: low ≤ top; bearish: high ≥ bottom).
+    The first touch is recorded as `touched` beside `mitigated` and never changes the mitigation: entered is not filled.
+  - **small** gaps: smaller than `viewMin` × the ATR at the gap's confirmation (`atr`, recorded with the gap; 0.15 × ATR(14)), or
+    `viewMin` ticks, or no limit (`viewMinUnit` atr / ticks / off). Different from the Inputs minimum, which leaves gaps out of the result.
+- **History**: taken levels and filled gaps only with `history` on and `hideConsumed` / `hideMitigated` off (all off by default).
+- The same candles, settings and price always give the same picture. Settings saved before (version 3) still at the old defaults (border
+  on, history shown) take the new ones; chosen values stay.
+
 ## Painting
-- Gaps are painted **behind the candles**: a box from candle 1 to the right edge while open (`extendZones`), else to the last candle; to
-  the mitigating candle once mitigated. Background at `opacity` (15%); optional border; optional 50% line (dashed); "FVG" inside at its right end when it fits.
+- Gaps are painted **behind the candles**, at their exact prices: a box from candle 1 to the mitigating candle once mitigated; while
+  open, to the same place as the open liquidity lines, `extendBars` bars (5) past the latest candle (at it with `extendZones` off), never
+  to the edge of the chart by themselves. Since 2026-12-21 (owner's look): bullish green `#16a34a`, bearish red `#dc2626`, background 12%,
+  no border (a 1 px solid border in the same colour when turned on); filled gaps at half strength. Optional 50% line (dashed). "FVG" inside open gaps: 500 weight,
+  11 px (setting), the gap's colour, right-aligned 5 px inside the box's visible right side, in the middle of its height; left out when the
+  box is lower than the word + 4 px or narrower than the word + 10 px, or when it would touch a Buyside or Sell Side label (they stay).
+  Settings saved before (versions 1 and 2) still at the old gap look (teal and red, 15%, no border) take the new one; chosen values stay.
 - Levels and labels are painted **above the candles** and **below the person's drawings**: a line from the swing candle to the right edge
-  while active (`extendLevels`), to the candle that took it afterwards. 1 px dashed by default. Label at the right end: BSL above its line,
-  SSL below it, EQH/EQL for merged ones, with the price when "Price beside the label" is on.
-- History (taken, mitigated) at about half strength, no labels. "Show taken levels and filled gaps" off, or "Hide taken liquidity" /
-  "Hide filled gaps", leaves them out.
+  while active, to the candle that took it afterwards. Since 2026-12-21 (owner's look): an active line ends `extendBars` bars (5) past
+  the latest candle (at it with `extendLevels` off), not at the right edge. Solid, 1 px; Buyside green `#16a34a`, Sell Side red
+  `#dc2626`. Label "Buyside" / "Sell Side" ("(EQH)"/"(EQL)" added for merged ones; the price when "Price beside the label" is on):
+  600 weight, 12 px, the line's colour, no background, right-aligned at the end of the line (at the right edge only while that end is past
+  it); Buyside 5 px above the line, Sell Side 5 px below it. "FVG" has its own size setting.
+  Settings saved before (version 1) that still have the old look (dashed, #e0606e / #14a38b, 10 px) take the new one; chosen values stay.
+- The painter paints what `ictVisible` gives it. History, when shown, at about half strength, no labels.
 - A word is shown whole or not at all, and two words never lie on each other.
 - Nothing can be clicked or dragged: the drawing tools work exactly as without the indicator.
 - Only what is on the screen is painted.

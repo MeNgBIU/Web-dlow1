@@ -38,6 +38,64 @@ Mode PILOT; site and `/market/health` 200; record counts unchanged (sync history
 Lirunex prices** (XAUUSD.std H1): listed in the menu, turned on, levels, labels and gaps painted, legend chip shown. Console: only the
 usual guest 401. Levels and gaps compared by hand with the candles: NOT TESTED.
 
+## New look of the liquidity lines (2026-12-21, owner's request; not on 3010)
+Unit tests **188/188** (`npm test`, two new checks: the update of version-1 settings, and the bounds of the bars setting). Type check PASS.
+On a copy (FIXTURE), the desktop ICT browser test now also reads every "Buyside"/"Sell Side" label and line the chart paints: solid,
+1 px, `#16a34a`/`#dc2626`, label 600 12 px in the line's colour, right-aligned at the line's end, Buyside 5 px above and Sell Side 5 px
+below; lines end 5 bars past the latest candle by default, and 0 and 3 when set so. **Both ICT browser tests PASS.** Picture:
+`docs/screenshots/ict-indicator/f8-ict-liquidity-look.jpg`. The whole market-ui suite was NOT run again for this change.
+On 3010 since 15:32 with real prices, seen as a guest (H1). Label overlap fixed (label boxes compared); both ICT browser tests PASS again.
+
+## Clean chart (2026-12-21 16:39, owner's request "remove excessive visual clutter"; on 3010 since 16:42, committed 2026-12-22)
+Cause, counted on real XAUUSD candles of 3010 (1,500 per timeframe, read as a guest): 102 to 110 objects painted on each of M1, M5, M15,
+H1, H4, of which 80 were history (40 taken levels, 40 filled gaps, on by default), 15 to 20 active lines, 6 to 10 open gaps (3 to 5 of them
+already entered), 8 to 14 gaps under 0.15 ATR. No duplicate lines at one price, no overlapping open gaps, no stale layers: the defaults
+let everything through. After: **8 or 9** shown on each (3 + 3 lines, at most 2 + 2 gaps); the result itself unchanged (55-60 levels,
+46-50 gaps worked out).
+- `npm test` **196/196** (new: first touch apart from filling; 3 + 3 nearest lines, history, duplicates at one price; 2 + 2 nearest gaps,
+  touched, size in ATR and ticks and off, filled with history, price inside a gap; same picture every time, result never changed, everything
+  back when the filters are off; migration of version 3). tsc PASS.
+- Browser on a copy (FIXTURE): the three ICT tests PASS, including the new "clean chart on M1, M5, M15, H1 and H4" (at most 3 + 3 lines
+  and 2 + 2 gaps, no faint history, no border on each). Before and after on the same candles (both in one minute, checked): objects painted
+  M1 60 → 10, M5 74 → 8, M15 57 → 6, H1 65 → 5, H4 30 → 6. Pictures `f11-ict-before-after-{m1,m5,m15,h1,h4}.jpg`.
+- Whole market-ui suite on the copy: 40/43. FAIL "a rectangle" and "the bar of the selected drawing" (they also fail alone, and also with
+  the code of commit `2a83b9c` from before today's ICT work, so not caused by it; they passed earlier today: the test candles follow the
+  clock and a click meant for the rectangle lands on the trend line). "guests and members watch one shared feed" failed only because the
+  page of the timed-out test before it stayed open.
+
+## New look of the gaps (2026-12-21, owner's request; not on 3010)
+`tests/ict-paint.unit.test.ts` (new, 4 tests, a recording canvas, invented gaps): open gaps end 5 bars past the latest candle where the
+open lines end (2, 0 and off too; cut at a narrow chart's edge); filled ones where they were filled; exact prices; 12% green/red, 1 px
+solid border, filled at half; "FVG" 500 11 px, right-aligned 5 px inside, centred, only where it fits; Buyside/Sell Side unchanged.
+`npm test` **192/192**, tsc PASS. Browser (copy, FIXTURE): both ICT tests PASS; they now also read every gap box, border and "FVG" word
+the chart paints (12%, 1 px solid, 500 11 px, right 5 px inside, centred, same end as the lines). The test gaps are too thin for the word
+until the chart is zoomed in, so the test zooms in for it. Found and fixed on the way: the margin between words (3 px) hid every "FVG"
+next to a Sell Side label; now 1 px. Pictures: `f1-ict-m5.jpg`, `f9-ict-fvg-look.jpg`.
+
+## "0 gaps painted" at some hours (2026-12-22): a fault of the test, not of the indicator
+The test "added from the menu…" failed at some hours in its zoomed-in step ("gaps and labels painted, no border: 0 0 0"). No file of the
+indicator was changed; only that step in `tests/market-ui.test.mjs`. FIXTURE prices throughout.
+- **Cause:** the step was meant to zoom in on the newest candles, but turned the wheel at x = 1100, which is 793 px into the price pane; the
+  newest candle is at 976 px. After 16 turns (7.4 → 33.9 px per candle) the screen ended 88 minutes before the newest candle. Gaps that
+  began after that lie to the right of the screen, so painting none was correct. It passed only when an older shown gap crossed the screen.
+- **Logged in the browser**, with the candles it received (M5, 1,500), at replayed hours:
+
+| Candles of | Gaps worked out / open / shown | Screen after the zoom | Shown gaps | Before the fix |
+|---|---|---|---|---|
+| 12:44 | 49 / 9 / 3 | 994.79–1021.79, ends 88 min before the newest candle | bear 998.74–999.90 and 1001.43–1003.43: right prices, but begin after the screen's end; bull 988.80–990.32: below | FAIL, 0 boxes |
+| 13:24 | 48 / 8 / 3 | 998.11–1021.23, same | two bear gaps begin after its end; one bull below | FAIL, 0 boxes |
+| 12:00 | 46 / 6 / 3 | 991.35–1020.89, same | bull 995.89–997.40 crosses the screen | PASS |
+
+  In the usual view, seconds before, all three shown gaps were painted at each of these hours: nothing is lost in `ict.ts`, `ictPaint.ts` or `chartEngine.ts`.
+- **How often** (model with the real `ict.ts` and `ictPaint.ts`, every 5 minutes; it agrees with the browser at the hours above): the old
+  step fails at 55–59% of the moments of six days. A shown gap exists at every moment tried.
+- **Fix:** the wheel turns at the newest candle (20 times). When no "FVG" is painted there (gap above or below, too thin, or its word would
+  touch a level's label), the chart goes back in time until one is, then once more zoomed in further. All checks are as strict as before.
+  In the model it finds one at all but 3 of about 10,000 moments (0.03%).
+- **After:** 3/3 PASS at the present hour (13:26–13:32), 3/3 PASS with the candles of 12:44, and PASS once each with those of 13:24, 11:45,
+  2026-12-25 04:30 and 2026-12-26 22:10 (the last two need the second zoom). Each run alone, on copies. tsc PASS, `npm test` 213/213.
+  The whole `test:market-ui` was NOT run again.
+
 ## Speed: `node tests/chart-engine/ict-bench.mjs` (random walk, headless Chrome)
 | Candles | Whole history | One closed candle | New settings (whole history + paint) |
 |---|---|---|---|

@@ -27,7 +27,7 @@ import { paintFrame, paintGrips, paintParts } from "./draw/canvas";
 import { hands, type HandExtras, type Order, type ToolState } from "./draw/hands";
 import { gripsOf, inkOf, ON_BARS, partsOf, type Env, type Part } from "./draw/parts";
 import { placing } from "./draw/place";
-import { ictMachine, type IctResult, type IctSettings } from "./ict";
+import { ictMachine, ictVisible, type IctResult, type IctSettings } from "./ict";
 import { paintGaps, paintLevels, type IctView } from "./ictPaint";
 import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
 export { DEFAULT_TOOLS, type ToolState } from "./draw/hands";
@@ -436,14 +436,22 @@ export function createEngine(
     });
   }
   // "Dlow ICT Liquidity & FVG": its two layers.
-  const ictView = (w: number, h: number): IctView => ({ w, h, at: (t, p) => geo.screen({ t, p }), lastTime: bars.at(-1)!.time, digits });
+  // What is shown of the result: chosen again only when the result, the settings or the latest price change (lib/ict.ts, ictVisible).
+  let ictPicked: { r: IctResult; s: IctSettings; price: number | null; shown: IctResult } | null = null;
+  const ictShown = () => {
+    const price = bars.at(-1)?.close ?? null;
+    if (!ictPicked || ictPicked.r !== ictOut || ictPicked.s !== ict || ictPicked.price !== price) ictPicked = { r: ictOut!, s: ict!, price, shown: ictVisible(ictOut!, ict!, price, point) };
+    return ictPicked.shown;
+  };
+  const ictView = (w: number, h: number): IctView => ({ w, h, at: (t, p) => geo.screen({ t, p }), lastTime: bars.at(-1)!.time, step, digits });
   const ictLayer = (zOrder: "bottom" | "normal") => ({
     zOrder: () => zOrder,
     renderer: () => ({
       draw: (target: any) => {
         if (!ictOut || !ict) return;
+        const shown = ictShown();
         target.useMediaCoordinateSpace(({ context: ctx, mediaSize }: Media & { mediaSize: { width: number; height: number } }) =>
-          (zOrder === "bottom" ? paintGaps : paintLevels)(ctx, ictOut!, ict!, ictView(mediaSize.width, mediaSize.height)),
+          (zOrder === "bottom" ? paintGaps : paintLevels)(ctx, shown, ict!, ictView(mediaSize.width, mediaSize.height)),
         );
       },
     }),

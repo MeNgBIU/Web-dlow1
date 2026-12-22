@@ -20,7 +20,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Settings of drawings, candles and chart look | VERIFIED on a copy, FIXTURE | 2026-12-20 21:52. On 3010 since 22:00, real history seen there. Physical phones and live ticks NOT TESTED |
 | Drawings in steps of 45 degrees; ellipse, circle, channel | VERIFIED on a copy, FIXTURE | 2026-12-20 22:30. On 3010 since 22:34, real history seen there. Safari on iPhone and iPad NOT TESTED |
 | Motion and small interactions on all pages | VERIFIED on a copy, SIMULATED and FIXTURE | 2026-12-21. On 3010 since 00:57, seen there as a guest with real history. Physical phones, Safari and Firefox NOT TESTED. `MOTION_AUDIT.md` |
-| ICT indicator "Dlow ICT Liquidity & FVG" (BSL, SSL, FVG) | ON 3010, NOT COMMITTED | 2026-12-21 15:10. Tests on a copy PASS (FIXTURE); seen on 3010 with real history as a guest. Hand comparison with real candles NOT TESTED. `ICT_INDICATOR_TEST_REPORT.md` |
+| ICT indicator "Dlow ICT Liquidity & FVG" (BSL, SSL, FVG) | ON 3010, committed, not pushed | 2026-12-21 15:10. Tests on a copy PASS (FIXTURE); seen on 3010 with real history as a guest. Hand comparison with real candles NOT TESTED. `ICT_INDICATOR_TEST_REPORT.md` |
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |
 | Manual P&L calendar | COMPLETE AND VERIFIED | Record added in the browser, totals correct |
 | Broker page and owner editing | REDESIGNED, VERIFIED on a copy, seen on 3010 as a guest (since 21:39); committed, not pushed | 2026-12-22: `BROKERS_REDESIGN_REPORT.md`, `test:brokers-ui` 12/12. Lirunex only; another broker is refused by the API. Physical phones NOT TESTED |
