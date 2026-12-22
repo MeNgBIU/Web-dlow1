@@ -18,6 +18,8 @@ Tested only in Chrome with phone and tablet sizes and touch emulation. **Not tes
 ## Changing a drawing
 
 - **Tap** a drawing to select it. Its points get round handles; drag a handle to move that point, drag the line to move all of it.
+- **A tap on a Long or Short Position** also hides its labels (target, R/R, stop), and the next tap shows them again. The coloured zones stay.
+  The long-press menu has the same as **Hide labels** and **Show labels**.
 - A bar comes up at the bottom with the colour, the 45° angle, the magnet, Duplicate, Settings, Delete and **⋯** (more).
 - **Two taps** open the settings of the drawing. They come up from the bottom, so the drawing can still be seen.
 - **A long press** (half a second, without moving) opens the menu: copy, paste, duplicate, group, front and back, lock, hide, delete, and

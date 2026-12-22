@@ -133,3 +133,20 @@ test("a database of before gets the new table and keeps everything else", () => 
   assert.equal((d.prepare("PRAGMA user_version").get() as any).user_version, 8);
   assert.deepEqual((d.prepare("SELECT name FROM sqlite_master WHERE name IN ('user_settings', 'chart_drawings', 'lessons') ORDER BY name").all() as any[]).map((x) => x.name), ["chart_drawings", "lessons", "user_settings"]);
 });
+
+test("hidden labels of a position go to the other device, and a later change of the other one is not lost", async () => {
+  const [a, b] = [device(), device()];
+  const long: Drawing = { id: "p", type: "long", color: "#2166ee", points: [{ t: 1000, p: 50 }, { t: 2000, p: 60 }, { t: 1000, p: 45 }] };
+  a.store.change([long, { ...long, id: "q", type: "short" }]);
+  a.sync(), b.sync();
+  a.store.tag(["p"], false);
+  assert.equal(a.store.pending().changes.length, 1, "only the one that changed");
+  a.sync(), b.sync();
+  assert.deepEqual(b.store.list.map((d) => [d.id, d.tags]), [["p", false], ["q", undefined]]);
+  assert.deepEqual(b.store.list[0].points, long.points);
+  await tick();
+  b.store.tag(["p"], true);
+  b.sync(), a.sync();
+  assert.ok(!("tags" in a.store.list[0]));
+  assert.equal(a.store.pending().changes.length, 0);
+});

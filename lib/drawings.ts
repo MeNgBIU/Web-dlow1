@@ -3,7 +3,7 @@
 // too (lib/drawingSync.ts), so the same drawings are on their other devices.
 
 import type { Levels } from "./draw/levels.ts";
-import { least, PENS, TYPES } from "./draw/tools.ts";
+import { least, PENS, POSITIONS, TYPES } from "./draw/tools.ts";
 import { cleanLooks, type Label, type Style } from "./drawingStyle.ts";
 
 /** t: the trade server's clock in seconds. p: the exact price. Never a pixel and never the number of a candle. */
@@ -12,11 +12,13 @@ export type Point = { t: number; p: number };
  * `tf` is only a note of where it was made. `style`, `label`, `locked`, `hidden` and `off` came with version 3: without them a drawing
  * looks and behaves as before. `off` names the timeframes that do not show it. The last line came with version 4: `z` is its place from the
  * back to the front, `at` and `edited` are the moments (ms) it was made and changed, `spot` is the place of a text that is pinned to the screen.
+ * `tags` is only there when the measurement labels of a long or a short position are hidden. Without it they are shown, as in every older record.
  */
 export type Drawing = {
   id: string; type: string; points: Point[]; color: string; text?: string; tf?: string;
   style?: Style; label?: Label; locked?: boolean; hidden?: boolean; off?: string[];
   levels?: Levels; name?: string; group?: string; z?: number; at?: number; edited?: number; spot?: { x: number; y: number };
+  tags?: boolean;
 };
 /** Whose drawings, on which prices. `workspace` is an opaque name, never an email; `source` never holds an MT5 login. */
 export type Scope = { workspace: string; source: string; symbol: string };
@@ -56,6 +58,9 @@ export const handlesOf = (d: Pick<Drawing, "type" | "points">): number[] => (PEN
 /** The second line of a channel goes with its first anchor, so moving that one does not change how wide the channel is. */
 export const carry = (points: Point[], next: Point): Point => ({ t: next.t + (points[2].t - points[0].t), p: next.p + (points[2].p - points[0].p) });
 
+/** The same drawing with its labels shown or hidden as those of `as`. */
+export const tagged = (d: Drawing, as: Drawing) => ((d.tags === false) === (as.tags === false) ? d : cleanLooks({ ...d, tags: as.tags }));
+
 /** Whether a drawing is shown on this timeframe. */
 export const shownOn = (d: Drawing, tf?: string) => !d.hidden && !(tf && d.off?.includes(tf));
 
@@ -74,8 +79,8 @@ export function usable(d: any): boolean {
 /** A drawing that came from outside, with the known fields only and nothing that could be more than a drawing. Null: it is not one. */
 export function received(d: any): Drawing | null {
   if (!usable(d) || typeof d.id !== "string" || !/^[\w:.-]{1,80}$/.test(d.id) || !/^[#\w(),.% ]{1,40}$/.test(d.color)) return null;
-  const { id, type, color, points, tf, text, style, label, levels, locked, hidden, off, name, group, z, at, edited, spot } = d;
-  return cleanLooks({ id, type, color, points: points.map((q: Point) => ({ t: q.t, p: q.p })), ...(typeof tf === "string" && tf.length < 6 && { tf }), text, style, label, levels, locked, hidden, off, name, group, z, at, edited, spot });
+  const { id, type, color, points, tf, text, style, label, levels, locked, hidden, tags, off, name, group, z, at, edited, spot } = d;
+  return cleanLooks({ id, type, color, points: points.map((q: Point) => ({ t: q.t, p: q.p })), ...(typeof tf === "string" && tf.length < 6 && { tf }), text, style, label, levels, locked, hidden, tags, off, name, group, z, at, edited, spot });
 }
 /** From the back to the front. Without a place of its own a drawing stays in the order it was made in. */
 const stacked = (list: Drawing[]) => (list.some((d) => d.z !== undefined) ? [...list].sort((a, b) => (a.z ?? 0) - (b.z ?? 0)) : list);
@@ -172,8 +177,9 @@ export class Drawings {
     for (const c of changes) {
       const [from, to] = back ? [c.to, c.from] : [c.from, c.to];
       const i = next.findIndex((d) => d.id === c.id);
-      if (!to) i >= 0 && next.splice(i, 1);
-      else if (i >= 0) next[i] = to;
+      if (!to) {
+        if (i >= 0) c[back ? "to" : "from"] = tagged(from!, next.splice(i, 1)[0]); // so it comes back with its labels as they are now
+      } else if (i >= 0) next[i] = tagged(to, next[i]); // labels are not a step: undo and redo leave them as they are
       else if (!from) next.splice(Math.min(c.at, next.length), 0, to);
       // else: it was deleted in another tab, so there is nothing left to edit
       if (this.home) this.cloud.dirty[c.id] = Math.max(Date.now(), (this.cloud.dirty[c.id] ?? 0) + 1);
@@ -211,6 +217,22 @@ export class Drawings {
     this.undos = [...this.undos.slice(1 - HISTORY), changes];
     this.redos = [];
     return this.apply(changes, false);
+  }
+  /**
+   * Shows or hides the measurement labels of positions. It is saved like a change, but it is no step of undo: a click must neither fill the
+   * steps of the real edits nor take away what can be done again. False: not saved.
+   */
+  tag(ids: string[], on: boolean): boolean {
+    this.read();
+    const now = Date.now();
+    const some = this.list.filter((d) => ids.includes(d.id) && POSITIONS.includes(d.type) && (d.tags !== false) !== on).map((d) => d.id);
+    if (!some.length) return true;
+    this.list = this.list.map((d) => (some.includes(d.id) ? cleanLooks({ ...d, tags: on }) : d));
+    if (this.home) for (const id of some) this.cloud.dirty[id] = Math.max(now, (this.cloud.dirty[id] ?? 0) + 1);
+    const ok = this.write();
+    this.onChange();
+    if (this.home) this.onDirty();
+    return ok;
   }
   undo(): boolean {
     const c = this.undos.pop();

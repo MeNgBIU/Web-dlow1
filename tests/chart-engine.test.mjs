@@ -453,3 +453,251 @@ test("two fingers while a tool is chosen zoom the chart and draw nothing", async
     await desk();
   }
 });
+
+// ---------- the measurement labels of positions: shown and hidden by a click ----------
+/** What is really written on the chart now: the lines of labels, and the filled zones. The whole chart is painted again for it. */
+const written = () =>
+  p.ev(`new Promise((done) => { const c = CanvasRenderingContext2D.prototype; c.text0 ??= c.fillText; c.rect0 ??= c.fillRect; const words = new Map(), zones = new Set(); // one frame can paint twice
+    c.fillText = function (s, ...a) { if (/R\\/R|points/.test(s)) words.set(s + a, s); return c.text0.call(this, s, ...a); };
+    c.fillRect = function (...a) { if (/^rgba\\(.*0\\.16\\d*\\)$/.test(this.fillStyle)) zones.add(String(a)); return c.rect0.apply(this, a); };
+    engine.action("paint"); requestAnimationFrame(() => requestAnimationFrame(() => { c.fillText = c.text0; c.fillRect = c.rect0; done({ words: [...words.values()], zones: zones.size }); })); })`);
+const shows = async (n, zones, what) => assert.deepEqual(await written().then((w) => [w.words.length, w.zones]), [3 * n, 2 * zones], what);
+const tags = async () => (await list()).map((d) => d.tags !== false);
+const plain = (l) => l.map(({ tags, edited, ...d }) => d);
+/** Puts a position down and gives a place in it that is on no label and on no handle: between the entry and the target. */
+async function position(type, at) {
+  await tool(type);
+  await click(at);
+  const g = (await grips()).map(xy);
+  return { id: (await list()).at(-1).id, body: [g[0][0] + 0.8 * (g[3][0] - g[0][0]), (g[0][1] + g[1][1]) / 2], g };
+}
+const slow = () => sleep(480); // the next click is not the second of two
+
+for (const type of ["long", "short"])
+  test(`a ${type} position: a click hides its labels, the next one shows them; zones, lines and prices stay`, async () => {
+    const { id, body } = await position(type, [400, 350]);
+    const was = plain(await list());
+    await shows(1, 1, "shown after it was drawn");
+    const texts = (await written()).words;
+    await click(body);
+    assert.deepEqual(await tags(), [false]);
+    await shows(0, 1, "only the zones");
+    await slow();
+    await click(body);
+    await shows(1, 1);
+    assert.deepEqual((await written()).words, texts, "the same words again");
+    await slow();
+    await click([900, 700]);
+    assert.deepEqual(await ids(), []);
+    await click(body);
+    assert.deepEqual([await ids(), await tags()], [[id], [false]], "the click that selects it counts too");
+    assert.deepEqual(plain(await list()), was, "nothing else changed");
+    noErrors();
+  });
+
+test("labels: several positions, each for itself; a click beside, another drawing and hovering change nothing", async () => {
+  const a = await position("long", [150, 300]);
+  const b = await position("short", [480, 300]);
+  const c = await position("long", [820, 300]);
+  const other = await trend([300, 640], [500, 680]);
+  await shows(3, 3);
+  await click(b.body);
+  assert.deepEqual(await tags(), [true, false, true, true]);
+  await shows(2, 3);
+  await click([1000, 720]);
+  await click([400, 660]);
+  assert.deepEqual(await ids(), [other]);
+  assert.deepEqual(await tags(), [true, false, true, true], "clicking beside it and on another drawing");
+  for (const q of [b.body, a.body, b.g[0], [b.body[0], b.g[1][1]], c.body, b.body]) {
+    await mouse("mouseMoved", q);
+    await sleep(40);
+    await shows(2, 3, "the pointer over " + q);
+  }
+  await click(c.body);
+  await click(b.body);
+  assert.deepEqual(await tags(), [true, true, false, true]);
+  await shows(2, 3);
+  await p.ev(`(engine.select(${JSON.stringify([a.id, b.id])}), engine.action("group"))`);
+  await slow();
+  await click(a.body);
+  assert.deepEqual(await tags(), [false, true, false, true], "in a group too");
+  await click(b.body, { mod: "ctrl" });
+  assert.deepEqual(await tags(), [false, true, false, true], "Ctrl and click chooses several, nothing else");
+  noErrors();
+});
+
+test("labels: dragging, a handle, two clicks and the right button never toggle them", async () => {
+  const { id, body, g } = await position("long", [400, 350]);
+  for (const want of [true, false]) {
+    const now = async (what) => assert.deepEqual(await tags(), [want], what + (want ? ", shown" : ", hidden"));
+    const from = (await grips()).map(xy);
+    const mid = [from[0][0] + 0.8 * (from[3][0] - from[0][0]), (from[0][1] + from[1][1]) / 2];
+    const old = (await list())[0].points;
+    await drag(mid, [mid[0] + 50, mid[1] + 30]);
+    assert.notDeepEqual((await list())[0].points, old);
+    await now("moved");
+    await shows(want ? 1 : 0, 1, "after the move");
+    for (const n of [0, 1, 2, 3]) {
+      const q = xy((await grips())[n]);
+      await drag(q, n === 3 ? [q[0] + 30, q[1]] : [q[0], q[1] + (n === 1 ? -20 : n === 2 ? 20 : 5)]);
+      await now("handle " + n);
+      await slow();
+      await click(xy((await grips())[n]));
+      await now("a handle pressed and let go " + n);
+      await slow();
+    }
+    const h = (await grips()).map(xy);
+    const spot = [h[0][0] + 0.8 * (h[3][0] - h[0][0]), (h[0][1] + h[1][1]) / 2];
+    const opened = await p.ev("opened");
+    await click(spot);
+    await click(spot, { clicks: 2 });
+    await sleep(30);
+    assert.equal(await p.ev("opened"), opened + 1, "two clicks open the settings");
+    await now("two clicks");
+    await slow();
+    await click(spot, { button: "right" });
+    await now("the right button");
+    assert.equal(await p.ev("menus.at(-1)"), id);
+    await key("ArrowUp");
+    await now("an arrow key");
+    if (want) await click(spot), await slow();
+  }
+  assert.ok(g.length === 4 && body.length === 2);
+  noErrors();
+});
+
+test("labels: undo and redo go on with the real edits only; copies keep the state, then go their own way", async () => {
+  const { body } = await position("long", [300, 350]);
+  await drag(body, [body[0] + 60, body[1]]);
+  const moved = plain(await list())[0].points;
+  await p.ev('engine.action("undo")');
+  const first = plain(await list())[0].points;
+  await slow();
+  await click(body);
+  assert.deepEqual([await tags(), await p.ev("state.canRedo")], [[false], true], "the click did not take redo away");
+  await p.ev('engine.action("redo")');
+  assert.deepEqual([(await list())[0].points, await tags()], [moved, [false]]);
+  await p.ev('engine.action("undo")');
+  assert.deepEqual([(await list())[0].points, await tags()], [first, [false]]);
+  await p.ev('engine.action("duplicate")');
+  assert.deepEqual(await tags(), [false, false]);
+  await p.ev('engine.action("labels", "show")');
+  assert.deepEqual(await tags(), [false, true], "the menu changes the chosen one");
+  await p.ev('(engine.action("all"), engine.action("labels", "hide"))');
+  assert.deepEqual(await tags(), [false, false]);
+  await p.ev('(engine.action("all"), engine.action("labels", "show"))');
+  assert.deepEqual(await tags(), [true, true]);
+  noErrors();
+});
+
+test("labels: a click on a label beside the zone hides it, and a second one at the same place brings it back", async () => {
+  const { g } = await position("long", [400, 350]);
+  const label = [(g[0][0] + g[3][0]) / 2, g[1][1] - 20]; // above the target line, outside the zone
+  await click(label);
+  assert.deepEqual(await tags(), [false]);
+  await slow();
+  await click(label);
+  assert.deepEqual(await tags(), [true]);
+  await slow();
+  await click(label);
+  await click([900, 700]);
+  await click(label);
+  assert.deepEqual([await ids(), await tags()], [[], [false]], "after a click elsewhere the empty place is only the chart");
+  noErrors();
+});
+
+test("labels: a locked position answers to a click, and the chart under it can still be dragged", async () => {
+  const { id, body } = await position("short", [400, 350]);
+  await p.ev('engine.action("lock")');
+  await slow();
+  await click(body);
+  assert.deepEqual([await tags(), await ids()], [[false], [id]]);
+  await slow();
+  const [was, view] = [plain(await list()), await range()];
+  await drag(body, [body[0] + 120, body[1]]);
+  await sleep(100);
+  assert.notEqual(await range(), view, "the chart moved");
+  assert.deepEqual([plain(await list()), await tags()], [was, [false]]);
+  await slow();
+  const h = (await grips()).map(xy);
+  const spot = [h[0][0] + 0.8 * (h[3][0] - h[0][0]), (h[0][1] + h[1][1]) / 2];
+  await click(spot);
+  await click(spot, { clicks: 2 });
+  await sleep(30);
+  assert.deepEqual([await p.ev("opened"), await tags()], [1, [false]], "two clicks: only the settings");
+  noErrors();
+});
+
+test("labels are the same after a reload and on another timeframe", async () => {
+  const keep = "new Drawings({ workspace: 'guest', source: 'TEST', symbol: 'WALK' }, localStorage)";
+  await fresh(`drawings: ${keep}`);
+  const a = await position("long", [200, 300]);
+  await position("short", [700, 300]);
+  await click(a.body);
+  await shows(1, 2);
+  await p.ev("localStorage.setItem('keepme', '1')");
+  await p.ev(`make(walk(600), { tf: "M1", drawings: ${keep} })`);
+  assert.deepEqual(await tags(), [false, true], "read again from the browser");
+  await shows(1, 2);
+  for (const [tf, step] of [["M2", 120], ["M1", 60]]) {
+    await p.ev(`make(walk(${36000 / step}, ${step}), { tf: "${tf}", step: ${step}, drawings: store })`);
+    assert.deepEqual(await tags(), [false, true], tf);
+    assert.equal((await written()).words.filter((w) => /R\/R/.test(w)).length, 1, tf);
+  }
+  noErrors();
+});
+
+test("labels with a finger: a tap hides and shows them; swiping, resizing, a long press and two fingers do not", async () => {
+  await phone();
+  try {
+    for (const type of ["long", "short"]) {
+      await fresh();
+      await tool(type);
+      await touch("touchStart", [[120, 330]]);
+      await touch("touchEnd", []);
+      const middle = async () => {
+        const g = (await grips()).map(xy);
+        return [(g[0][0] + g[3][0]) / 2, (g[0][1] + g[1][1]) / 2];
+      };
+      const tap = async (q) => (await touch("touchStart", [q]), await touch("touchEnd", []), await slow());
+      assert.deepEqual(await tags(), [true]);
+      await slow();
+      await tap(await middle());
+      assert.deepEqual(await tags(), [false], type);
+      await shows(0, 1);
+      await tap([350, 640]);
+      assert.deepEqual([await ids(), await tags()], [[], [false]], "a tap beside it");
+      await tap(await p.ev("(engine.select([store.list[0].id]), 1)") && (await middle()));
+      assert.deepEqual(await tags(), [true]);
+      await shows(1, 1);
+      const m = await middle();
+      await swipe(m, [m[0] + 40, m[1] + 30]);
+      assert.deepEqual(await tags(), [true], "moved");
+      const h = xy((await grips())[1]);
+      await swipe(h, [h[0], h[1] - 30]);
+      assert.deepEqual(await tags(), [true], "resized");
+      await slow();
+      await touch("touchStart", [await middle()]);
+      await sleep(650);
+      await touch("touchEnd", []);
+      assert.deepEqual([(await p.ev("menus")).length, await tags()], [1, [true]], "a long press opens the menu");
+      const q = await middle();
+      await touch("touchStart", [q]);
+      await touch("touchStart", [q, [q[0] + 90, q[1]]]);
+      for (let i = 1; i <= 5; i++) await touch("touchMove", [q, [q[0] + 90 + 6 * i, q[1]]]), await sleep(16);
+      await touch("touchEnd", []);
+      assert.deepEqual(await tags(), [true], "two fingers");
+      await slow();
+      const z = await middle();
+      await touch("touchStart", [z]);
+      await touch("touchEnd", []);
+      await touch("touchStart", [z]);
+      await touch("touchEnd", []);
+      await sleep(30);
+      assert.deepEqual([await p.ev("opened"), await tags()], [1, [true]], "two taps open the settings");
+      noErrors();
+    }
+  } finally {
+    await desk();
+  }
+});

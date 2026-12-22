@@ -27,7 +27,7 @@ drawing is our own code, painted on the chart's own canvas through its primitive
 
 ```
 id, type, color, points: [{ t: seconds UTC, p: price }], tf (where it was made),
-text?, style?, label?, levels?, name?, group?, z?, locked?, hidden?, off?: [timeframes], at?, edited?, spot?
+text?, style?, label?, levels?, name?, group?, z?, locked?, hidden?, off?: [timeframes], at?, edited?, spot?, tags?: false
 ```
 
 - **Time and price are the truth.** Pixels are worked out again for every view, so a drawing stays at its candles on every timeframe, zoom,
@@ -37,6 +37,18 @@ text?, style?, label?, levels?, name?, group?, z?, locked?, hidden?, off?: [time
   cleaned (`cleanLooks`), so a damaged record cannot break the chart.
 - Text is stored as text and only painted on a canvas, never put into HTML.
 - Limits: 500 drawings per symbol, 2000 points per drawing, 24 levels, text of `MAX_TEXT` characters.
+
+## Labels of a Long or Short Position
+
+- A click or tap on a position shows or hides its three labels (target, entry with R/R, stop). The zones, lines and handles always stay. Each
+  position has its own state, kept in the drawing as `tags: false`; without the field the labels are shown, so older records look as before.
+- The click that selects a position counts too. A press that moves (4 px with a mouse, 8 with a finger) is a drag and never counts; nor does a press on
+  a visible handle, Ctrl+Click, a long press, the right button or a second finger. Two quick clicks open the settings and leave the labels as they were.
+- A label can lie beside the zones. A second click at the same place brings it back; after a click elsewhere that place is only the chart again.
+- The drawing menu has "Hide labels" or "Show labels" (both when several chosen positions differ). A locked position answers too. While "Lock
+  all drawings" is on, no drawing can be clicked.
+- It is saved like any change (browser and account), but it is **no step of undo**: a click neither adds a step nor empties redo, and undo and redo
+  leave the labels as they are (`Drawings.tag`).
 
 ## Ownership
 

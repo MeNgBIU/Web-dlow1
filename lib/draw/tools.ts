@@ -27,6 +27,9 @@ const LINE = { line: true, text: true, time: true, price: true, align: true } as
 const AREA = { ...LINE, fill: true } as const;
 const WORDS = { text: true, time: true, price: true } as const;
 
+/** The tools whose measurement labels a click shows or hides. */
+export const POSITIONS = ["long", "short"];
+
 export const TOOLS = {
   trend: { group: "lines", km: "Trend Line", en: "Trend Line", n: 2, can: { ...LINE, extend: true, heads: true, stats: true } },
   ray: { group: "lines", km: "កាំរស្មី (Ray)", en: "Ray", n: 2, can: { ...LINE, stats: true } },

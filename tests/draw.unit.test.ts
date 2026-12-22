@@ -7,7 +7,7 @@ import { cleanLevels, extensionPrice, LEVEL_SETS, levelPrice, levelsOf, regressi
 import { DRAWN, gripsOf, hitPart, partsOf, type Env } from "../lib/draw/parts.ts";
 import { GROUPS, least, TOOLS, TYPES } from "../lib/draw/tools.ts";
 import { cleanLooks } from "../lib/drawingStyle.ts";
-import { Drawings, usable, type Drawing, type Scope } from "../lib/drawings.ts";
+import { Drawings, received, usable, type Drawing, type Scope } from "../lib/drawings.ts";
 import { keyText, SHORTCUTS, shortcutOf } from "../lib/shortcuts.ts";
 import { cleanPrefs, DEFAULT_PREFS } from "../lib/toolPrefs.ts";
 
@@ -220,4 +220,74 @@ test("the look of the scales: only what differs is kept, and nothing can break t
   assert.deepEqual(cleanLook({ ...DEFAULT_LOOK, size: 12, log: false, last: true }), DEFAULT_LOOK);
   const look = cleanLook({ ...DEFAULT_LOOK, theme: "emerald", size: 99, log: true, last: false, top: 80, bottom: -4, vol: { up: "#ff0000", down: "x", opacity: 4 }, sky: "#112233" });
   assert.deepEqual([look.theme, look.size, look.log, look.last, look.top, look.bottom, look.vol, look.sky], ["emerald", 18, true, false, 45, 0, { up: "#ff0000", opacity: 1 }, "#112233"]);
+});
+
+// ---------- the measurement labels of a long and a short position ----------
+const words = (d: Drawing) => place(d).filter((x) => x.k === "word");
+const isWord = (x: { k: string }) => x.k === "word";
+
+test("positions: labels away means only the three labels are away; zones, lines, handles and prices stay exactly", () => {
+  for (const type of ["long", "short"]) {
+    const d = make(type);
+    const bare = cleanLooks({ ...d, tags: false });
+    assert.equal(words(d).length, 3, type);
+    assert.equal(words(bare).length, 0, type);
+    assert.deepEqual(place(bare), place(d).filter((x) => !isWord(x)), type + ": zones and lines");
+    assert.deepEqual(gripsOf(bare, anchors(bare), env), gripsOf(d, anchors(d), env), type);
+    assert.deepEqual(bare.points, d.points);
+    assert.deepEqual(place(cleanLooks({ ...bare, tags: true })), place(d), type + ": the same labels again");
+  }
+});
+
+test("an older record without the field shows its labels; the field is kept, received and never false by mistake", () => {
+  const old = make("long");
+  assert.ok(!("tags" in cleanLooks(old)));
+  for (const wrong of [true, null, 0, "false", {}]) assert.ok(!("tags" in cleanLooks({ ...old, tags: wrong as any })), String(wrong));
+  assert.equal(cleanLooks({ ...old, tags: false }).tags, false);
+  assert.equal(received(JSON.parse(JSON.stringify({ ...old, tags: false })))!.tags, false);
+  assert.ok(!("tags" in received(old)!));
+});
+
+test("labels: each position for itself, only positions, saved and there after a reload", () => {
+  const box = new Box();
+  const s = new Drawings(GOLD, box);
+  const [a, b, c] = [make("long", { id: "a" }), make("short", { id: "b" }), make("long", { id: "c" })];
+  s.change([a, b, c, line("t")]);
+  assert.ok(s.tag(["b", "t"], false));
+  const state = (x: Drawings) => x.list.map((d) => d.tags !== false);
+  assert.deepEqual(state(s), [true, false, true, true], "a trend line has no such labels");
+  assert.deepEqual(state(new Drawings(GOLD, box)), [true, false, true, true]);
+  s.tag(["a"], false);
+  s.tag(["b"], true);
+  assert.deepEqual(state(new Drawings(GOLD, box)), [false, true, true, true]);
+  assert.deepEqual(s.list.map((d) => d.points), [a, b, c, line("t")].map((d) => d.points));
+  const raw = box.getItem([...box.items.keys()][0]);
+  s.tag(["a"], false);
+  assert.equal(box.getItem([...box.items.keys()][0]), raw, "already so: nothing is written");
+});
+
+test("labels are no step of undo: the steps stay, redo is not lost, and undo leaves the labels as they are", () => {
+  const s = new Drawings(GOLD, new Box());
+  const d = make("long", { id: "a" });
+  const moved = { ...d, points: d.points.map((q) => ({ t: q.t, p: q.p + 5 })) };
+  s.change([d]);
+  s.change([moved]);
+  s.undo();
+  s.tag(["a"], false);
+  assert.ok(s.canUndo && s.canRedo, "a click takes nothing away");
+  s.redo();
+  assert.deepEqual([s.list[0].points, s.list[0].tags], [moved.points, false]);
+  s.undo();
+  assert.deepEqual([s.list[0].points, s.list[0].tags], [d.points, false]);
+  s.undo();
+  assert.equal(s.list.length, 0);
+  s.redo();
+  assert.deepEqual([s.list[0].points, s.list[0].tags], [d.points, false], "made again, still without labels");
+  s.change([]);
+  s.undo();
+  assert.equal(s.list[0].tags, false, "deleted and brought back");
+  s.tag(["a"], true);
+  s.undo();
+  s.redo();
+  assert.ok(!("tags" in s.list[0]), "shown is the same as an older record");
 });

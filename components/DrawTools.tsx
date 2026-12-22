@@ -1,11 +1,11 @@
 "use client";
 // Everything to choose a drawing tool with, and to look after the drawings: the list of a group, the library, the bar of starred tools, the
 // menu of a drawing, the list of all drawings, and the keys.
-import { ArrowDown, ArrowUp, BringToFront, ClipboardPaste, Copy, CopyPlus, Eye, EyeOff, GripVertical, Group, Layers, Lock, LockOpen, Magnet, Pencil, Redo2, RotateCcw, Search, SendToBack, Settings2, SquareCheckBig, Star, Trash2, Undo2, Ungroup, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BringToFront, Captions, CaptionsOff, ClipboardPaste, Copy, CopyPlus, Eye, EyeOff, GripVertical, Group, Layers, Lock, LockOpen, Magnet, Pencil, Redo2, RotateCcw, Search, SendToBack, Settings2, SquareCheckBig, Star, Trash2, Undo2, Ungroup, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as Keys, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { ToolState } from "@/lib/chartEngine";
 import { load, save } from "@/lib/data";
-import { GROUPS, toolOf, TOOLS, type Group as GroupId, type ToolId } from "@/lib/draw/tools";
+import { GROUPS, POSITIONS, toolOf, TOOLS, type Group as GroupId, type ToolId } from "@/lib/draw/tools";
 import type { Drawing } from "@/lib/drawings";
 import type { XY } from "@/lib/drawingStyle";
 import type { SyncState } from "@/lib/drawingSync";
@@ -332,6 +332,7 @@ export function ContextMenu({ t, at, s, act, close, settings, manager, help, poi
   const locked = some.length > 0 && some.every((d) => d.locked);
   const hidden = some.length > 0 && some.every((d) => d.hidden);
   const grouped = some.some((d) => d.group);
+  const positions = some.filter((d) => POSITIONS.includes(d.type)); // several can be mixed: then both choices are there
   const rows: Row[] = some.length
     ? [
         some.length === 1 ? { name: t("ការកំណត់…", "Settings…"), icon: <Settings2 />, do: settings } : null,
@@ -348,6 +349,8 @@ export function ContextMenu({ t, at, s, act, close, settings, manager, help, poi
         null,
         locked ? { name: t("ដោះសោ", "Unlock"), icon: <LockOpen />, do: () => act("unlock") } : { name: t("ចាក់សោ", "Lock"), icon: <Lock />, do: () => act("lock") },
         hidden ? { name: t("បង្ហាញ", "Show"), icon: <Eye />, do: () => act("show") } : { name: t("លាក់", "Hide"), icon: <EyeOff />, do: () => act("hide") },
+        ...(positions.some((d) => d.tags === false) ? [{ name: t("បង្ហាញស្លាក", "Show labels"), icon: <Captions />, do: () => act("labels", "show") }] : []),
+        ...(positions.some((d) => d.tags !== false) ? [{ name: t("លាក់ស្លាក", "Hide labels"), icon: <CaptionsOff />, do: () => act("labels", "hide") }] : []),
         { name: t("លុប", "Delete"), icon: <Trash2 />, do: () => act("delete"), keys: keysOf("delete"), off: some.every((d) => d.locked), bad: true },
       ]
     : [

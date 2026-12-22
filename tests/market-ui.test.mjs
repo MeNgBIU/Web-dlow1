@@ -1828,6 +1828,124 @@ test("several drawings at once: Ctrl+Click with a mouse, Select several with a f
   await f.close();
 });
 
+/** Writes down the labels of positions that are really painted, and their zones as [colour, x, y, width, height]. */
+const LABELS = `(() => { const c = CanvasRenderingContext2D.prototype, text = c.fillText, rect = c.fillRect; window.trade = { words: new Set(), zones: [] };
+  c.fillText = function (s) { if (/^R\\/R |points$/.test(s)) trade.words.add(s); return text.apply(this, arguments) };
+  c.fillRect = function (...a) { if (/^rgba\\(.*0\\.16\\d*\\)$/.test(this.fillStyle)) trade.zones.push([this.fillStyle, ...a]); return rect.apply(this, a) }; })()`;
+/** What is on the chart from now on. Zones and labels are painted together, so once the zones are there the labels are too, if there are any. */
+const trades = async (p, count) => {
+  await sleep(150);
+  await p.ev("trade.words.clear(), trade.zones.length = 0, 1");
+  const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+  await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0] + 30 + Math.random() * 9, y: r[1] + 60 });
+  await p.until(`new Set(trade.zones.map((z) => z[0] + Math.round(z[1]))).size >= ${2 * count}`, 20000);
+  return p.ev("({ words: [...trade.words].sort(), zones: trade.zones })");
+};
+/** A place in the zone of the position that begins at `x`, away from its handles and its labels. */
+const inside = async (p, x, count) => {
+  const [, left, top, width, height] = (await trades(p, count)).zones.findLast((z) => Math.abs(Math.min(z[1], z[1] + z[3]) - x) < 12);
+  return [left + 0.8 * width, top + height / 2];
+};
+const TAGS = `${KEPT()}.map((d) => d.tags !== false)`;
+
+test("Long and Short Position: a click hides and shows the labels, each for itself; menu, reload, timeframes, another device", { skip }, async () => {
+  const p = await native();
+  await p.s("Page.addScriptToEvaluateOnNewDocument", { source: LABELS });
+  await p.open("/?labels#chart");
+  await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+  await on(p, "M15");
+  for (const [name, x, y] of [["Long Position", 260, 240], ["Short Position", 600, 300]]) { // other prices, so no two labels read the same
+    await pick(p, name);
+    await press(p, [x, y]);
+  }
+  await p.until(`${KEPT()}.length === 2`);
+  await p.key("Escape");
+  const all = await trades(p, 2);
+  assert.equal(all.words.length, 6, all.words.join());
+  await shot(p, "p1-labels-shown");
+  const points = JSON.stringify((await drawings(p)).map((d) => d.points));
+  await press(p, await inside(p, 260, 2));
+  await p.until(`JSON.stringify(${TAGS}) === "[false,true]"`);
+  const one = await trades(p, 2);
+  assert.equal(one.words.length, 3);
+  assert.ok(one.words.every((w) => all.words.includes(w)), "the other one keeps its own words");
+  await press(p, [900, 60]); // beside both
+  assert.deepEqual(await p.ev(TAGS), [false, true]);
+  await shot(p, "p2-long-hidden");
+
+  // The menu, with the right button.
+  const menu = async (at) => {
+    const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await p.s("Input.dispatchMouseEvent", { type, x: r[0] + at[0], y: r[1] + at[1], button: "right", buttons: type === "mousePressed" ? 2 : 0, clickCount: 1 });
+    await p.until(`!!document.querySelector(".ctxmenu")`);
+    return p.ev(`[...document.querySelectorAll(".ctxmenu button")].map((b) => b.textContent.trim()).filter((x) => /labels/.test(x))`);
+  };
+  assert.deepEqual(await menu(await inside(p, 260, 2)), ["Show labels"]);
+  await shot(p, "p3-menu");
+  await p.click(".ctxmenu button", "Show labels");
+  await p.until(`JSON.stringify(${TAGS}) === "[true,true]"`);
+  assert.deepEqual((await trades(p, 2)).words, all.words);
+  assert.deepEqual(await menu(await inside(p, 600, 2)), ["Hide labels"]);
+  await p.click(".ctxmenu button", "Hide labels");
+  await p.until(`JSON.stringify(${TAGS}) === "[true,false]"`);
+
+  // Every timeframe and a reload keep it, and it is the same drawing at the same place.
+  for (const tf of ["M5", "H1", "M30", "M15"]) {
+    await on(p, tf);
+    assert.deepEqual(await p.ev(TAGS), [true, false], tf);
+    if (tf !== "M5") assert.equal((await trades(p, 2)).words.length, 3, tf);
+  }
+  await p.open("/?again#chart");
+  await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+  assert.deepEqual(await p.ev(TAGS), [true, false], "after a reload");
+  assert.equal((await trades(p, 2)).words.length, 3);
+  assert.equal(JSON.stringify((await drawings(p)).map((d) => d.points)), points);
+  await sleep(1800); // the change goes to the account about a second later
+  const q = await open(); // its own private browser, so only the account can bring the drawings
+  await q.until(`JSON.stringify(${TAGS}) === "[true,false]"`, 20000);
+  assert.deepEqual([...p.errors, ...q.errors], []);
+  await q.close();
+  await p.close();
+});
+
+test("the labels of a position on a phone: a tap hides and shows them, a long press has the choice in the menu, also in Khmer", { skip }, async () => {
+  for (const [width, height, lang, name, hide, show] of [[390, 844, "en", "Long Position", "Hide labels", "Show labels"], [360, 740, "km", TOOLS.short.km, "លាក់ស្លាក", "បង្ហាញស្លាក"]]) {
+    const p = await native({ width, height, lang });
+    await p.s("Page.addScriptToEvaluateOnNewDocument", { source: LABELS });
+    await p.open("/?labels#chart");
+    await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
+    await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const r = await p.ev(`(() => { const r = document.querySelector(".plot").getBoundingClientRect(); return [r.x, r.y] })()`);
+    const tap = async ([x, y], ms = 0) => {
+      await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r[0] + x, y: r[1] + y }] });
+      if (ms) await sleep(ms);
+      await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await sleep(500);
+    };
+    await pick(p, name);
+    await tap([70, 220]);
+    await p.until(`${KEPT()}.length === 1`);
+    assert.equal((await trades(p, 1)).words.length, 3);
+    await shot(p, `p4-phone-${width}-shown`);
+    await tap(await inside(p, 70, 1));
+    assert.deepEqual(await p.ev(TAGS), [false]);
+    assert.equal((await trades(p, 1)).words.length, 0);
+    await shot(p, `p5-phone-${width}-hidden`);
+    await tap(await inside(p, 70, 1));
+    assert.deepEqual(await p.ev(TAGS), [true]);
+    for (const [word, want] of [[hide, false], [show, true]]) {
+      await tap(await inside(p, 70, 1), 800);
+      await p.until(`!!document.querySelector(".ctxmenu")`);
+      assert.deepEqual(await p.ev(OUT(".ctxmenu")), [], "the menu fits at " + width);
+      if (!want) await shot(p, `p6-phone-${width}-menu`);
+      await p.click(".ctxmenu button", word);
+      await p.until(`${TAGS}[0] === ${want}`);
+    }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
 test("the dark theme on phone sizes: bars, the menu from the bottom, the object list and the library fit and can be read", { skip }, async () => {
   for (const [width, height, lang] of [[390, 844, "en"], [360, 740, "km"]]) {
     const p = await native({ width, height, lang, theme: "midnight" }); // the dark theme of the website

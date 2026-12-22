@@ -303,8 +303,10 @@ const position: Shape = (d, s, e, ink) => {
   const tag = (text: string, at: number, color: string): Part => ({ k: "word", text, x: (left + right) / 2, y: at, mid: true, bg: color, color: inkOn(color), size: 12 });
   const row = (p: number, way: number, pct: number, points: number) => `${fmt(p, e.digits)} · ${fmt(way, e.digits)} (${fmt(pct)}%) · ${fmt(points, 0)} points`;
   const up = target >= entry ? -15 : 15;
+  const shape = [zone(target, gain), zone(stop, loss), edge(target, gain), edge(stop, loss), edge(entry)];
+  if (d.tags === false) return shape; // a click on it hides the labels; the zones and the lines always stay
   return [
-    zone(target, gain), zone(stop, loss), edge(target, gain), edge(stop, loss), edge(entry),
+    ...shape,
     tag(row(target, r.reward, r.rewardPct, r.rewardPoints), e.y(target) + up, gain),
     tag(row(stop, r.risk, r.riskPct, r.riskPoints), e.y(stop) - up, loss),
     tag(`R/R ${r.ratio === null ? "—" : fmt(r.ratio)} · ${fmt(entry, e.digits)}`, y, hex(ink) ?? "#808080"),

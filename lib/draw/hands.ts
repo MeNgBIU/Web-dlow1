@@ -2,13 +2,13 @@
 // finished, so one drag is one step of undo and one thing to save, however many times the pointer moved.
 import type { XY } from "../drawingStyle.ts";
 import { CAN, cleanLooks, spoken } from "../drawingStyle.ts";
-import { Drawings, MAX_POINTS, newId, shownOn, type Drawing, type Point } from "../drawings.ts";
+import { Drawings, MAX_POINTS, newId, shownOn, tagged, type Drawing, type Point } from "../drawings.ts";
 import { busy, shortcutOf } from "../shortcuts.ts";
 import type { Cursor, Looks, Pull } from "../toolPrefs.ts";
 import { thin } from "./levels.ts";
 import { gripsOf, hitPart, type Part } from "./parts.ts";
 import type { Placing } from "./place.ts";
-import { PENS, toolOf, WIDE } from "./tools.ts";
+import { PENS, POSITIONS, toolOf, WIDE } from "./tools.ts";
 
 export type ToolState = {
   tool: string; // "cross": nothing is being drawn. "eraser" takes drawings away
@@ -65,13 +65,13 @@ type Setup = {
   saved: () => void; // the list has changed
   extras: HandExtras;
 };
-type Press = { h: number; origin: XY; from: Drawing[]; add: boolean; copy: boolean; id: string };
+type Press = { h: number; origin: XY; from: Drawing[]; add: boolean; copy: boolean; id: string; grip: boolean };
 
 /** What was copied, for every chart of this page. `at`: where it stood on the screen, for a chart with other prices. */
 let clip: { key: string; list: Drawing[]; at: XY[][]; times: number } | null = null;
 const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 const FINGER = 12; // a finger is less exact than a mouse
-const PLACED = ["long", "short"]; // one click puts all of its anchors down; they are dragged afterwards
+const PLACED = POSITIONS; // one click puts all of its anchors down; they are dragged afterwards
 const LONG = 500; // ms until a press that stays still opens the menu
 
 /** Closing the settings without a change is no change: nothing to undo and nothing to send. */
@@ -95,6 +95,9 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   let touch = false;
   let tap = { id: "", at: 0 }; // the drawing that was clicked last
   let twice = false;
+  let quiet: { id: string; at: XY; pointer: number } | null = null; // a press on a locked position: the chart has the pointer, but a click counts
+  let flipped = ""; // the position whose labels the click before this one changed, for a double click
+  let spot: (XY & { id: string }) | null = null; // where that click was
   let point = { at: 0, x: 0, y: 0 }; // the last point of a path, so a double click ends it
   let long: ReturnType<typeof setTimeout> | undefined;
   let looking = 0;
@@ -134,7 +137,8 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   function commit(list: Drawing[], select: string[] = [], joined = false) {
     const was = new Map(kept.list.map((d) => [d.id, d]));
     const now = Date.now();
-    after(kept.change(list.map((d) => (same(was.get(d.id), d) ? was.get(d.id)! : { ...d, edited: now })), joined), select);
+    const next = list.map((d) => (was.has(d.id) ? tagged(d, was.get(d.id)!) : d)); // the labels of a position have their own way: tag()
+    after(kept.change(next.map((d) => (same(was.get(d.id), d) ? was.get(d.id)! : { ...d, edited: now })), joined), select);
   }
   const put = (change: (d: Drawing) => Drawing, ids = picked, joined = false) => commit(kept.list.map((d) => (ids.includes(d.id) ? cleanLooks(change(d)) : d)), picked, joined);
   const top = () => (kept.list.some((d) => d.z !== undefined) ? { z: Math.max(...kept.list.map((d) => d.z ?? 0)) + 1 } : {});
@@ -146,6 +150,17 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   function copies(list: Drawing[]): Drawing[] {
     const groups = new Map<string, string>();
     return list.map(({ z, at, edited, ...d }) => ({ ...d, id: newId(), at: Date.now(), tf: extras.tf, locked: undefined, ...(d.group && { group: groups.get(d.group) ?? groups.set(d.group, newId()).get(d.group)! }) }) as Drawing).map(cleanLooks);
+  }
+  const tag = (ids: string[], on: boolean) => kept.tag(ids, on) || onStorageFail();
+  /**
+   * A click on a long or short position shows or hides its measurement labels, only its own. The second of two clicks opens the settings
+   * instead, so it takes back what the first one did.
+   */
+  function flip(d: Drawing, p: XY, second = false) {
+    if (!POSITIONS.includes(d.type) || (second && flipped !== d.id)) return;
+    flipped = second ? "" : d.id;
+    spot = { ...p, id: d.id };
+    tag([d.id], d.tags === false);
   }
   const familyOf = (d: Drawing) => (d.group ? kept.list.filter((x) => x.group === d.group && visible(x)).map((x) => x.id) : [d.id]);
   const moveBy = (d: Drawing, from: XY, to: XY): Drawing => {
@@ -160,7 +175,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     draft = null;
     next = 0;
     moving = new Map();
-    press = null;
+    press = quiet = null;
     erased = null;
     down = last = null;
     fresh = moved = twice = false;
@@ -302,6 +317,9 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
       case "show":
         put((d) => ({ ...d, hidden: name === "hide" }));
         break;
+      case "labels":
+        tag(picked, value !== "hide");
+        break;
       case "all":
         emit({ tool: "cross" }, kept.list.filter(visible).map((d) => d.id));
         break;
@@ -348,7 +366,11 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     // The handles of the selected one come first, also when another drawing lies over them.
     const mine = picked.length === 1 && byId(picked[0]);
     const first = mine && hit(p, more, [mine]);
-    return first && first.h >= 0 ? first : hit(p, more, kept.list.filter((d) => visible(d) || picked.includes(d.id)));
+    if (first && first.h >= 0) return first;
+    // A label can lie beside the zones. A click there hides it, so a second click at the same place still belongs to it and brings it back.
+    const bare = spot && dist(spot, p) <= FINGER ? byId(spot.id) : undefined;
+    if (bare?.tags === false && visible(bare) && partsFor({ ...bare, id: "spot", tags: undefined }).some((x) => x.k === "word" && hitPart(p, x, 0, geo.env()))) return { d: bare, h: -1 };
+    return hit(p, more, kept.list.filter((d) => visible(d) || picked.includes(d.id)));
   };
   const inPane = (p: XY) => p.x >= 0 && p.y >= 0 && p.x <= geo.size().w && p.y <= geo.size().h; // drawings belong to the price pane
   const aligned = (type: string) => !!CAN[type]?.align && (state.align || state.held);
@@ -444,6 +466,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     if (!e.isPrimary && e.pointerType === "touch") {
       // A second finger: the person wants to zoom. What this press had begun is taken back, and the chart gets both fingers.
       clearTimeout(long);
+      quiet = null;
       if (pointer === -1) return;
       pointer = -1;
       if (press || erased) reset();
@@ -464,6 +487,9 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
       const again = !!d && d.id === tap.id && e.timeStamp - tap.at < 450;
       twice = again && !d!.locked && !add;
       tap = { id: again ? "" : (d?.id ?? ""), at: e.timeStamp };
+      quiet = null;
+      if (!again) flipped = "";
+      if (d?.id !== spot?.id) spot = null; // a click elsewhere: where the label was is only the chart again
       if (!d) return add ? undefined : emit({}, []);
       const family = familyOf(d);
       if (touch) {
@@ -477,15 +503,20 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
       if (d.locked) {
         // It cannot be moved, so the chart under it can.
         if (add) toggle(family), stop(e);
-        else if (again) stop(e), clearTimeout(long), setTimeout(() => extras.onSettings?.());
-        else emit({}, picked.includes(d.id) ? picked : family);
+        else if (again) stop(e), clearTimeout(long), flip(d, p, true), setTimeout(() => extras.onSettings?.());
+        else {
+          emit({}, picked.includes(d.id) ? picked : family);
+          quiet = { id: d.id, at: p, pointer: e.pointerId };
+        }
         return;
       }
+      // On a handle that can be seen the person wants to change the size, also when nothing moved in the end.
+      const grip = found!.h >= 0 && picked.includes(d.id) && dist(gripsOf(d, geo.anchors(d), geo.env())[found!.h], p) < 10;
       const several = picked.includes(d.id) && picked.length > 1;
       if (!add && !picked.includes(d.id)) emit({}, family);
       const ids = add ? (picked.includes(d.id) ? picked : family) : several || !picked.length ? picked : family;
       // A handle belongs to one drawing; its body takes all the selected ones along.
-      press = { h: found!.h, origin: p, from: found!.h >= 0 ? [d] : kept.list.filter((x) => ids.includes(x.id) && !x.locked), add, copy: ctrl && found!.h === -1, id: d.id };
+      press = { h: found!.h, origin: p, from: found!.h >= 0 ? [d] : kept.list.filter((x) => ids.includes(x.id) && !x.locked), add, copy: ctrl && found!.h === -1, id: d.id, grip };
     } else if (state.tool === "eraser") {
       erased = new Set();
       wipe(p, e);
@@ -520,6 +551,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   function onMove(e: PointerEvent) {
     const p = pos(e);
     if (pointer === -1 && !draft) {
+      if (quiet?.pointer === e.pointerId && dist(p, quiet.at) > (touch ? 8 : 4)) quiet = null;
       if (long && down === null && touch) clearTimeout(long); // the finger moves the chart under a locked drawing
       if (e.pointerType === "mouse" && (state.tool === "cross" || state.tool === "eraser") && !looking)
         looking = requestAnimationFrame(() => {
@@ -542,6 +574,12 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   }
   function onUp(e: PointerEvent) {
     clearTimeout(long);
+    if (quiet?.pointer === e.pointerId) {
+      const d = byId(quiet.id);
+      if (d) flip(d, quiet.at);
+      quiet = null;
+      return;
+    }
     if (pointer !== e.pointerId) return;
     stop(e);
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
@@ -553,7 +591,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
       return;
     }
     if (press) {
-      const { add: more, copy, id, from } = press;
+      const { add: more, copy, id, from, grip, origin } = press;
       const [was, changed, open] = [moved, moving, twice && !moved];
       if (was) tap = { id: "", at: 0 };
       reset();
@@ -562,6 +600,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
         const d = byId(id);
         if (more && d) toggle(familyOf(d));
         else emit({}, d ? (open ? [id] : familyOf(d)) : []);
+        if (d && !more && (open || !grip)) flip(d, origin, open);
         if (open) extras.onSettings?.();
       } else if (copy) add(copies(from.map((d) => changed.get(d.id) ?? d)));
       else commit(kept.list.map((d) => changed.get(d.id) ?? d), from.length > 1 ? picked : familyOf(from[0]));
@@ -607,6 +646,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   }
   function onCancel() {
     clearTimeout(long);
+    quiet = null;
     if (pointer !== -1 || draft) cancel(); // the system took the pointer away: back to the normal chart
   }
 

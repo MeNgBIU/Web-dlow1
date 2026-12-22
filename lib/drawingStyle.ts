@@ -91,7 +91,7 @@ function only<T extends object>(o: T): T | undefined {
   const kept = Object.entries(o).filter(([, v]) => v !== undefined);
   return kept.length ? (Object.fromEntries(kept) as T) : undefined;
 }
-type Looks = { text?: string; style?: Style; label?: Label; levels?: Levels; locked?: boolean; hidden?: boolean; off?: string[]; name?: string; group?: string; z?: number; at?: number; edited?: number; spot?: { x: number; y: number } };
+type Looks = { text?: string; style?: Style; label?: Label; levels?: Levels; locked?: boolean; hidden?: boolean; tags?: boolean; off?: string[]; name?: string; group?: string; z?: number; at?: number; edited?: number; spot?: { x: number; y: number } };
 const short = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 
 /**
@@ -99,7 +99,7 @@ const short = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? 
  * and only looks like an unchanged one. Its id, moments, prices and colour are never touched.
  */
 export function cleanLooks<D extends Looks>(d: D): D {
-  const { text, style: s, label: l, levels: v, locked, hidden, off, name, group, z, at, edited, spot, ...rest } = d as D & { style?: any; label?: any; levels?: any };
+  const { text, style: s, label: l, levels: v, locked, hidden, tags, off, name, group, z, at, edited, spot, ...rest } = d as D & { style?: any; label?: any; levels?: any };
   const style = s && only<Style>({ width: number(s.width, 1, 40), dash: one(s.dash, ["solid", "dashed", "dotted"] as const), opacity: number(s.opacity, 0.1, 1), fill: hex(s.fill) ?? undefined, fillOpacity: number(s.fillOpacity, 0, 1), left: flag(s.left), right: flag(s.right), start: flag(s.start), end: flag(s.end), mid: flag(s.mid), shut: flag(s.shut), stats: flag(s.stats), prices: flag(s.prices), times: flag(s.times), gain: hex(s.gain) ?? undefined, loss: hex(s.loss) ?? undefined });
   const label = l && only<Label>({ color: hex(l.color) ?? undefined, size: number(l.size, 8, 48), bold: flag(l.bold), italic: flag(l.italic), h: one(l.h, ["left", "center", "right"] as const), v: one(l.v, ["top", "middle", "bottom"] as const), out: flag(l.out), turn: flag(l.turn), font: one(l.font, ["sans", "serif", "mono"] as const), bg: hex(l.bg) ?? undefined, bgOpacity: number(l.bgOpacity, 0, 1), opacity: number(l.opacity, 0.1, 1) });
   const levels = cleanLevels(v);
@@ -120,6 +120,7 @@ export function cleanLooks<D extends Looks>(d: D): D {
     ...(put && { spot: put }),
     ...(locked === true && { locked }),
     ...(hidden === true && { hidden }),
+    ...(tags === false && { tags }),
     ...(frames.length && { off: frames }),
   } as unknown as D;
 }
