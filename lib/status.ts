@@ -77,3 +77,41 @@ export type Pnl = {
   /** Months inside the range that are not completely stored yet. Their P&L is unknown, not zero. */
   missing: string[];
 };
+
+/** What the P&L page says about the connection. "ok" (the only one with a check mark) needs the server's own "synced". */
+export type SyncLook = { kind: "busy" | "ok" | "linked" | "warn" | "off"; tone: "good" | "bad" | "wait"; km: string; en: string };
+export function syncLook(status: Status | null, { offline = false, asked = false } = {}): SyncLook {
+  const text = (kind: SyncLook["kind"], tone: SyncLook["tone"], km: string, en: string): SyncLook => ({ kind, tone, km, en });
+  if (offline) return text("off", "bad", "ដាច់ការតភ្ជាប់", "Offline");
+  if (!status || status === "queued" || status === "connecting") return text("busy", "wait", "កំពុងភ្ជាប់", "Connecting");
+  if (status === "synchronizing" || (asked && (status === "synced" || status === "connected" || status === "stale"))) return text("busy", "wait", "កំពុងធ្វើសមកាលកម្ម", "Synchronizing");
+  if (status === "synced") return text("ok", "good", "បានធ្វើសមកាលកម្ម", "Synced");
+  if (status === "stale") return text("warn", "bad", "ទិន្នន័យចាស់", "Stale data");
+  if (status === "vps-offline") return text("off", "bad", "ដាច់ការតភ្ជាប់", "Offline");
+  if (status === "broker-error" || status === "unsupported-server") return text("warn", "bad", "ការភ្ជាប់បរាជ័យ", "Connection failed");
+  const s = STATUS_TEXT[status];
+  return text(status === "connected" ? "linked" : status === "reconnect" ? "warn" : "off", s.tone, s.km, s.en);
+}
+
+/** The same for the MT5 accounts page, which also tells a session that ended from one that something else ended. `offline`: this website does not answer. */
+export function accountLook(a: Pick<AccountView, "status" | "error" | "live">, offline = false): SyncLook {
+  const bad = (km: string, en: string): SyncLook => ({ kind: "warn", tone: "bad", km, en });
+  if (offline) return syncLook(a.status, { offline });
+  if (a.status === "reconnect") return a.error === "session-expired" ? bad("វគ្គបានផុតកំណត់", "Session expired") : bad("ត្រូវភ្ជាប់ម្ដងទៀត", "Reconnection required");
+  if (a.status === "broker-error") return bad("សមកាលកម្មបរាជ័យ", "Sync failed"); // MT5 itself is signed in
+  if (a.status === "unsupported-server") return bad(STATUS_TEXT[a.status].km, STATUS_TEXT[a.status].en);
+  if (a.status === "queued" && a.live) return syncLook("synchronizing"); // signed in, its turn to be read comes
+  return syncLook(a.status);
+}
+
+/** ok: verified now. wait: going on. bad: failed. old: only what was stored earlier. off: not the case, or not known. */
+export type StepState = "ok" | "wait" | "bad" | "old" | "off";
+/** The three steps of a connection. History that was read earlier never makes the sign-in look alive, and the other way round. */
+export function linkSteps(a: Pick<AccountView, "status" | "live" | "lastSync">, offline = false): { signedIn: StepState; readOnly: StepState; history: StepState } {
+  const stored: StepState = a.lastSync ? "old" : "off";
+  if (offline) return { signedIn: "off", readOnly: "off", history: stored };
+  if (a.status === "connecting") return { signedIn: "wait", readOnly: "wait", history: stored };
+  if (!a.live) return { signedIn: a.status === "vps-offline" ? "bad" : "off", readOnly: "off", history: stored };
+  const history: StepState = a.status === "synced" ? "ok" : a.status === "stale" ? "old" : a.status === "broker-error" ? "bad" : a.status === "unsupported-broker" ? stored : "wait";
+  return { signedIn: "ok", readOnly: "ok", history }; // the connector calls an account live only after it has proven read-only access
+}

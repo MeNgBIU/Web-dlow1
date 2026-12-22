@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { brokerOpen, MT5_BROKERS, mt5Broker, pickServers, type ServerRecord } from "../lib/mt5Brokers.ts";
+import { brokerOpen, loginOf, loginOk, MT5_BROKERS, mt5Broker, pickServers, serverState, type ServerRecord } from "../lib/mt5Brokers.ts";
 import { initials } from "../lib/brokers.ts";
 import { code, start } from "./fake-connector.ts";
 
@@ -193,4 +193,18 @@ test("production: one address cannot try logins through many accounts", async ()
   assert.deepEqual([first.slice(0, 30).every((r) => r === "ok"), first[30]], [true, "too-many-attempts"]);
   assert.deepEqual(tries("203.0.113.10", 1), ["ok"], "another address is not affected");
   process.env.ATC_MT5_MODE = "";
+});
+
+test("the page says about a server only what the site reported", () => {
+  const s = (support: "confirmed" | "untested", free: boolean) => ({ support, free }) as ServerRecord;
+  assert.equal(serverState(s("confirmed", true), false), "confirmed");
+  assert.equal(serverState(s("untested", true), false), "untested", "nobody has signed in there yet");
+  assert.equal(serverState(s("confirmed", false), false), "unavailable", "every place is taken");
+  assert.equal(serverState(s("confirmed", true), true), "unavailable", "not open to this member");
+});
+
+test("the MT5 number stays exactly as typed, and a wrong one is refused instead of repaired", () => {
+  assert.equal(loginOf(" 0012345 "), "0012345", "leading zeros are part of the text");
+  for (const ok of ["1234", "0012345", "123456789012"]) assert.ok(loginOk(ok), ok);
+  for (const bad of ["", "123", "1234567890123", "12 345", "12-345", "+12345", "1e5", "12345.0", "១២៣៤៥", "abc123"]) assert.equal(loginOk(loginOf(bad)), false, bad);
 });

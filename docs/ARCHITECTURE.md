@@ -35,9 +35,10 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `Chart.tsx`, `Watch.tsx` | Chart engine view, watchlist, symbol picker, TradingView widget |
 | `Dashboard.tsx`, `PnlChart.tsx`, `Upcoming.tsx` | Start page, P&L chart, next events |
 | `History.tsx`, `Analytics.tsx` | The other two tabs of the P&L Calendar |
-| `AccountsPage.tsx`, `Preferences.tsx` | MT5 accounts page, settings page |
+| `AccountsPage.tsx`, `ConnectParts.tsx`, `Preferences.tsx` | MT5 accounts page with its picture and help, settings page |
 | `Connect.tsx`, `SelfConnect.tsx` | The three MT5 connection methods, theme choice |
 | `Calendar.tsx`, `Analytics.tsx`, `Accounts.tsx` | P&L calendar, manual and MT5; status, analytics, weeks; linked accounts |
+| `AccountParts.tsx` | connected MT5 accounts page: message, status, Connection & sync, Manage dialog |
 | `News.tsx`, `EconCalendar.tsx` (with `EconDetails.tsx`, `EconParts.tsx`), `Sections.tsx` | News, economic calendar, and the page that switches between them |
 | `Parts.tsx` | Shared parts: segments, filter panel, folds, Khmer dates. Their logic is in `lib/pnlView.ts` and `lib/newsView.ts` |
 | `Lessons.tsx` (with `LessonParts.tsx`, `LessonWatch.tsx`, `LessonEditor.tsx`), `Brokers.tsx` | Academy: library, one lesson, administration (rules in `lib/academy.ts`); broker page |

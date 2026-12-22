@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { artOf, categoriesOf, topicOf } from "../lib/newsView.ts";
 import { routeOf } from "../lib/data.ts";
 import { dayCosts, dealParts, journalStats, niceScale, shortMoney } from "../lib/pnlView.ts";
+import { accountLook, linkSteps, STATUS_TEXT, syncLook, type Status } from "../lib/status.ts";
 
 test("a deal's text is split into its parts, and other text is not guessed", () => {
   assert.deepEqual(dealParts("SELL 0.1 · P 12.5 · C -0.5 · S -0.2 · F -0.05"), { side: "SELL", volume: "0.1", profit: 12.5, commission: -0.5, swap: -0.2, fee: -0.05 });
@@ -30,6 +31,34 @@ test("manual entries: win rate and profit factor", () => {
 test("short amounts for a phone's calendar cell", () => {
   const cases: [number, string][] = [[0, "0.00"], [48.05, "+48.05"], [-5.6, "-5.60"], [99.999, "+100"], [-924.3, "-924"], [999.7, "+1K"], [1302.85, "+1.3K"], [-150_000, "-150K"], [2_500_000, "+2.5M"]];
   for (const [v, text] of cases) assert.equal(shortMoney(v), text);
+});
+
+test("the connection's status: a check mark only for the server's own synced, never while something is running", () => {
+  assert.deepEqual((Object.keys(STATUS_TEXT) as Status[]).filter((s) => syncLook(s).kind === "ok"), ["synced"]);
+  assert.equal(syncLook("synced", { asked: true }).en, "Synchronizing");
+  assert.equal(syncLook("synced", { offline: true }).en, "Offline");
+  assert.equal(syncLook(null).kind, "busy");
+  const says = (s: Status) => syncLook(s).en;
+  assert.deepEqual([says("queued"), says("connecting"), says("synchronizing"), says("synced"), says("broker-error"), says("vps-offline"), says("stale")], ["Connecting", "Connecting", "Synchronizing", "Synced", "Connection failed", "Offline", "Stale data"]);
+  assert.equal(syncLook("reconnect", { asked: true }).kind, "warn", "a press on Refresh does not hide that the account needs a new sign-in");
+});
+
+test("the MT5 accounts page: a verified step only while the account is signed in, stored history never looks like a session", () => {
+  const all = Object.keys(STATUS_TEXT) as Status[];
+  const at = (status: Status, live: boolean, error: string | null = null) => ({ status, live, error, lastSync: 1 });
+  assert.deepEqual(all.filter((s) => linkSteps(at(s, true)).history === "ok"), ["synced"]);
+  for (const s of all) {
+    const ended = linkSteps(at(s, false));
+    assert.ok(![ended.signedIn, ended.readOnly, ended.history].includes("ok"), s + " without a session");
+    assert.deepEqual(linkSteps(at(s, true), true), { signedIn: "off", readOnly: "off", history: "old" }, s + " while the website does not answer");
+    assert.equal(accountLook(at(s, false), true).en, "Offline");
+  }
+  assert.equal(linkSteps({ status: "reconnect", live: false, lastSync: null }).history, "off");
+  assert.deepEqual(all.filter((s) => accountLook(at(s, true)).kind === "ok"), ["synced"]);
+  assert.equal(accountLook(at("reconnect", false, "session-expired")).en, "Session expired");
+  assert.equal(accountLook(at("reconnect", false, "replaced")).en, "Reconnection required");
+  assert.equal(accountLook(at("queued", true)).en, "Synchronizing");
+  assert.equal(accountLook(at("broker-error", true, "timeout")).en, "Sync failed");
 });
 
 test("a topic comes only from the publisher's address", () => {

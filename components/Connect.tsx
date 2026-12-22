@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { bridge, sessionOf, type Session } from "@/lib/data";
 import { THEMES, type ThemeId } from "@/lib/themes";
-import Accounts from "./Accounts";
+import { LinkedAccounts } from "./Accounts";
 import SelfConnect from "./SelfConnect";
 import { Modal, type T } from "./ui";
 
@@ -24,8 +24,8 @@ export function Connect({ t, session, reconnect, close, set }: { t: T; session: 
   );
 }
 
-/** The same contents without the dialog, for the accounts page. */
-export function ConnectForm({ t, session, reconnect, set }: { t: T; session: Session | null; reconnect?: boolean; set: (s: Session | null, keepOpen?: boolean) => void }) {
+/** The same contents without the dialog, for the accounts page. It gives `live`, to show the result itself, and `signIn` for a guest. */
+export function ConnectForm({ t, session, reconnect, set, signIn, live }: { t: T; session: Session | null; reconnect?: boolean; set: (s: Session | null, keepOpen?: boolean) => void; signIn?: () => void; live?: (s: Session) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [method, setMethod] = useState<"self" | "cloud" | "bridge">("self");
@@ -40,7 +40,7 @@ export function ConnectForm({ t, session, reconnect, set }: { t: T; session: Ses
   return (
     <>
       {session && self ? (
-        <Accounts t={t} session={session} set={set} start={reconnect ? session.id : undefined} />
+        <LinkedAccounts t={t} session={session} set={set} start={reconnect ? session.id : undefined} />
       ) : session ? (
         <>
           <p>
@@ -89,7 +89,7 @@ export function ConnectForm({ t, session, reconnect, set }: { t: T; session: Ses
             </div>
           )}
           {method === "self" ? (
-            <SelfConnect t={t} set={set} />
+            <SelfConnect t={t} set={set} signIn={signIn} live={live} />
           ) : method === "cloud" ? (
             <CloudConnect t={t} set={set} />
           ) : (

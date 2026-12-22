@@ -10,6 +10,20 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 4. `test:market-ui` "a rectangle: border, fill …" passes or fails with the minute (the invented prices follow the clock, the trend line can lie over the rectangle;
    the same on `aa605dc`). Give the test fixed places that do not cross.
 
+## Connected MT5 accounts page (2026-12-22, on 3010 since 18:55, committed, not pushed)
+
+1. Done: page, tests, pictures, docs (`MT5_CONNECTED_PAGE_REPORT.md`).
+2. **Owner:** reconnect the demo account on 3010 (the restart ended its MT5 session; its 121 trades are kept) and look at the new page there.
+3. **Owner:** look on a real iPhone, iPad and Android.
+
+## MT5 accounts page redesign (2026-12-22, on 3010 since 17:33, committed, not pushed)
+
+1. Done: page, tests, pictures, docs (`MT5_ACCOUNTS_REDESIGN_REPORT.md`).
+2. Done: commit (owner asked, 2026-12-22).
+3. **Owner:** connect the real demo account through the new page on 3010 (it was removed there on 2026-12-22 13:33, with its history; the 121 trades are in
+   `backups/angkor-backup-2026-12-22_112727-667`, and a new connection reads the history from the broker again); look on a real iPhone, iPad and Android.
+4. **Owner:** check the steps for the investor password (Help) in the Lirunex MT5 terminal.
+
 ## Economic Calendar redesign (2026-12-22, on 3010 since 11:28, committed, not pushed)
 
 1. Done: page, tests, docs (`CALENDAR_REDESIGN.md`).

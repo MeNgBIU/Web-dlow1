@@ -53,5 +53,9 @@ handover log and file dates.
 | 2026-12-21 11:45 | Chart upgrade (Task O): every test suite run on a copy; five fixes in `tests/market-ui.test.mjs` (34/34); not committed |
 | 2026-12-21 23:20 | Market News redesign after the owner's picture: two columns, featured card, categories from real words only, events panel with countdown; not committed |
 | 2026-12-22 11:35 | Economic Calendar redesign after the owner's picture: periods, time zones, filters, countdown, table, details; no new source; on 3010 since 11:28; committed 2026-12-22 |
+| 2026-12-22 14:14 | MT5 accounts page redesign after the owner's picture: open to guests, cards for Real and Demo, server list, result after connecting, account cards, help; connector and server unchanged; committed 2026-12-22 |
+| 2026-12-22 17:33 | Pilot site rebuilt and restarted with the MT5 accounts page redesign |
+| 2026-12-22 18:37 | Connected MT5 accounts page after the owner's second picture: message, cards, filters, Connection & sync, Manage dialog; form, server and sync unchanged; committed 2026-12-22 |
+| 2026-12-22 18:55 | Pilot site rebuilt and restarted with the connected MT5 accounts page |
 | 2026-12-22 19:45 | Academy redesign after the owner's picture: featured lesson, own progress, search and categories, a page for each lesson, administration; migration 8 |
 | 2026-12-22 19:45 | Pilot site rebuilt and restarted with the Academy redesign; pilot database now version 8 |

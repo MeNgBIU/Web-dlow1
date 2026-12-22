@@ -1,11 +1,11 @@
 "use client";
-import { ShieldCheck } from "lucide-react";
+import { CircleAlert, Eye, EyeOff, Info, LogIn, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mt5Post as post, sessionOf, type Session } from "@/lib/data";
 import type { AccountView } from "@/lib/status";
-import { pickServers, type AccountType, type ServerRecord } from "@/lib/mt5Brokers";
-import { TypeBadge } from "./BrokerParts";
-import { useSlide } from "./motion";
+import { loginOf, loginOk, pickServers, serverState, type AccountType, type ServerRecord } from "@/lib/mt5Brokers";
+import { Picker, TypeBadge } from "./BrokerParts";
+import { FindPassword, HowItWorks, Unfold } from "./ConnectParts";
 import { Waiting } from "./Parts";
 import { Spinner, type T } from "./ui";
 
@@ -55,20 +55,43 @@ export function selfProblem(t: T, code: string | null | undefined) {
     "history-unavailable": t("Broker មិនបានផ្ដល់ប្រវត្តិប្រតិបត្តិការនៅពេលនេះទេ។", "The broker did not return account history this time."),
     "history-incomplete": t("ប្រវត្តិមិនទាន់ទាញយកពេញលេញទេ។", "The history has not finished loading."),
     timeout: t("MT5 ឆ្លើយតបយឺតពេក។ សូមព្យាយាមម្ដងទៀត។", "MT5 took too long to answer. Please try again."),
+    network: t("មិនអាចទៅដល់គេហទំព័របានទេ។ សូមពិនិត្យអ៊ីនធឺណិតរបស់អ្នក រួចព្យាយាមម្ដងទៀត។", "The website cannot be reached. Check your internet connection and try again."),
+    "sign-in required": t("ការចូលគណនីគេហទំព័ររបស់អ្នកបានផុតកំណត់។ សូមចូលម្ដងទៀត។", "Your sign-in to the website has ended. Please sign in again."),
+    "terminal-unavailable": t("កម្មវិធី MT5 លើម៉ាស៊ីនរបស់គេហទំព័រមិនឆ្លើយតប។ សូមព្យាយាមម្ដងទៀតក្នុងពេលបន្តិច។", "MT5 on the site's server did not answer. Please try again in a little while."),
+    "worker-error": t("ម៉ាស៊ីន MT5 របស់គេហទំព័រមានបញ្ហា។ សូមព្យាយាមម្ដងទៀតក្នុងពេលបន្តិច។", "The site's MT5 server had a problem. Please try again in a little while."),
   };
   return known[code || ""] || t("មិនអាចភ្ជាប់បានទេ។ សូមព្យាយាមម្ដងទៀត។", "Unable to connect. Please try again.");
 }
 
-/** Self-hosted flow for Lirunex accounts: type, server, login and investor password. Nothing to install on the member's device. */
-export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session | null) => void; again?: AccountView }) {
+type Step = "" | "checking" | "waiting" | "connecting" | "live";
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** An answer of the website, or the code "network" when none came. */
+const answer = async (r: Promise<Response>) => {
+  const got = await r.catch(() => {
+    throw Error("network");
+  });
+  return { ok: got.ok, body: await got.json().catch(() => ({})) };
+};
+
+/**
+ * Self-hosted flow for Lirunex accounts: type, server, login and investor password. Nothing to install on the member's device.
+ * A guest sees the form, but can type nothing before signing in to the website. `live` takes over when the account is connected
+ * (the MT5 accounts page shows the result there); without it, the P&L calendar opens.
+ */
+export default function SelfConnect({ t, set, again, signIn, live }: { t: T; set: (s: Session | null, keepOpen?: boolean) => void; again?: AccountView; signIn?: () => void; live?: (s: Session) => void }) {
   const [cfg, setCfg] = useState<Config | null>(null);
+  const [silent, setSilent] = useState(false); // the website itself does not answer
   const [type, setType] = useState<AccountType>(again?.real ? "real" : "demo");
   const [server, setServer] = useState("");
-  const [step, setStep] = useState("");
-  const [error, setError] = useState("");
-  const secret = useRef<HTMLInputElement>(null);
+  const [step, setStep] = useState<Step>("");
+  const [error, setError] = useState(""); // a code of the server
+  const [wrong, setWrong] = useState<{ server?: string; login?: string; password?: string }>({});
+  const [shown, setShown] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const secret = useRef<HTMLInputElement>(null); // the password is only ever in this field, never in the state of the page
   const alive = useRef(true);
-  const types = useSlide<HTMLDivElement>(".chosen", type);
+  const working = useRef(false); // two presses can come before the button is drawn as switched off
+  const stopped = useRef(false);
 
   useEffect(() => {
     alive.current = true;
@@ -78,6 +101,7 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
       if (!alive.current) return;
+      setSilent(!j);
       if (j) setCfg(j);
       if (j && again) setServer((s) => s || (j as Config).servers.find((x) => x.server === again.server && x.type === (again.real ? "real" : "demo"))?.key || "");
       timer = setTimeout(load, 1e4);
@@ -91,182 +115,323 @@ export default function SelfConnect({ t, set, again }: { t: T; set: (s: Session 
 
   const list = cfg ? pickServers(cfg.servers, type) : [];
   const chosen = list.find((s) => s.key === server) ?? (list.length === 1 && !again ? list[0] : undefined);
+  const real = type === "real";
+  const member = !!cfg?.signedIn;
+  const locked = !!cfg?.ready && member && real && !cfg.realOpen;
+  // A password can be sent only from the site's own HTTPS address. Said before anything is typed, with the way there.
+  const elsewhere = !!cfg?.ready && member && !!cfg.address && cfg.address !== location.origin;
+  const open = !!cfg?.ready && member && !locked && !elsewhere && list.length > 0;
+
+  function choose(v: AccountType) {
+    if (v === type) return;
+    setType(v);
+    setServer("");
+    setError("");
+    setWrong({});
+    // What was typed for one kind of account is never sent to the other.
+    if (secret.current) secret.current.value = "";
+    setShown(false);
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const login = String(new FormData(e.currentTarget).get("login")).trim();
-    if (step || !chosen) return;
+    if (working.current || !open) return;
+    const login = loginOf(String(new FormData(e.currentTarget).get("login") ?? ""));
+    const bad: typeof wrong = {};
+    if (!chosen) bad.server = t("សូមជ្រើស Trading Server។", "Choose a trading server.");
+    if (!login) bad.login = t("សូមបញ្ចូលលេខគណនី MT5។", "Enter your MT5 account number.");
+    else if (!loginOk(login)) bad.login = selfProblem(t, "bad-login");
+    if (!secret.current?.value) bad.password = t("សូមបញ្ចូល Investor Password។", "Enter your investor password.");
+    setWrong(bad);
     setError("");
-    setStep(t("1/3 កំពុងពិនិត្យគណនី…", "1/3 Checking the account…"));
+    const first = bad.server ? ".pickerbutton" : bad.login ? "input[name=login]" : bad.password ? "input[data-secret]" : "";
+    if (first || !chosen) return form.current?.querySelector<HTMLElement>(first)?.focus();
+    working.current = true;
+    stopped.current = false;
+    setShown(false);
+    setStep("checking");
     try {
       // A slot is reserved first. The password leaves this field only after that, and only encrypted.
-      let r = await post("reserve", { server: chosen.key, login });
-      let slot = await r.json();
+      const reserve = () => answer(post("reserve", { server: chosen.key, login }));
+      let slot = await reserve();
       // The slot of a finished session is emptied first. That takes a few seconds.
-      for (const end = Date.now() + 9e4; slot.error === "switching" && Date.now() < end && alive.current; ) {
-        setStep(t("1/3 កំពុងរៀបចំ MT5…", "1/3 Preparing MT5…"));
-        await new Promise((res) => setTimeout(res, 2000));
-        r = await post("reserve", { server: chosen.key, login });
-        slot = await r.json();
+      for (const end = Date.now() + 9e4; slot.body.error === "switching" && Date.now() < end && alive.current && !stopped.current; ) {
+        setStep("waiting");
+        await pause(2000);
+        slot = await reserve();
       }
-      if (!r.ok) throw Error(slot.error);
-      const sealed = await seal(slot.publicKey, slot.lease, secret.current!.value);
-      secret.current!.value = "";
-      setStep(t("2/3 កំពុងចូល និងពិនិត្យថាអានតែប៉ុណ្ណោះ… អាចប្រើពេលដល់ 2 នាទី", "2/3 Signing in and checking read-only access… this can take up to 2 minutes"));
-      const c = await post("connect", { lease: slot.lease, sealed });
-      if (!c.ok) throw Error((await c.json()).error);
-      for (const end = Date.now() + 24e4; Date.now() < end && alive.current; ) {
-        await new Promise((res) => setTimeout(res, 1500));
-        const a = await fetch("/api/mt5/attempt?id=" + slot.lease, { cache: "no-store" }).catch(() => null);
+      if (stopped.current || !secret.current) {
+        if (slot.ok) await post("cancel", {}).catch(() => {});
+        throw Error("cancelled");
+      }
+      if (!slot.ok) throw Error(slot.body.error);
+      const { lease, publicKey } = slot.body;
+      const sealed = await seal(publicKey, lease, secret.current.value);
+      if (secret.current) secret.current.value = "";
+      setStep("connecting");
+      const sent = await answer(post("connect", { lease, sealed }));
+      if (!sent.ok) throw Error(stopped.current ? "cancelled" : sent.body.error);
+      // This goes on when the member opens another page meanwhile: the server finishes the sign-in, and the site then knows the account.
+      for (const end = Date.now() + 24e4; Date.now() < end; ) {
+        await pause(1500);
+        const a = await answer(fetch("/api/mt5/attempt?id=" + lease, { cache: "no-store" })).catch(() => null);
         if (!a) continue; // a phone can lose its network for a moment; the sign-in continues on the server
-        const j = await a.json();
-        if (!a.ok || j.state === "failed") throw Error(j.error);
-        if (j.state === "live" && j.connection) {
-          setStep(t("3/3 ភ្ជាប់បានហើយ។ កំពុងបើកប្រតិទិន P&L…", "3/3 Connected. Opening the P&L calendar…"));
+        if (!a.ok || a.body.state === "failed") throw Error(stopped.current ? "cancelled" : a.body.error);
+        if (a.body.state === "live" && a.body.connection) {
+          const s = sessionOf(a.body.connection);
+          if (!alive.current) return set(s, true);
+          setStep("live");
+          if (live) return live(s);
           location.hash = "calendar";
-          return set(sessionOf(j.connection));
+          return set(s);
         }
       }
       throw Error("timeout");
     } catch (x) {
-      if (alive.current) setError(selfProblem(t, (x as Error).message));
+      const code = (x as Error).message;
+      if (!alive.current) return;
+      if (code === "bad-login") setWrong({ login: selfProblem(t, code) });
+      else setError(code || "unknown");
     } finally {
+      working.current = false;
       if (secret.current) secret.current.value = "";
       if (alive.current) setStep("");
     }
   }
 
-  if (!cfg) return <Waiting t={t} rows={3} />;
-  if (!cfg.ready)
-    return (
-      <p className="hint">
-        <ShieldCheck size={19} />
-        {selfProblem(t, cfg.reason)}
+  const saying: Record<Exclude<Step, "">, [bar: number, button: string, text: string]> = {
+    checking: [1, t("កំពុងពិនិត្យ…", "Validating…"), t("1/3 កំពុងពិនិត្យគណនី…", "1/3 Checking the account…")],
+    waiting: [1, t("កំពុងរង់ចាំម៉ាស៊ីន MT5…", "Waiting for the MT5 server…"), t("1/3 ម៉ាស៊ីន MT5 កំពុងរៀបចំកន្លែង…", "1/3 The MT5 server is preparing a place…")],
+    connecting: [2, t("កំពុងភ្ជាប់…", "Connecting…"), t("2/3 កំពុងចូល និងពិនិត្យថាអានតែប៉ុណ្ណោះ… អាចប្រើពេលពីរបីនាទី", "2/3 Signing in and checking read-only access… this can take a few minutes")],
+    live: [3, t("បានភ្ជាប់", "Connected"), t("3/3 ភ្ជាប់បានហើយ។", "3/3 Connected.")],
+  };
+
+  if (!cfg)
+    return silent ? (
+      <p className="mt5note bad" role="alert">
+        <CircleAlert size={19} aria-hidden="true" />
+        {selfProblem(t, "network")}
       </p>
+    ) : (
+      <Waiting t={t} rows={5} />
     );
-  if (!cfg.signedIn)
-    return (
-      <>
-        <p>{t("សូមចូលគណនីគេហទំព័រជាមុនសិន ដើម្បីភ្ជាប់ MT5។", "Sign in to the website first to connect MT5.")}</p>
-        <a className="primary" href="/signin-with-chatgpt?return_to=%2F%23accounts">
-          {t("ចូលគណនី", "Sign in")}
-        </a>
-      </>
+
+  const states = { confirmed: t("ធ្លាប់ភ្ជាប់បាន", "Confirmed"), untested: t("មិនទាន់សាក", "Not tested yet"), unavailable: t("មិនអាចប្រើបាន", "Unavailable") };
+  const types: [AccountType, string, string][] = [
+    ["real", t("គណនីពិត", "Real Account"), t("ភ្ជាប់គណនីពិតដែលបានអនុម័ត។", "Connect an approved real account.")],
+    ["demo", t("គណនីសាកល្បង", "Demo Account"), t("ភ្ជាប់គណនី Demo សម្រាប់វិភាគ។", "Connect a demo account for analysis.")],
+  ];
+  const now = step && saying[step];
+  const field = (name: "login" | "password") => ({ "aria-invalid": !!wrong[name] || undefined, "aria-describedby": wrong[name] ? "mt5-bad-" + name : undefined });
+  const why = (name: keyof typeof wrong) =>
+    wrong[name] && (
+      <small className="neg" id={"mt5-bad-" + name} role="alert">
+        {wrong[name]}
+      </small>
     );
-  // A password can be sent only from the site's own HTTPS address. Say so before anything is typed, with the way there.
-  if (cfg.address && cfg.address !== location.origin)
-    return (
-      <>
-        <p>{selfProblem(t, "https-required")}</p>
-        <a className="primary" href={cfg.address + "/#accounts"}>
-          {t("បើកអាសយដ្ឋានផ្លូវការ", "Open the official address")}
-        </a>
-        <small>{t("អ្នកនឹងត្រូវចូលគណនីនៅទីនោះម្ដងទៀត។", "You will have to sign in again there.")}</small>
-      </>
-    );
-  const locked = type === "real" && !cfg.realOpen;
-  const real = type === "real";
+
   return (
-    <form className="cloudflow" onSubmit={submit} autoComplete="off">
+    <form className="cloudflow mt5form" ref={form} onSubmit={submit} autoComplete="off" noValidate>
       {cfg.simulated && <p className="warning flat">{t("SIMULATED — គណនី និងទិន្នន័យសាកល្បង មិនមែន Broker ពិតទេ។", "SIMULATED — test accounts and test data, not a real broker.")}</p>}
       <div className="onebroker">
         <span>
           <img src="/brokers/lirunex.webp" alt="Lirunex" width={308} height={60} />
         </span>
-        <small>MetaTrader 5 · {t("អានតែប៉ុណ្ណោះ", "Read only")}</small>
+        <small>MetaTrader 5</small>
       </div>
+      {!cfg.ready && (
+        <p className="mt5note warn" role="status">
+          <CircleAlert size={19} aria-hidden="true" />
+          {selfProblem(t, cfg.reason)}
+        </p>
+      )}
       <div className="field">
-        {t("ប្រភេទគណនី", "Account type")}
-        <div className="mode types" ref={types} role="radiogroup" aria-label={t("ប្រភេទគណនី", "Account type")}>
-          {(["real", "demo"] as const).map((v) => (
-            <button
-              type="button"
-              role="radio"
-              key={v}
-              aria-checked={type === v}
-              className={type === v ? "chosen" : ""}
-              disabled={!!step}
-              onClick={() => {
-                setType(v);
-                setServer("");
-                setError("");
-              }}
-            >
-              {v === "real" ? t("គណនីពិត", "Real Account") : t("គណនីសាកល្បង", "Demo Account")} <TypeBadge real={v === "real"} />
+        <span id="mt5-type">{t("ប្រភេទគណនី", "Account type")}</span>
+        <div
+          className="mt5types"
+          role="radiogroup"
+          aria-labelledby="mt5-type"
+          onKeyDown={(e) => {
+            if (!/^Arrow/.test(e.key) || step) return;
+            e.preventDefault();
+            const other = real ? "demo" : "real";
+            choose(other);
+            e.currentTarget.querySelector<HTMLElement>(`[data-type=${other}]`)?.focus();
+          }}
+        >
+          {types.map(([v, name, text]) => (
+            <button type="button" role="radio" key={v} data-type={v} aria-checked={type === v} tabIndex={type === v ? 0 : -1} disabled={!!step} onClick={() => choose(v)}>
+              <i aria-hidden="true" />
+              <span>
+                <b>
+                  {name} <TypeBadge real={v === "real"} />
+                </b>
+                <small>{text}</small>
+              </span>
             </button>
           ))}
         </div>
       </div>
-      {(!locked || list.length > 0) && (
+      {list.length > 0 ? (
         <div className="field">
-          Trading Server
-          {list.length ? (
-            <div className="serverlist" role="listbox" aria-label="Trading Server">
-              {list.map((s) => (
-                <button type="button" key={s.key} role="option" aria-selected={s === chosen} className={s === chosen ? "chosen" : ""} disabled={!!step} onClick={() => setServer(s.key)}>
-                  <span>
-                    {s.server} <TypeBadge real={s.type === "real"} />
-                  </span>
-                  <em>{locked ? t("មិនទាន់បើក", "Locked") : !s.free ? t("កំពុងប្រើ", "In use") : s.support === "confirmed" ? t("ធ្លាប់ភ្ជាប់បាន", "Confirmed") : t("មិនទាន់សាក", "Not tested yet")}</em>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="warning flat">
-              {real
+          Trading server
+          <Picker
+            t={t}
+            label="Trading server"
+            value={chosen?.key ?? ""}
+            empty={t("ជ្រើស Server", "Choose a server")}
+            disabled={!!step}
+            invalid={wrong.server && "mt5-bad-server"}
+            change={(v) => {
+              setServer(v);
+              setWrong((w) => ({ ...w, server: undefined }));
+            }}
+            choices={list.map((s) => ({
+              value: s.key,
+              text: s.server,
+              label: (
+                <>
+                  <span className="servername">{s.server}</span>
+                  <em className={"servertag " + serverState(s, locked)}>{states[serverState(s, locked)]}</em>
+                </>
+              ),
+            }))}
+          />
+          {why("server")}
+          {open && chosen && !chosen.free && <small>{selfProblem(t, "all-busy")}</small>}
+        </div>
+      ) : (
+        cfg.ready &&
+        !locked && (
+          <p className="mt5note">
+            <Info size={19} aria-hidden="true" />
+            {!member
+              ? t("សូមចូលគណនីគេហទំព័រ ដើម្បីដឹងថាអាចភ្ជាប់គណនីពិតបានឬទេ។", "Sign in to the website to see whether you can connect a real account.")
+              : real
                 ? t("មិនទាន់មាន Server Real របស់ Lirunex ដែលបានផ្ទៀងផ្ទាត់ និងបើកសម្រាប់គណនីអ្នកទេ។", "No verified Lirunex real server is open to you yet.")
                 : t("មិនទាន់មាន Server Demo របស់ Lirunex ដែលបានផ្ទៀងផ្ទាត់ទេ។ ម្ចាស់គេហទំព័រត្រូវបើកវាជាមុនសិន។", "There is no verified Lirunex demo server yet. The site owner has to open it first.")}
-            </p>
-          )}
-        </div>
+          </p>
+        )
+      )}
+      {cfg.pilot && cfg.enabled && (
+        <p className="mt5note">
+          <Info size={19} aria-hidden="true" />
+          {t("ក្នុងពេលសាកល្បង មានតែគណនីដែលបានអនុម័តទេដែលអាចភ្ជាប់បាន។", "Access is limited to approved accounts during the pilot.")}
+        </p>
       )}
       {locked ? (
-        <p className="warning flat">{selfProblem(t, "real-locked")}</p>
+        <p className="mt5note warn" role="status">
+          <CircleAlert size={19} aria-hidden="true" />
+          {selfProblem(t, "real-locked")}
+        </p>
       ) : (
         <>
-          {chosen?.type === "real" && (
+          {open && real && (
             <p className="warning flat">{t("REAL — នេះជាគណនីលុយពិត។ ប្រើតែ Investor Password។ Master Password អាចជួញដូរបាន។", "REAL — this is a real-money account. Use only the investor password. A master password can trade.")}</p>
           )}
-          {cfg.pilot && list.length > 0 && <small>{t("គេហទំព័រកំពុងសាកល្បង៖ មានតែគណនី MT5 ដែល Admin បានបន្ថែមទេដែលភ្ជាប់បាន។", "Test phase: only MT5 accounts that the administrator has added can connect.")}</small>}
           <label className="field">
             MT5 Login
-            <input name="login" required disabled={!list.length} inputMode="numeric" pattern="\d{4,12}" maxLength={12} autoComplete="off" placeholder={again ? t("លេខគណនី", "Account number") + " " + again.account : t("លេខគណនី MT5", "MT5 account number")} />
+            <input
+              name="login"
+              disabled={!open || !!step}
+              inputMode="numeric"
+              maxLength={32} /* longer than a number can be: a wrong one is refused, never cut to another number */
+              autoComplete="off"
+              placeholder={again ? t("លេខគណនី", "Account number") + " " + again.account : t("បញ្ចូលលេខគណនី MT5", "Enter MT5 account number")}
+              {...field("login")}
+            />
+            {why("login")}
           </label>
-          <label className="field">
-            Investor Password (read-only)
-            <input ref={secret} required disabled={!list.length} type="password" maxLength={64} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} data-1p-ignore data-lpignore="true" />
-          </label>
-          <p className="hint">
-            <ShieldCheck size={19} />
-            <span>
-              {t(
-                "ប្រើតែ Investor Password ប៉ុណ្ណោះ។ កុំបញ្ចូល Master, Trading, Client Portal ឬលេខសម្ងាត់ដកប្រាក់។ លេខនេះត្រូវបានអ៊ិនគ្រីបក្នុង Browser នេះ ផ្ញើទៅ MT5 លើម៉ាស៊ីនរបស់ម្ចាស់គេហទំព័រ ដើម្បីចូលអានប្រវត្តិម្ដងប៉ុណ្ណោះ ហើយមិនត្រូវបានរក្សាទុកទេ។ បន្ទាប់មក វគ្គនេះធ្វើបច្ចុប្បន្នភាពប្រវត្តិដោយស្វ័យប្រវត្តិរហូតដល់ 8 ម៉ោង ឬរហូតដល់អ្នកចុច «ផ្ដាច់»។",
-                "Use only the investor password. Never enter a master, trading, client portal or withdrawal password. It is encrypted in this browser, sent to MT5 on the site owner's server for this one sign-in to read your history, and is not stored. The session then updates your history by itself for up to 8 hours, or until you press Disconnect.",
-              )}
-            </span>
-          </p>
-          {step && (
+          <div className="field">
+            <label htmlFor="mt5-secret">Investor Password</label>
+            <div className="mt5secret">
+              <input
+                id="mt5-secret"
+                ref={secret}
+                data-secret=""
+                disabled={!open || !!step}
+                type={shown ? "text" : "password"}
+                maxLength={64}
+                autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                data-1p-ignore
+                data-lpignore="true"
+                placeholder={t("បញ្ចូល Investor Password", "Enter investor password")}
+                {...field("password")}
+              />
+              <button type="button" className="ic" disabled={!open || !!step} aria-pressed={shown} aria-controls="mt5-secret" aria-label={shown ? t("លាក់លេខសម្ងាត់", "Hide password") : t("បង្ហាញលេខសម្ងាត់", "Show password")} onClick={() => setShown(!shown)}>
+                {shown ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+            {why("password")}
+          </div>
+          <div className="mt5safe">
+            <ShieldCheck size={24} aria-hidden="true" />
+            <div>
+              <p>{t("ប្រើតែ Investor Password ប៉ុណ្ណោះ។ កុំបញ្ចូលលេខសម្ងាត់ជួញដូរ ឬលេខសម្ងាត់ដកប្រាក់។", "Use only your investor password. Never enter your trading or withdrawal password.")}</p>
+              <Unfold look="link" title={t("របៀបរក Investor Password របស់អ្នក", "How to find your investor password")}>
+                <FindPassword t={t} />
+              </Unfold>
+              <Unfold look="link" title={t("របៀបដែលការភ្ជាប់នេះដំណើរការ", "How this connection works")}>
+                <HowItWorks t={t} />
+              </Unfold>
+            </div>
+          </div>
+          {now && (
             <div className="step" role="status">
               {/* One bar for each step of the server. No percentage: nobody knows how long the broker takes. */}
               <div className="steps" aria-hidden="true">
                 {[1, 2, 3].map((n) => (
-                  <i key={n} className={n < +step[0] || step[0] === "3" ? "done" : n === +step[0] ? "now" : ""} />
+                  <i key={n} className={n < now[0] || now[0] === 3 ? "done" : n === now[0] ? "now" : ""} />
                 ))}
               </div>
-              <small>{step}</small>
+              <small>{now[2]}</small>
             </div>
           )}
           {error && (
-            <small className="neg" role="alert">
-              {error}
-            </small>
+            <p className={"mt5note" + (error === "cancelled" ? "" : " bad")} role="alert">
+              {error === "cancelled" ? <Info size={19} aria-hidden="true" /> : <CircleAlert size={19} aria-hidden="true" />}
+              {selfProblem(t, error)}
+            </p>
           )}
-          <button className="primary" disabled={!!step || !chosen?.free} aria-busy={!!step}>
-            {step && <Spinner />}
-            {step ? t("កំពុងភ្ជាប់…", "Connecting…") : t("ភ្ជាប់គណនី", "Connect Account")}
-          </button>
-          {step && (
-            <button type="button" className="outline" onClick={() => post("cancel", {})}>
+          {!member ? (
+            <div className="mt5guest">
+              <p>{t("គណនីគេហទំព័រ និងគណនី MT5 ជារឿងពីរផ្សេងគ្នា។ សូមចូលគណនីគេហទំព័រជាមុនសិន រួចភ្ជាប់ MT5 នៅទីនេះ។", "Your website account and your MT5 account are two different things. Sign in to the website first, then connect MT5 here.")}</p>
+              {signIn ? (
+                <button type="button" className="primary" onClick={signIn}>
+                  <LogIn size={18} /> {t("ចូលគណនីគេហទំព័រ", "Sign in to the website")}
+                </button>
+              ) : (
+                <a className="primary" href="/signin-with-chatgpt?return_to=%2F%23accounts">
+                  <LogIn size={18} /> {t("ចូលគណនីគេហទំព័រ", "Sign in to the website")}
+                </a>
+              )}
+            </div>
+          ) : elsewhere ? (
+            <div className="mt5guest">
+              <p>{selfProblem(t, "https-required")}</p>
+              <a className="primary" href={cfg.address + "/#accounts"}>
+                {t("បើកអាសយដ្ឋានផ្លូវការ", "Open the official address")}
+              </a>
+              <small>{t("អ្នកនឹងត្រូវចូលគណនីនៅទីនោះម្ដងទៀត។", "You will have to sign in again there.")}</small>
+            </div>
+          ) : (
+            <button className="primary" disabled={!!step || !open || (!!chosen && !chosen.free)} aria-busy={!!step}>
+              {step && step !== "live" && <Spinner />}
+              {now ? now[1] : t("ភ្ជាប់គណនី", "Connect Account")}
+            </button>
+          )}
+          {step && step !== "live" && (
+            <button
+              type="button"
+              className="outline"
+              onClick={() => {
+                stopped.current = true;
+                post("cancel", {}).catch(() => {});
+              }}
+            >
               {t("បោះបង់", "Cancel")}
             </button>
           )}

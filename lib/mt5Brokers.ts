@@ -61,3 +61,11 @@ export function pickServers(servers: ServerRecord[], type: AccountType, brokerId
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return servers.filter((s) => s.verified && s.type === type && (!brokerId || s.brokerId === brokerId) && words.every((w) => (s.broker + " " + s.server).toLowerCase().includes(w)));
 }
+
+/** What the page may say about a server. Nothing better than the server's own words: "confirmed" needs a real sign-in on it.
+ *  Unavailable: its accounts are not open to this member, or every MT5 place for it is taken at the moment. */
+export const serverState = (s: ServerRecord, locked: boolean): Support | "unavailable" => (locked || !s.free ? "unavailable" : s.support);
+
+/** The MT5 number is kept as text, exactly as typed: only spaces around it are dropped. The server checks the same rule again. */
+export const loginOf = (typed: string) => typed.trim();
+export const loginOk = (login: string) => /^\d{4,12}$/.test(login);

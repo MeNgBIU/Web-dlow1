@@ -47,8 +47,8 @@ const SignIn = dynamic(() => import("./SignIn"), { ssr: false });
 /** The menu item that is lit for a page. Trade history and Analytics are parts of the P&L page. */
 const homeOf = (route: Route): Route => (route === "history" || route === "analytics" ? "calendar" : route === "credits" ? "settings" : route);
 
-/** Pages about one person's own trading. Everything else is open to guests. */
-const PERSONAL: Route[] = ["calendar", "history", "analytics", "accounts"];
+/** Pages about one person's own trading. Everything else is open to guests; the page of the MT5 accounts offers the sign-in itself. */
+const PERSONAL: Route[] = ["calendar", "history", "analytics"];
 
 export default function App() {
   const [route, setRoute] = useState<Route | null>(null); // known in the browser only: it is the part after "#"
@@ -195,8 +195,16 @@ export default function App() {
     setBack(to);
     setDialog("signin");
   }
-  /** Opens a dialog. Connecting an account needs a person, so a guest is asked to sign in first. */
-  const open = (name: string) => (guest && (name === "connect" || name === "reconnect") ? askSignIn("/#accounts") : setDialog(name));
+  /** Opens a dialog. Connecting an account needs a person, so a guest is asked to sign in first. The page of the MT5 accounts
+   *  has the form already: there the button leads to it. */
+  function open(name: string) {
+    if (name !== "connect" && name !== "reconnect") return setDialog(name);
+    if (guest) return askSignIn("/#accounts");
+    const form = route === "accounts" && document.querySelector(".mt5page .mt5form");
+    if (!form) return setDialog(name);
+    closeDialog();
+    form.querySelector<HTMLElement>("input:enabled, [role=radio][aria-checked=true]")?.focus();
+  }
   const profile = (e: React.MouseEvent) => {
     if (!guest) return;
     e.preventDefault();
@@ -425,7 +433,7 @@ export default function App() {
         ) : route === "brokers" ? (
           <Brokers t={t}>{sections}</Brokers>
         ) : route === "accounts" ? (
-          <Accounts t={t} session={session} set={connected} />
+          <Accounts t={t} session={session} checked={checked} set={connected} signIn={() => askSignIn("/#accounts")} />
         ) : route === "settings" ? (
           <Preferences t={t} khmer={khmer} setLanguage={setLanguage} theme={themeKey} setTheme={chooseTheme} source={sourceName} session={session} person={person} open={setDialog} profile={profile} />
         ) : (

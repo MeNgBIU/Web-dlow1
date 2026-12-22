@@ -24,7 +24,7 @@ function copyOf(el: HTMLElement) {
     e.replaceWith(box);
   });
   for (const e of copy.querySelectorAll<HTMLInputElement>("input")) {
-    if (e.type === "password") e.value = "";
+    if (e.type === "password" || e.dataset.secret !== undefined) e.value = ""; // also a password that is being shown
     e.removeAttribute("name"); // a copied radio button would switch off the real one
   }
   return copy;

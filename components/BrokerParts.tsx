@@ -25,7 +25,7 @@ export function TypeBadge({ real }: { real: boolean }) {
 
 export type Choice = { value: string; text: string; label: ReactNode };
 /** A drop-down list whose rows can hold a logo and a badge, which a native select cannot. */
-export function Picker({ t, label, value, choices, change, search }: { t: T; label: string; value: string; choices: Choice[]; change: (value: string) => void; search?: string }) {
+export function Picker({ t, label, value, choices, change, search, empty, disabled, invalid }: { t: T; label: string; value: string; choices: Choice[]; change: (value: string) => void; search?: string; empty?: string; disabled?: boolean; invalid?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -67,8 +67,8 @@ export function Picker({ t, label, value, choices, change, search }: { t: T; lab
   const current = choices.find((c) => c.value === value);
   return (
     <div className="picker" ref={box} onKeyDown={keys}>
-      <button type="button" ref={button} className="pickerbutton" aria-haspopup="listbox" aria-expanded={open} aria-label={label + ": " + (current?.text || "")} onClick={() => (open ? close() : setOpen(true))}>
-        {current?.label}
+      <button type="button" ref={button} className="pickerbutton" aria-haspopup="listbox" aria-expanded={open} aria-label={label + ": " + (current?.text || empty || "")} aria-describedby={invalid} disabled={disabled} onClick={() => (open ? close() : setOpen(true))}>
+        {current?.label ?? (empty && <span className="pickerempty">{empty}</span>)}
         <ChevronDown size={17} />
       </button>
       {open && (

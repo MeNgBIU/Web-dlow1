@@ -76,11 +76,13 @@ test("a visitor can open every page from the menu, and the active page is marked
     await p.click(`.sidebar a[href="#${r}"]`);
     await p.until(`document.querySelector('.sidebar a[href="#${r}"]').getAttribute("aria-current") === "page"`);
     assert.equal(await p.ev(`document.querySelectorAll('.sidebar [aria-current="page"]').length`), 1, r);
-    if (["calendar", "accounts"].includes(r)) {
+    if (r === "calendar") {
       // Personal pages ask a visitor to sign in; the question can be closed.
       await p.until(`document.querySelector("dialog[open] h2")?.textContent === "Sign in or create an account"`);
       await p.key("Escape");
     }
+    // The MT5 accounts page is open to a visitor too: the sign-in is offered in the form, and nothing can be typed before it.
+    if (r === "accounts") await p.until(`document.querySelector(".mt5guest button")?.textContent.trim() === "Sign in to the website" && document.querySelector('input[name="login"]').disabled`);
     await p.until(`!document.querySelector("dialog[open]")`);
   }
   assert.deepEqual(p.errors, []);
@@ -169,17 +171,21 @@ test("the connect form: Lirunex is fixed, Real and Demo show their own servers, 
     const p = await browser.page(BASE, { cookie: owner, hash: "accounts", width, height });
     await p.until(`!!document.querySelector(".onebroker img")?.naturalWidth`);
     assert.equal(await p.ev(`document.querySelector(".onebroker img").getAttribute("src") + "|" + document.querySelector(".onebroker img").alt`), "/brokers/lirunex.webp|Lirunex");
-    const names = `[...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector("span").firstChild.textContent.trim()).sort()`;
-    await p.until(`document.querySelectorAll('[role="option"]').length === 2`);
+    const names = `[...document.querySelectorAll('.cloudflow [role="option"]')].map((o) => o.querySelector("span").textContent.trim()).sort()`;
+    await p.click(".cloudflow .pickerbutton");
+    await p.until(`document.querySelectorAll('.cloudflow [role="option"]').length === 2`);
     assert.deepEqual(await p.ev(names), ["SIM-Lirunex-Demo", "SIM-Lirunex-Demo2"]);
+    await p.key("Escape");
     await p.click('[role="radio"]', "Real");
-    await p.until(`document.querySelectorAll('[role="option"]').length === 1`);
+    await p.click(".cloudflow .pickerbutton");
+    await p.until(`document.querySelectorAll('.cloudflow [role="option"]').length === 1`);
     assert.deepEqual(await p.ev(names), ["SIM-Lirunex-Real"]);
+    await p.key("Escape");
     assert.equal(await p.ev(`!!document.querySelector('input[name="login"], input[type="password"]')`), false, "real accounts stay locked");
     await p.click('[role="radio"]', "Demo");
     const page = await p.ev(`document.querySelector(".accountpage").innerText`);
     assert.doesNotMatch(page, /Exness|XM|IC Markets|CXM|Pepperstone|FP Markets|Windows Bridge/);
-    assert.equal(await p.ev(`document.querySelectorAll(".accountpage .picker, .accountpage .ways").length`), 0, "no Broker dropdown");
+    assert.deepEqual(await p.ev(`[...document.querySelectorAll(".accountpage .pickerbutton")].map((b) => b.getAttribute("aria-label").split(":")[0]).concat([...document.querySelectorAll(".accountpage .ways")].map(() => "ways"))`), ["Trading server"], "one list, and it is not a Broker list");
     assert.ok(await p.ev(`document.documentElement.scrollWidth <= innerWidth`), width + " px: nothing sticks out");
     assert.deepEqual(p.errors, []);
     await p.close();
@@ -189,14 +195,16 @@ test("the connect form: Lirunex is fixed, Real and Demo show their own servers, 
 test("connect a simulated MT5 account in the form, then read its P&L", { skip }, async () => {
   const p = await browser.page(BASE, { cookie: owner, hash: "accounts" });
   await p.click('[role="radio"]', "Demo");
-  await p.until(`document.querySelectorAll('[role="option"]').length === 2`);
-  assert.deepEqual(await p.ev(`[...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector("span").firstChild.textContent.trim()).sort()`), ["SIM-Lirunex-Demo", "SIM-Lirunex-Demo2"]);
+  await p.click(".cloudflow .pickerbutton");
   await p.click('[role="option"]', "SIM-Lirunex-Demo2");
   await p.type('input[name="login"]', "5550001");
   await p.type('input[type="password"]', "sim-investor-B");
   // While it connects: bars for the steps of the server, and no field that looks wrong (the password is emptied on purpose).
   await p.ev(`(() => { window.steps = new Set(); window.reds = 0; const e = document.createElement("i"); e.style.color = "var(--down)"; document.querySelector(".app").append(e); const red = getComputedStyle(e).color; e.remove(); (function look() { const b = document.querySelectorAll(".steps i"); if (b.length) steps.add([...b].map((x) => x.className || "-").join(" ")); document.querySelectorAll(".cloudflow input").forEach((x) => getComputedStyle(x).borderTopColor === red && reds++); requestAnimationFrame(look) })() })()`);
   await p.click("button", "Connect Account");
+  // The page says what the server reported; the calendar opens when the member asks for it.
+  await p.until(`/Investor access confirmed/.test(document.querySelector(".syncpanel")?.innerText)`);
+  await p.click(".linkedaccount button", "View P&L calendar");
   await at(p, "calendar");
   const steps = await p.ev("[...steps]");
   assert.ok(steps.length && steps.every((x) => ["now - -", "done now -", "done done done"].includes(x)), "" + steps);

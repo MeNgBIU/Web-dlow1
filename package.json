@@ -11,6 +11,7 @@
     "test:api": "node --test --test-concurrency=1 tests/api.test.mjs tests/phase2.test.mjs tests/accounts.test.mjs tests/academy.test.mjs",
     "test:ui": "node --test tests/ui.test.mjs",
     "test:econ-ui": "node --test tests/econ-ui.test.mjs",
+    "test:accounts-ui": "node --test tests/accounts-ui.test.mjs",
     "test:academy-ui": "node --test tests/academy-ui.test.mjs",
     "test:market": "mt5-connector\\.venv\\Scripts\\python -m unittest discover -s market-data/tests -t market-data && node --test tests/market-server.test.mjs",
     "test:market-ui": "node --test tests/market-ui.test.mjs",

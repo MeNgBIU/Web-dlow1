@@ -1,115 +1,214 @@
 "use client";
-import { Check, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CalendarDays, Plus, RefreshCw, Settings } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { mt5Post, sessionOf, type Session } from "@/lib/data";
+import { mt5Broker } from "@/lib/mt5Brokers";
 import type { AccountView } from "@/lib/status";
-import { clock, StatusPill } from "./Analytics";
-import { BrokerLogo, TypeBadge } from "./BrokerParts";
-import SelfConnect from "./SelfConnect";
+import { AccountName, AccountNote, AccountPill, ManageAccount, Problem, when, type Action } from "./AccountParts";
+import { RefreshButton } from "./Analytics";
+import SelfConnect, { selfProblem } from "./SelfConnect";
 import { Waiting } from "./Parts";
 import { Spinner, type T } from "./ui";
 
-/** The member's linked MT5 accounts: switch, reconnect, disconnect, delete, add another. */
-export default function Accounts({ t, session, set, start }: { t: T; session: Session; set: (s: Session | null, keepOpen?: boolean) => void; start?: string }) {
-  const [list, setList] = useState<AccountView[] | null>(null);
-  const [form, setForm] = useState<AccountView | "new" | null>(null);
-  const [asking, setAsking] = useState("");
-  const [error, setError] = useState("");
-  const [doing, setDoing] = useState(""); // "delete <id>": the server has not answered yet, so nothing can be pressed twice
+type SetSession = (s: Session | null, keepOpen?: boolean) => void;
+/** The server takes no more than this (MAX_ACCOUNTS in lib/server/mt5host.ts). It checks the number itself. */
+const MOST = 10;
+export const mayAdd = (list: AccountView[] | null) => !!list && list.filter((a) => a.status !== "unsupported-broker").length < MOST;
 
-  async function load() {
+/** The member's linked accounts, asked for again every few seconds, faster while one is being read. Null: no answer yet. */
+export function useAccounts(on: boolean) {
+  const [list, setList] = useState<AccountView[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const alive = useRef(true);
+  const load = useCallback(async () => {
     const j = await fetch("/api/mt5/accounts", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
-    if (j) setList(j.accounts);
+    if (alive.current) {
+      setFailed(!j);
+      if (j) setList(j.accounts);
+    }
     return (j?.accounts as AccountView[]) || null;
-  }
+  }, []);
+  const reading = !!list?.some((a) => a.status === "queued" || a.status === "synchronizing" || a.status === "connecting" || (a.live && a.status === "connected"));
   useEffect(() => {
-    load().then((l) => start && setForm(l?.find((a) => a.id === start) || null));
-    const timer = setInterval(load, 5000);
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+  useEffect(() => {
+    if (!on) return;
+    load();
+    const timer = setInterval(load, reading ? 1500 : 5000);
     return () => clearInterval(timer);
-  }, [start]);
+  }, [on, reading, load]);
+  return { list, failed, load };
+}
 
-  async function act(action: string, a: AccountView) {
-    if (doing) return;
-    setError("");
-    setDoing(action + " " + a.id);
-    const r = await mt5Post(action, { account: a.id }).catch(() => null);
-    setDoing("");
-    if (!r?.ok) return setError(t("មិនអាចធ្វើបាន។ សូមព្យាយាមម្ដងទៀត។", "That did not work. Please try again."));
-    setAsking("");
-    window.dispatchEvent(new Event("atc:accounts")); // the calendar behind this dialog shows the new status at once
-    const left = await load();
-    if (action === "choose") set(sessionOf(a));
-    if (action === "delete" && a.id === session.id) set(left?.[0] ? sessionOf(left[0]) : null, true);
+/**
+ * The linked accounts as cards. Each has its own status, its own buttons and its own waiting: nothing one of them does shows on another.
+ * `picked`: whose steps the panel beside the list shows (only on the page, and only with more than one).
+ */
+export function AccountCards({
+  t,
+  session,
+  set,
+  list,
+  failed,
+  load,
+  reconnect,
+  picked,
+  pick,
+}: {
+  t: T;
+  session: Session | null;
+  set: SetSession;
+  list: AccountView[] | null;
+  failed: boolean;
+  load: () => Promise<AccountView[] | null>;
+  reconnect: (a: AccountView) => void;
+  picked?: string;
+  pick?: (id: string) => void;
+}) {
+  const [managed, setManaged] = useState(""); // whose Manage dialog is open
+  const [problem, setProblem] = useState({ id: "", text: "" });
+  const [doing, setDoing] = useState<Record<string, Action | undefined>>({}); // what the server has not answered yet, for each account
+  const [cool, setCool] = useState<Record<string, number>>({}); // when each account may be refreshed again
+  const now = useRef(session);
+  now.current = session;
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+  const choosing = Object.values(doing).includes("choose");
+  const running = useRef(new Map<string, Action>()); // the same as `doing`, known at once: two presses in one moment send one request
+
+  async function act(action: Action, a: AccountView) {
+    if (running.current.has(a.id) || [...running.current.values()].includes("choose")) return false;
+    running.current.set(a.id, action);
+    setProblem({ id: "", text: "" });
+    setDoing((d) => ({ ...d, [a.id]: action }));
+    const r = await mt5Post(action, { account: a.id, ...(action === "refresh" ? { month: "" } : {}) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    running.current.delete(a.id);
+    setDoing((d) => ({ ...d, [a.id]: undefined }));
+    if (!r?.ok) {
+      if (r?.status === 404) load(); // removed somewhere else in the meantime
+      const text = !r ? selfProblem(t, "network") : r.status === 401 ? selfProblem(t, "sign-in required") : t("មិនអាចធ្វើបាន។ សូមព្យាយាមម្ដងទៀត។", "That did not work. Please try again.");
+      setProblem({ id: a.id, text });
+      return false;
+    }
+    if (action === "refresh") setCool((all) => ({ ...all, [a.id]: Date.now() + (j?.wait || 30) * 1000 }));
+    window.dispatchEvent(new Event("atc:accounts")); // the calendar behind a dialog shows the new status at once
+    if (action === "choose") {
+      // The server has stored the choice. The session goes first, so the calendar never opens with the account from before.
+      set(sessionOf(a), !alive.current);
+      if (alive.current) location.hash = "calendar"; // not when the member has gone to another page in the meantime
+      return true;
+    }
+    const left = (await load()) ?? list?.filter((x) => x.id !== a.id);
+    if (action === "delete" && a.id === now.current?.id) set(left?.[0] ? sessionOf(left[0]) : null, true);
+    return true;
   }
 
+  if (!list) return failed ? <Problem text={selfProblem(t, "network")} /> : <Waiting t={t} rows={3} />;
+  const open = list.find((a) => a.id === managed);
+  const mayReconnect = (a: AccountView) => a.provider === "self-hosted" && !a.live && a.status !== "connecting" && !a.status.startsWith("unsupported-");
+  const waits = (a: AccountView) => doing[a.id] === "refresh" || a.status === "queued" || a.status === "synchronizing";
+  return (
+    <>
+      {failed && <Problem text={selfProblem(t, "network") + " " + t("ខាងក្រោមជាស្ថានភាពដែលបានទទួលចុងក្រោយ។", "Below is what was received last.")} />}
+      {list.map((a) => (
+        <article
+          className={"linkedaccount" + (picked === a.id ? " picked" : "")}
+          key={a.id}
+          data-account={a.id}
+          aria-label={`${mt5Broker(a.broker).name} ${a.account} ${a.real ? "REAL" : "DEMO"}`}
+          onClick={pick && (() => pick(a.id))}
+        >
+          <AccountName t={t} account={a}>
+            <AccountPill t={t} account={a} offline={failed} />
+          </AccountName>
+          <dl>
+            <div>
+              <dt>Trading server</dt>
+              <dd>{a.server}</dd>
+            </div>
+            <div>
+              <dt>{t("សមកាលកម្មជោគជ័យចុងក្រោយ", "Last successful sync")}</dt>
+              <dd>{when(a.lastSync)}</dd>
+            </div>
+            <div>
+              <dt>{t("សមកាលកម្មបន្ទាប់", "Next sync")}</dt>
+              <dd>{when(a.nextSync)}</dd>
+            </div>
+          </dl>
+          <AccountNote t={t} account={a} offline={failed} />
+          <div className="accountacts">
+            <button className="primary" disabled={!!doing[a.id] || choosing} aria-busy={doing[a.id] === "choose"} onClick={() => act("choose", a)}>
+              {doing[a.id] === "choose" ? <Spinner /> : <CalendarDays size={18} aria-hidden="true" />}
+              {t("មើលប្រតិទិន P&L", "View P&L calendar")}
+            </button>
+            {a.live && a.provider === "self-hosted" && <RefreshButton t={t} busy={waits(a)} until={cool[a.id] || 0} refresh={() => act("refresh", a)} />}
+            {mayReconnect(a) && (
+              <button className="outline" disabled={!!doing[a.id]} onClick={() => reconnect(a)}>
+                <RefreshCw size={17} aria-hidden="true" />
+                {t("ភ្ជាប់ម្ដងទៀត", "Reconnect")}
+              </button>
+            )}
+            <button className="outline manage" aria-haspopup="dialog" onClick={() => setManaged(a.id)}>
+              <Settings size={17} aria-hidden="true" />
+              {t("គ្រប់គ្រងគណនី", "Manage account")}
+            </button>
+          </div>
+          {problem.id === a.id && !open && <Problem text={problem.text} />}
+        </article>
+      ))}
+      {open && (
+        <ManageAccount
+          key={open.id}
+          t={t}
+          account={open}
+          offline={failed}
+          doing={doing[open.id]}
+          reading={waits(open)}
+          until={cool[open.id] || 0}
+          problem={problem.id === open.id ? problem.text : ""}
+          act={act}
+          reconnect={
+            mayReconnect(open)
+              ? () => {
+                  setManaged("");
+                  reconnect(open);
+                }
+              : undefined
+          }
+          close={() => setManaged("")}
+        />
+      )}
+    </>
+  );
+}
+
+/** The linked accounts inside a dialog. `start`: the account to reconnect at once. */
+export function LinkedAccounts({ t, session, set, start }: { t: T; session: Session; set: SetSession; start?: string }) {
+  const { list, failed, load } = useAccounts(true);
+  const [form, setForm] = useState<AccountView | "new" | null>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!list || started.current) return;
+    started.current = true;
+    if (start) setForm(list.find((a) => a.id === start) ?? null);
+  }, [list, start]);
   if (form) return <SelfConnect t={t} set={set} again={form === "new" ? undefined : form} />;
   return (
     <>
-      {!list && <Waiting t={t} rows={2} />}
-      {list?.map((a) => (
-        <div className="linkedaccount" key={a.id}>
-          <button className="option" aria-pressed={a.id === session.id} aria-busy={doing === "choose " + a.id} onClick={() => act("choose", a)}>
-            <BrokerLogo name={a.broker} />
-            <span>
-              <b className="accountname">
-                {a.broker} <TypeBadge real={a.real} /> {a.simulated && <b className="neg">SIMULATED</b>}
-              </b>
-              <small>{a.server}</small>
-              <small>
-                {a.account} · {a.currency}
-              </small>
-              <small>
-                {t("សមកាលកម្មចុងក្រោយ", "Last sync")}: {a.lastSync ? clock(a.lastSync) + " · UTC+7" : "—"}
-              </small>
-              <StatusPill t={t} account={a} />
-            </span>
-            {doing === "choose " + a.id ? <Spinner /> : a.id === session.id && <Check size={18} />}
-          </button>
-          {asking === a.id ? (
-            <p className="warning flat">
-              {t("លុបគណនីនេះ និងប្រវត្តិដែលបានរក្សាទុកទាំងអស់ពីគេហទំព័រ? គណនីនៅ Broker មិនប៉ះពាល់ទេ។", "Delete this account and all of its stored history from the website? The account at the broker is not affected.")}
-              <span className="actions">
-                <button className="outline neg" disabled={!!doing} aria-busy={doing === "delete " + a.id} onClick={() => act("delete", a)}>
-                  {doing === "delete " + a.id && <Spinner />}
-                  {t("លុប", "Delete")}
-                </button>
-                <button className="outline" disabled={!!doing} onClick={() => setAsking("")}>
-                  {t("ទេ", "Keep")}
-                </button>
-              </span>
-            </p>
-          ) : (
-            <div className="actions">
-              {a.live
-                ? a.provider === "self-hosted" && (
-                    <button className="outline" disabled={!!doing} aria-busy={doing === "disconnect " + a.id} onClick={() => act("disconnect", a)}>
-                      {doing === "disconnect " + a.id && <Spinner />}
-                      {t("ផ្ដាច់", "Disconnect")}
-                    </button>
-                  )
-                : !a.status.startsWith("unsupported-") && (
-                    <button className="outline" onClick={() => setForm(a)}>
-                      {t("ភ្ជាប់ម្ដងទៀត", "Reconnect")}
-                    </button>
-                  )}
-              <button className="outline" onClick={() => setAsking(a.id)}>
-                <Trash2 size={15} /> {t("លុប", "Delete")}
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
-      {error && (
-        <small className="neg" role="alert">
-          {error}
-        </small>
+      <AccountCards t={t} session={session} set={set} list={list} failed={failed} load={load} reconnect={setForm} />
+      {mayAdd(list) && (
+        <button className="outline" onClick={() => setForm("new")}>
+          <Plus size={17} /> {t("បន្ថែមគណនី MT5", "Add an MT5 account")}
+        </button>
       )}
-      <button className="primary" onClick={() => setForm("new")}>
-        <Plus size={17} /> {t("បន្ថែមគណនី MT5", "Add an MT5 account")}
-      </button>
-      <small>{t("ផ្ដាច់ = បញ្ចប់ការភ្ជាប់ តែរក្សាប្រវត្តិ។ លុប = លុបប្រវត្តិដែរ។", "Disconnect ends the session and keeps the history. Delete removes the history too.")}</small>
     </>
   );
 }

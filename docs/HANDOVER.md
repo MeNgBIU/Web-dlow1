@@ -32,6 +32,56 @@ Details: `ACADEMY_REDESIGN_REPORT.md`.
   tab; a link other than a YouTube video accepted; migration 8 losing or changing a lesson; "completed" shown when saving failed; CSS that reaches other
   pages; missing Khmer; contrast.
 
+## 2026-12-22 18:37: connected MT5 accounts page (owner's second reference picture)
+
+**ON 3010 since 2026-12-22 18:55 (owner: "ដាក់លើ 3010"), committed 2026-12-22 (owner: "commit ទំព័រគណនី MT5"), not pushed.** Backup `backups/angkor-backup-2026-12-22_185415-730` of the PILOT database checked undamaged; only the
+3010 window stopped (3020 kept running); build PASS from the same files as the tested copies; started by the task "Dlowfinancial pilot"; mode PILOT; all table counts
+unchanged; connector online with a free place. Seen as a guest: 11 views, no page errors. NOT seen there: a signed-in member on the connected page.
+Restarting ended the open MT5 session of the real Lirunex demo account (last sync 18:26, 121 trades kept): the owner has to reconnect with the investor password.
+ Branch `ict-liquidity-fvg`; the uncommitted ICT and P&L work was kept.
+Details: `MT5_CONNECTED_PAGE_REPORT.md`.
+- After connecting: one heading, green message that can be closed, account cards with filters All / Real / Demo, panel "Connection & sync" for the chosen account,
+  Manage account as a dialog (sheet on a phone). Remove says that the history is deleted too and needs a tick.
+- View P&L calendar opens the calendar only after the server has stored the choice. Two Refresh presses in one moment send one request.
+- The form for the first connection, server, API, connector, sync and database: no file changed. No new package.
+- Files: `components/{AccountParts,Accounts,AccountsPage,ConnectParts,Analytics}.tsx`, `lib/status.ts`, `app/mt5.css`,
+  `tests/{accounts-ui,ui,pnl-ui}.test.mjs`, `tests/views.unit.test.ts`, docs, `docs/screenshots/mt5-connected-redesign/`.
+- Tests on copies: tsc, build PASS; `npm test` 216/216; `test:api` 31/31; `test:mt5` 29 + 27/27; `test:accounts-ui` 15/15; `test:ui` 28/28;
+  `test:pnl-ui` 9/9 (one size check failed once in the run before); `test:econ-ui` 7/7; `test:market-ui` 42/43 (FIXTURE) in four parts at the same time; "angle alignment with a finger" timed out there and then passed 3 of 3 alone. MT5 parts SIMULATED. No linter.
+- NOT TESTED: a real MT5 account; physical phones; Safari and Firefox.
+- One commit holds this page and the page of 14:14, without the P&L, ICT and Academy work that was in the same files. That state was built and tested alone:
+  on top of the Academy commit `77e632f`: tsc, build PASS; `npm test` 210/210; `test:api` 39/39; `test:mt5` 29 + 27/27 and `test:accounts-ui` 15/15 (SIMULATED);
+  `test:academy-ui` 11/11; `test:ui` 28/28; `test:econ-ui` 7/7; `test:market-ui` 42/42 (FIXTURE), in two parts.
+  `StatusPill` in `Analytics.tsx` and the tests of `pnl-ui` stay with the P&L work: the committed P&L page still uses the first.
+- Codex review prompt: review the connected page against `AGENTS.md` and `docs/MT5_CONNECTED_PAGE_REPORT.md`. Look for: a check mark or "connected"
+  that the server did not report; figures, buttons or waiting of one account shown on another; the calendar opening with the wrong account; Remove possible
+  without the tick; a second request from one press; the old session kept after Remove; CSS that reaches other pages; missing Khmer; contrast.
+
+## 2026-12-22 14:14: MT5 accounts page redesign (owner's reference picture)
+
+**ON 3010 since 2026-12-22 17:33 (owner: "Put it on 3010"), committed 2026-12-22, not pushed.** Backup `backups/angkor-backup-2026-12-22_173226-154` of the PILOT database checked undamaged; only the 3010 window
+stopped (3020 kept running); build PASS in the project folder from the same files as the tested copies; started by the task "Dlowfinancial pilot"; mode PILOT;
+all table counts unchanged; connector online again. Seen there as a guest: the new page (desktop, phone in Khmer, midnight), eight other pages, live chart, no page errors.
+NOT seen there: a signed-in member or a real account.
+- Found while backing up: `backups/angkor-backup-2026-12-22_132911-549` (P&L deploy, 13:29) holds `data/angkor.db`, NOT the pilot's data. For the pilot set
+  `ATC_DB_FILE=data/mt5-pilot/site.db` and `ATC_MT5_PILOTS_FILE=data/mt5-pilot/pilots.json` before `npm run backup`, then look at the counts.
+- The linked demo account was removed on 3010 by a signed-in member at 13:33 (audit log), so its 121 trades are gone there; the 11:27 backup has them.
+ Branch `ict-liquidity-fvg`; the uncommitted ICT and P&L work was kept. Details: `MT5_ACCOUNTS_REDESIGN_REPORT.md`.
+- New layout (form about 60 %, picture and help 40 %), Real and Demo as cards, server list, clear states and errors, result after connecting, cards of the
+  linked accounts with confirmations, help in Khmer and English. A guest may open the page; a dialog covered it before. The server still refuses every guest.
+- Fixed: Cancel said "took too long"; a shown password could stay in the fading copy of a dialog.
+- No file of the server, the API, the connector or the market data changed. No new package.
+- Files: `components/{SelfConnect,Accounts,AccountsPage,ConnectParts,Connect,BrokerParts,App}.tsx`, `components/motion.ts`, `lib/mt5Brokers.ts`,
+  `app/{mt5.css,layout.tsx}`, `package.json` (`test:accounts-ui`), `tests/{accounts-ui,ui,pnl-ui,market-ui}.test.mjs`, `tests/mt5-brokers.unit.test.ts`, docs,
+  `docs/screenshots/mt5-accounts-redesign/`. `App.tsx`, `layout.tsx`, `package.json`, `ui`, `pnl-ui` and `market-ui` tests also hold the uncommitted P&L or ICT work.
+- Tests on copies: tsc, build PASS; `npm test` 215/215; `test:api` 31/31; `test:mt5` 29 + 27/27; `test:accounts-ui` 12/12; `test:ui` 28/28;
+  `test:pnl-ui` 9/9; `test:econ-ui` 7/7; `test:market-ui` 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time). MT5 parts SIMULATED. No linter.
+- NOT TESTED: a real MT5 account on the new page; physical phones; Safari and Firefox.
+- Codex review prompt: review the MT5 accounts page against `AGENTS.md` and `docs/MT5_ACCOUNTS_REDESIGN_REPORT.md`. Look for: a password in state,
+  storage, a log, an address or a request that is not encrypted; a real server shown to somebody who may not use it; a state or check mark the
+  server did not report; two sign-ins from one press; a guest or another member getting data; Remove or Disconnect without a second yes; an
+  explanation that the connector does not keep; CSS that reaches other pages; missing Khmer; contrast in midnight and emerald.
+
 ## 2026-12-22 11:35: Economic Calendar redesign (owner's reference picture)
 
 **On 3010 since 11:28** (owner: "Put it on 3010"). **Committed 2026-12-22 (owner asked), not pushed.** Backup `backups/angkor-backup-2026-12-22_112727-667` checked undamaged; only the

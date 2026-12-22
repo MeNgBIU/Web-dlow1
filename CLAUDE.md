@@ -24,5 +24,9 @@
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.
 - Economic Calendar: `docs/CALENDAR_REDESIGN.md`. Rules in `lib/econView.ts`, looks in `app/econ.css`, browser test `npm run test:econ-ui` (FIXTURE). Never show a figure,
   forecast, description or currency that a connected source does not give.
+- MT5 accounts page: `docs/MT5_ACCOUNTS_REDESIGN_REPORT.md`. Looks in `app/mt5.css`, form `components/SelfConnect.tsx`, browser test `npm run test:accounts-ui`
+  (SIMULATED). The password lives only in its input with `data-secret`: never in state, storage, a log or a picture. Say only what the server reported.
+- Connected accounts (same page, after connecting): `docs/MT5_CONNECTED_PAGE_REPORT.md`. Parts in `components/AccountParts.tsx`, words and check marks in `lib/status.ts`
+  (`accountLook`, `linkSteps`). A green check only for what is true now; stored history is not a live MT5 session. Remove deletes the imported history: keep its warning and tick.
 - Academy: `docs/ACADEMY_REDESIGN_REPORT.md`. Rules in `lib/academy.ts`, looks in `app/academy.css`, browser test `npm run test:academy-ui` (FIXTURE lessons).
   Never publish a lesson, duration or view count that is not real. Progress belongs to one website account and never needs MT5.
