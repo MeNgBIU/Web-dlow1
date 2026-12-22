@@ -131,5 +131,5 @@ export async function launch() {
       rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch {} // Windows can hold a profile file a little longer; it is in the temporary folder
   };
-  return { page, close };
+  return { page, close, send };
 }

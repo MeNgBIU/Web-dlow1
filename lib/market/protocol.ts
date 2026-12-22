@@ -21,6 +21,7 @@ export type MarketStatus = {
   source: MarketSource | null;
   symbols: MarketSymbol[];
   timeframes?: Tf[]; // what the bridge reads; a market data server before this version does not say it
+  channels?: number; // so many charts can share one connection; a server that does not say it has room for one
   quotes: Record<string, Tick>;
   offset: number | null; // seconds the trade server's clock is ahead of UTC; null until it was measured
   seen: number; // when the bridge was last heard, UTC milliseconds
@@ -36,10 +37,12 @@ export type FromServer =
   | { op: "pong"; t: number; now: number };
 export type FromBrowser =
   | { op: "auth"; ticket: string }
-  | { op: "sub"; symbol: string; tf: Tf }
-  | { op: "older"; before: number }
+  | { op: "sub"; symbol: string; tf: Tf; add?: true } // `add`: beside the charts this connection already has, not instead of them
+  | { op: "unsub"; symbol: string; tf: Tf }
+  | { op: "older"; before: number; symbol?: string; tf?: Tf } // without a name: the chart that was asked for last
   | { op: "ping"; t: number };
 
 export const PAGE = 1500; // bars in one answer
+export const CHANNELS = 8; // charts on one connection: six on screen, and two that are just being changed
 /** Reasons the server closes a connection. `tooMany`: no room, or this viewer asks too fast. */
 export const CLOSE = { unauthorized: 4001, tooMany: 4002, slow: 4003 } as const;

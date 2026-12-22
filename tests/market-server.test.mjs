@@ -267,7 +267,7 @@ test("guests: the same stream as a member, many behind one address, and never al
 test("what a viewer is sent holds prices and nothing about an account", async () => {
   const v = await viewer(guestId(ticketKey(), "203.0.113.7"));
   const { status } = await v.next((m) => m.op === "status");
-  assert.deepEqual(Object.keys(status).sort(), ["link", "now", "offset", "priced", "problem", "quotes", "rtt", "seen", "source", "states", "symbols", "timeframes"]);
+  assert.deepEqual(Object.keys(status).sort(), ["channels", "link", "now", "offset", "priced", "problem", "quotes", "rtt", "seen", "source", "states", "symbols", "timeframes"]);
   assert.deepEqual(Object.keys(status.source).sort(), ["broker", "fixture", "server", "type"]);
   v.say({ op: "sub", symbol: "XAUUSD", tf: "H1" });
   const h = await v.next((m) => m.op === "history");

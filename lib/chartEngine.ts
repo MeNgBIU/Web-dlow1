@@ -43,7 +43,13 @@ export type EngineExtras = HandExtras & {
   shutAtWeekends?: boolean; // what to expect of this symbol when no weekend is among the loaded candles
   point?: number; // the broker's smallest price step
   ict?: IctSettings | null; // "Dlow ICT Liquidity & FVG", when it is on the chart
+  closed?: boolean; // the last candle has closed (a replay). Live, it is still running
+  // For charts beside each other. Moments and prices, never pixels.
+  onCross?: (at: Cross | null) => void; // where the person points in this chart
+  onMove?: (to: number) => void; // the moment at the right edge, when what is on screen has changed
 };
+/** A moment and a price that another chart points at. Without a price (another symbol) only the moment is shown. */
+export type Cross = { t: number; p: number | null };
 /** The part of the chart on screen, counted from the newest candle. */
 export type View = { from: number; to: number };
 
@@ -62,7 +68,8 @@ const candles = (c: Paint) => ({
 });
 
 export type Engine = {
-  update: (bars: Bar[], reset?: boolean) => void;
+  /** `closed`: whether the last candle has closed; without it, as the chart was made. */
+  update: (bars: Bar[], reset?: boolean, closed?: boolean) => void;
   action: (name: string, value?: string) => void;
   fit: (bars?: number) => void;
   /** New colours for the same chart: the candles, the view and the price stream are not touched. */
@@ -83,12 +90,22 @@ export type Engine = {
   /** Shows every drawing that was hidden one by one. */
   unhide: () => void;
   view: () => View | null;
-  /** The website now knows whose drawings these are. What was drawn until then is added to them. */
-  attach: (drawings: Drawings) => void;
+  /** The website now knows whose drawings these are. What was drawn until then, without an owner, is added to them; not with `bring` false. */
+  attach: (drawings: Drawings, bring?: boolean) => void;
   /** "Dlow ICT Liquidity & FVG": new settings, or null to take it off. The chart itself stays as it is. */
   ict: (s: IctSettings | null) => void;
   /** What the indicator found, or null when it is off or not shown on this timeframe. */
   ictResult: () => IctResult | null;
+  /** Shows this part of the chart, counted from the newest candle. */
+  place: (view: View) => void;
+  /** Moves the chart until this moment is at its right edge; the zoom stays. */
+  moveTo: (t: number) => void;
+  /** The moment at the right edge. */
+  edge: () => number | null;
+  /** Where another chart is pointed at. null: nowhere. */
+  cross: (at: Cross | null) => void;
+  /** The next click chooses a candle: what lies after the pointer is covered. null: not any more. */
+  pick: (done: ((b: Bar) => void) | null) => void;
   dispose: () => void;
 };
 
@@ -122,15 +139,16 @@ export function createEngine(
   let ict: IctSettings | null = extras.ict ?? null;
   let ictRun: ReturnType<typeof ictMachine> | null = null;
   let ictOut: IctResult | null = null;
+  let over = !!extras.closed; // the last candle has closed too, so it is read as well
   const ictHere = () => !!ict && (!ict.frames || !extras.tf || ict.frames.includes(extras.tf));
   function ictAll(list = bars) {
     ictRun = ictHere() ? ictMachine(ict!, point) : null;
-    if (ictRun) for (const b of list.slice(0, -1).slice(-ict!.lookback)) ictRun.push(b);
+    if (ictRun) for (const b of (over ? list : list.slice(0, -1)).slice(-ict!.lookback)) ictRun.push(b);
     ictOut = ictRun?.result() ?? null;
   }
-  function ictPush(b: Bar) {
-    if (!ictRun) return;
-    ictRun.push(b);
+  function ictPush(...some: Bar[]) {
+    if (!ictRun || !some.length) return;
+    for (const b of some) ictRun.push(b); // one that it has read already changes nothing
     ictOut = ictRun.result();
   }
   const local = (t: number | Time) => new Date((Number(t) + opts.zone * 3600) * 1e3);
@@ -280,8 +298,9 @@ export function createEngine(
   const ts = chart.timeScale();
 
   /** Incremental update: only the last one or two bars change on a tick, so the viewport is kept. */
-  function update(next: Bar[], reset = false) {
+  function update(next: Bar[], reset = false, closed = over) {
     if (!next.length) return;
+    over = closed;
     const prevLast = bars.at(-1)!;
     const last = next.at(-1)!;
     const rolled = !reset && next.length >= 2 && next.at(-2)!.time === prevLast.time;
@@ -293,7 +312,7 @@ export function createEngine(
         volume.update(vol(b));
       }
       studyTail(next, rolled);
-      if (rolled) ictPush(next.at(-2)!);
+      if (rolled || over) ictPush(...(rolled ? [next.at(-2)!] : []), ...(over ? [last] : []));
     } else {
       main.setData(next.map(dataOf));
       volume.setData(next.map(vol));
@@ -302,7 +321,8 @@ export function createEngine(
       if (before) {
         // Older candles were added on the left, or missed ones on the right: the same candles stay in the same place.
         const edge = before.to >= old.length - 1;
-        const shift = edge ? next.length - old.length : next.findIndex((b) => b.time >= prevLast.time) - (old.length - 1);
+        const i = next.findIndex((b) => b.time >= prevLast.time); // -1: the newest ones were taken away, by a step back in a replay
+        const shift = edge ? next.length - old.length : i < 0 ? Math.max(0, next.findIndex((b) => b.time >= old[0].time)) : i - (old.length - 1);
         ts.setVisibleLogicalRange({ from: before.from + shift, to: before.to + shift });
       }
     }
@@ -336,6 +356,7 @@ export function createEngine(
   fit();
   if (extras.view) ts.setVisibleLogicalRange({ from: bars.length + extras.view.from, to: bars.length + extras.view.to });
   if (extras.onEdge) ts.subscribeVisibleLogicalRangeChange((r) => r && r.from < 60 && extras.onEdge!());
+  if (extras.onMove) ts.subscribeVisibleLogicalRangeChange((r) => r && extras.onMove!(axis.moment(r.to)));
 
   const geo = placing({ chart, series: main, bars: () => bars, axis: () => axis, digits, point, theme: () => th, log: () => look.log, when: (t) => dayMonth(local(t)) + (step < 86400 ? " " + hhmm(local(t)) : "") });
 
@@ -473,8 +494,74 @@ export function createEngine(
     priceAxisViews: () => marks("prices"),
     timeAxisViews: () => marks("times"),
   } as any);
+  // ---------- for charts beside each other, and for the start of a replay ----------
+  let cross: Cross | null = null; // where another chart is pointed at
+  let picking: ((b: Bar) => void) | null = null;
+  let aim: number | null = null; // the candle under the pointer while one is chosen
+  /** The candle that holds a moment, counted; after the newest one the place goes on evenly. */
+  const candleAt = (t: number) => Math.floor(axis.place(t) + 1e-6);
+  const guide = {
+    zOrder: () => "top" as const,
+    renderer: () => ({
+      draw: (target: any) => {
+        if (!cross && !(picking && aim !== null)) return;
+        target.useMediaCoordinateSpace(({ context: ctx, mediaSize: { width, height } }: Media & { mediaSize: { width: number; height: number } }) => {
+          const line = (x1: number, y1: number, x2: number, y2: number) => {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          };
+          ctx.save();
+          if (cross) {
+            ctx.strokeStyle = look.cross;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 4]);
+            const x = Math.round(geo.place(candleAt(cross.t))) + 0.5;
+            if (x > 0 && x < width) line(x, 0, x, height);
+            const y = cross.p === null ? -1 : Math.round(geo.screen({ t: cross.t, p: cross.p }).y) + 0.5;
+            if (y > 0 && y < height) line(0, y, width, y);
+          }
+          if (picking && aim !== null) {
+            const x = geo.place(aim);
+            const right = x + geo.spacing() / 2;
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = th.canvas;
+            ctx.fillRect(right, 0, Math.max(0, width - right), height);
+            ctx.globalAlpha = 1;
+            ctx.setLineDash([]);
+            ctx.strokeStyle = th.accent;
+            ctx.lineWidth = 2;
+            line(x, 0, x, height);
+          }
+          ctx.restore();
+        });
+      },
+    }),
+  };
+  const guides = [guide];
+  let guideRequest = () => {};
+  main.attachPrimitive({
+    attached: (p: any) => {
+      guideRequest = p.requestUpdate;
+    },
+    paneViews: () => guides,
+  } as any);
+  const onClick = (e: { logical?: unknown; point?: unknown }) => {
+    const b = picking && e.point ? bars[Math.min(bars.length - 1, Math.max(0, Number(e.logical)))] : undefined;
+    if (b) picking!(b);
+  };
+  chart.subscribeClick(onClick as any);
   chart.subscribeCrosshairMove((e) => {
     const i = Number(e.logical);
+    if (picking) {
+      aim = e.point ? Math.min(bars.length - 1, Math.max(0, i)) : null;
+      guideRequest();
+    }
+    if (extras.onCross) {
+      const y = e.point && !e.paneIndex ? main.coordinateToPrice(e.point.y) : null;
+      extras.onCross(e.point && Number.isFinite(i) ? { t: axis.moment(i), p: y === null ? null : Number(y) } : null);
+    }
     hovering = !!(e.point && bars[i]);
     onHover(hovering ? bars[i] : null);
     studyValues((x) => (hovering ? x.lines.map((l) => (e.seriesData.get(l) as any)?.value ?? null) : x.now));
@@ -597,13 +684,34 @@ export function createEngine(
       const r = ts.getVisibleLogicalRange();
       return r && { from: r.from - bars.length, to: r.to - bars.length };
     },
-    attach: (drawings) => hand!.attach(drawings),
+    attach: (drawings, bring) => hand!.attach(drawings, bring),
     ict: (next) => {
       ict = next;
       ictAll();
       ictRequest();
     },
     ictResult: () => ictOut,
+    place: (v) => ts.setVisibleLogicalRange({ from: bars.length + v.from, to: bars.length + v.to }),
+    moveTo: (t) => {
+      const r = ts.getVisibleLogicalRange();
+      const to = axis.place(t);
+      if (r && Math.abs(to - r.to) > 0.01) ts.setVisibleLogicalRange({ from: to - (r.to - r.from), to });
+    },
+    edge: () => {
+      const r = ts.getVisibleLogicalRange();
+      return r && axis.moment(r.to);
+    },
+    cross: (at) => {
+      if (at === cross || (at && cross && at.t === cross.t && at.p === cross.p)) return;
+      cross = at;
+      guideRequest();
+    },
+    pick: (done) => {
+      picking = done;
+      aim = null;
+      el.classList.toggle("picking", !!done);
+      guideRequest();
+    },
     dispose: () => {
       clearTimeout(reach);
       hand!.dispose();

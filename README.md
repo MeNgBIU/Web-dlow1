@@ -23,6 +23,8 @@ npm run test:api     # starts `next start` (ports 3101/3102) with temporary data
 npm run market       # market data server of the native chart (127.0.0.1:3020)
 npm run test:market  # candle rules, market data server and VPS bridge with invented prices
 npm run test:market-ui  # the native chart in headless Chrome; build with ATC_MARKET_PORT=3121 first
+npm run test:desk-ui # Bar Replay and several charts in headless Chrome; same build as test:market-ui, not at the same time
+npm run bench:desk   # CPU, memory, frames and network with 1, 2, 4 and 6 charts (about a minute, same build)
 npm run test:ui      # the screens in headless Chrome or Edge, simulated MT5 accounts (port 3108, after a build)
 ```
 

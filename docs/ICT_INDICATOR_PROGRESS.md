@@ -9,7 +9,7 @@ Branch: `ict-liquidity-fvg`, on top of `chart-upgrade-task-o` (pull request #1).
   `lib/chartEngine.ts` (`studyAll` on new history, `studyTail` per tick and per closed candle).
 - A change of the existing indicators' options re-creates the chart (`opts` is a dependency of the engine effect in `components/Chart.tsx`).
   The ICT indicator does not: its settings go to `engine.ict(settings)`, which repaints the same chart.
-- **Bar Replay: does not exist. Multi-Chart Layout: does not exist.** See "Replay and multi-chart" below.
+- Bar Replay and Multi-Chart Layout: built 2026-12-23 (`BAR_REPLAY_MULTI_CHART.md`), on 3010 since 01:57. When this indicator was made they did not exist.
 - Settings storage: the person's tool settings (`lib/toolPrefs.ts`, `Prefs`) already follow the account (`/api/market/tools`,
   `user_settings` key `chart-tools`) and stay in the browser for a guest. The indicator's settings and presets were added there (`Prefs.ict`).
 
@@ -26,7 +26,7 @@ Branch: `ict-liquidity-fvg`, on top of `chart-upgrade-task-o` (pull request #1).
 ## Replay and multi-chart
 - Replay: `calcIct(barsUpToReplayTime, settings, tick)` gives exactly what was known at that time; going back is the same call with fewer
   candles. Every level and gap carries its confirmation time. A replay feature must give only closed candles up to its clock.
-- Multi-chart: each chart has its own engine, so its own indicator state; settings are per person, not per pane yet (a pane id would be needed).
+- Multi-chart: each chart has its own engine, so its own indicator state; the first chart uses the settings of the person, charts 2 to 6 can have their own (`ict` of a chart in `lib/desk.ts`).
 - Higher-timeframe overlay: NOT BUILT.
 
 ## Done on 2026-12-21
@@ -51,7 +51,7 @@ the picture is filtered (`ictVisible`); detection, taken and filled rules unchan
 ## Remaining
 1. **Owner:** look at it on 3010, then approve a commit (suggested: a new branch on top of PR #1's branch).
 2. Compare a few levels and gaps by hand with real candles (M5, H1); look as a signed-in member.
-3. Not built: higher-timeframe overlay; replay and multi-chart (only the API).
+3. Not built: higher-timeframe overlay; replay and several charts came on 2026-12-23.
 
 ## Exact next action
 The owner looks at it on 3010 (step 1).

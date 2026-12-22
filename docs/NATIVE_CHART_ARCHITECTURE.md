@@ -12,7 +12,7 @@ Lirunex MT5 server
   → signed HTTPS request, outbound only      POST /market/ingest on the website's private address
   → market data server (Node)                npm run market, 127.0.0.1:3020, files in data/market/
        cache and Candle Engine
-  → one WebSocket for each viewer            /market/ws on the website's own address
+  → one WebSocket for each viewer            /market/ws on the website's own address, up to 8 charts on it (2026-12-23)
   → native chart                             Lightweight Charts 5.4
 ```
 

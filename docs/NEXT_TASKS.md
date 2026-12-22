@@ -11,6 +11,15 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Bar Replay and several charts (2026-12-23, on 3010, committed, not pushed)
+
+1. Done: replay, layouts, shared connection, saved workspace, tests, measurements, pictures (`BAR_REPLAY_MULTI_CHART.md`).
+2. Done 01:57: on 3010, candles in a replay compared with the broker's. **Owner:** try it signed in (layout, a replay drawing saved).
+3. **Owner:** try replay and two charts on a real iPhone, iPad and Android.
+4. **Owner:** ask Lirunex for written permission before prices, live or replayed, are public.
+5. Small, older than this work: "Sign in" on the chart notice is red on blue (`.notice a` in the styles). Needs the owner's OK, it is a change of looks.
+6. Idea, not started: keep more M1 history than 6,000 candles, so a replay can begin earlier.
+
 ## Labels of Long and Short Positions by click (2026-12-23, on 3010 since 00:20, committed, not pushed)
 
 1. Done: click and tap, menu, saving, tests, pictures, docs (`CHART_DRAWING_ENGINE.md`, "Labels of a Long or Short Position").

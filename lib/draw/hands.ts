@@ -50,6 +50,9 @@ export type HandExtras = {
   onSettings?: () => void; // a drawing was clicked twice
   onMenu?: (at: { x: number; y: number }, id: string | null) => void; // right click, or a long press on a drawing
   onHelp?: () => void;
+  memory?: Drawings["tools"]; // what the tools of this chart look like, when other charts show the same drawings. Else it is kept with them
+  active?: () => boolean; // of several charts only the one in use has the keys
+  still?: () => boolean; // the pointer is used for something else now, not for drawings
 };
 type Setup = {
   el: HTMLElement;
@@ -79,7 +82,8 @@ const same = (a: Drawing | undefined, b: Drawing) => a === b || (!!a && JSON.str
 
 export function hands({ el, geo, key, store, accent, partsFor, request, onTools, askText, onStorageFail, saved, extras }: Setup) {
   let kept = store;
-  let state: ToolState = { ...DEFAULT_TOOLS, color: accent(), ...kept.tools, align: !!extras.align, magnet: !!extras.magnet, pull: extras.pull ?? "weak", keep: !!extras.keep, cursor: extras.cursor ?? "cross" };
+  const active = () => extras.active?.() !== false;
+  let state: ToolState = { ...DEFAULT_TOOLS, color: accent(), ...(extras.memory ?? kept.tools), align: !!extras.align, magnet: !!extras.magnet, pull: extras.pull ?? "weak", keep: !!extras.keep, cursor: extras.cursor ?? "cross" };
   let picked: string[] = []; // the last one is the one that was chosen last
   let draft: Drawing | null = null; // a new drawing that is not finished
   let next = 0; // the number of its point that follows the pointer
@@ -124,7 +128,13 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
       canPaste: !!clip,
     };
     const { locked, hidden, color } = state;
-    kept.tools = { locked, hidden, ...(color !== accent() && { color }) }; // for the next timeframe
+    // For the next timeframe.
+    const tools = { locked, hidden, ...(color !== accent() && { color }) };
+    if (!extras.memory) kept.tools = tools;
+    else {
+      delete extras.memory.color;
+      Object.assign(extras.memory, tools);
+    }
     onTools(state);
     request();
   }
@@ -474,7 +484,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
       down = null;
       return emit();
     }
-    if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
+    if (e.button !== 0 || !e.isPrimary || pointer !== -1 || extras.still?.()) return;
     const p = pos(e);
     if (!inPane(p)) return;
     touch = e.pointerType === "touch";
@@ -557,7 +567,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
         looking = requestAnimationFrame(() => {
           looking = 0;
           if (pointer !== -1 || draft) return;
-          const h = inPane(p) ? under(p, e) : null;
+          const h = inPane(p) && !extras.still?.() ? under(p, e) : null;
           el.classList.toggle("target", !!h);
           el.classList.toggle("grip", !!h && h.h >= 0 && !h.d.locked);
           if (hover !== (h?.d.id ?? null)) (hover = h?.d.id ?? null), request();
@@ -652,7 +662,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
 
   // ---------- keys, menu and focus ----------
   const onKey = (e: KeyboardEvent) => {
-    if (busy(e.target)) return;
+    if (!active() || busy(e.target)) return;
     if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") hold(e.shiftKey, e.ctrlKey || e.metaKey);
     const s = shortcutOf(e);
     if (!s) return;
@@ -665,14 +675,14 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     if (s.id !== "cancel") e.preventDefault();
     act(s.id, s.id === "nudge" ? s.value + (e.shiftKey ? "+" : "") : s.value);
   };
-  const onKeyUp = (e: KeyboardEvent) => (e.key === "Shift" || e.key === "Control" || e.key === "Meta") && hold(e.shiftKey, e.ctrlKey || e.metaKey);
+  const onKeyUp = (e: KeyboardEvent) => active() && (e.key === "Shift" || e.key === "Control" || e.key === "Meta") && hold(e.shiftKey, e.ctrlKey || e.metaKey);
   const onBlur = () => hold(false, false);
-  const onPress = (e: PointerEvent) => hold(e.shiftKey, e.ctrlKey || e.metaKey); // anywhere on the page: the end of Shift can be missed
+  const onPress = (e: PointerEvent) => active() && hold(e.shiftKey, e.ctrlKey || e.metaKey); // anywhere on the page: the end of Shift can be missed
   const onContext = (e: MouseEvent) => {
     const p = pos(e);
     if (!inPane(p)) return;
     e.preventDefault();
-    if ((e as PointerEvent).pointerType === "touch") return; // the long press has its own clock
+    if ((e as PointerEvent).pointerType === "touch" || extras.still?.()) return; // the long press has its own clock
     if (draft) return toolOf(draft.type)?.free === "clicks" ? finish() : cancel();
     const d = state.tool === "cross" ? under(p, e)?.d : undefined;
     emit({}, d ? (picked.includes(d.id) ? picked : familyOf(d)) : []);
@@ -700,8 +710,8 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
   window.addEventListener("pointerdown", onPress, true);
-  const listen = () => (kept.onChange = () => emit()); // also an edit in another tab
-  listen();
+  const listen = () => kept.watch(() => emit()); // also an edit in another chart or another tab
+  let deaf = listen();
 
   return {
     act,
@@ -727,11 +737,12 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     }),
     state: () => state,
     store: () => kept,
-    attach: (drawings: Drawings) => {
-      const mine = kept.list;
-      kept.onChange = () => {};
+    attach: (drawings: Drawings, bring = !kept.key) => {
+      if (drawings === kept) return;
+      const mine = bring ? kept.list : [];
+      deaf();
       kept = drawings;
-      listen();
+      deaf = listen();
       if (mine.length) after(kept.change([...kept.list, ...mine]), picked);
       else emit();
       saved();
@@ -739,7 +750,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     dispose: () => {
       reset();
       cancelAnimationFrame(looking);
-      kept.onChange = () => {};
+      deaf();
       el.removeEventListener("pointerdown", onDown, true);
       el.removeEventListener("pointermove", onMove, true);
       el.removeEventListener("pointerup", onUp, true);

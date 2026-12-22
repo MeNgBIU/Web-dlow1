@@ -14,6 +14,7 @@ import "./academy.css";
 import "./account.css";
 import "./native.css";
 import "./drawing.css";
+import "./desk.css";
 import "./motion.css";
 import type { Metadata, Viewport } from "next";
 import { BRAND } from "@/lib/brand";

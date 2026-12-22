@@ -3,6 +3,25 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-23 01:57: Bar Replay and several charts (owner's brief)
+
+**On 3010 since 01:57 and committed after it (owner asked). NOT pushed.** On top of `3013eb5`. 3010 also has the label layout of 00:32, which is work of its own and not in this commit. Everything in one document: `BAR_REPLAY_MULTI_CHART.md`.
+- Replay on the native chart: start by click or date, play, pause, next, previous, restart, jump, 0.5x to 20x, Exit, Live. Only candles that had closed at the clock; no made-up ticks.
+- One, two, three, four or six charts, each independent; symbol, timeframe, crosshair, time, drawings and replay clock can go together. One WebSocket for all of them.
+- The workspace is kept for a member (`user_settings`, key `chart-desk`, no migration) or in a guest's browser. **Symbol, timeframe and indicators of the native chart now follow the account.**
+- Files: new `lib/{replay,desk}.ts`, `components/{Charts,LayoutMenu,ReplayBar,useBoards,useReplay}`, `app/desk.css`, `app/api/market/desk/`; changed `components/{Chart,App,Timeframes,useKept}`,
+  `lib/{marketFeed,chartEngine,drawings,drawingSync}.ts`, `lib/draw/{hands,place}.ts`, `lib/market/protocol.ts`, `lib/server/market/hub.ts`, `app/layout.tsx`. No new package.
+- Tests on a copy (FIXTURE, SIMULATED): every suite passes, numbers in the report. 144 frames a second with 1, 2, 4 and 6 charts on this PC (headless Chrome).
+- 3010: build `m7BROGLL9MAn-v1kzpTMW`. 3010 and 3020 restarted at 01:52 (away 6 s), 3010 again at 01:57 (away 5 s) after a correction of the replay bar on phones. Backups `_015233-619` and
+  `_015656-302` undamaged and equal to the live tables; all 28 table counts unchanged, database 9, PILOT, tailnet only. Real prices, as a guest: four charts in a replay equal the broker's candles.
+- Way back: stop the 3010 window, put `backups/build-before-bar-replay-LBwDMJpJfWByngGBmcxF0` in place of `.next`, run the task "Dlowfinancial pilot". The data needs no change. NOT TESTED.
+- NOT TESTED: a signed-in member on 3010, physical phones, Safari, Firefox. PENDING OWNER: written permission of Lirunex before prices are public.
+- Seen, not changed: "Sign in" on the chart notice is red on blue (rule `.notice a`), older than this work.
+- Codex review prompt: review the commit "Bar Replay and up to six charts beside each other" against `AGENTS.md` and `BAR_REPLAY_MULTI_CHART.md`. Look for: any way a later candle, a running candle or a live price reaches a
+  chart in a replay (legend, indicators, price line, magnet, volume); a part of a larger candle made from too few small ones; a replay drawing that reaches the account without "Save"; a drawing that
+  appears on another symbol; a workspace read or written for another person; an endless loop between the symbol of the website and of the chart; streams, timers or canvases left behind; an old
+  browser with the new market server, and the other way round; more than 8 streams or too many messages from one viewer.
+
 ## 2026-12-23 00:20: Long and Short Position labels on 3010 (owner asked)
 
 3010 has the whole folder now: this change, My account, P&L, ICT, Brokers. Build `AuYue_N7E8dXTvjxOwpz1`, made outside the folder from the same files, then put in place of `.next`.

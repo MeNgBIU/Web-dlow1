@@ -92,6 +92,7 @@ export class Drawings {
   /** Old records that could not be converted exactly. They stay where they are. */
   refused = 0;
   onChange: () => void = () => {};
+  private readers = new Set<() => void>();
   /** Something has to go to the account. */
   onDirty: () => void = () => {};
   readonly key: string;
@@ -118,6 +119,16 @@ export class Drawings {
     this.key = scope ? keyOf(scope) : "";
     this.read();
     if (old) this.migrate(old);
+  }
+
+  /** Tells about every change; several charts can show the same drawings. The function it gives ends it. */
+  watch(read: () => void) {
+    this.readers.add(read);
+    return () => void this.readers.delete(read);
+  }
+  private tell() {
+    this.onChange();
+    for (const read of [...this.readers]) read();
   }
 
   get canUndo() {
@@ -186,7 +197,7 @@ export class Drawings {
     }
     this.list = stacked(next);
     const ok = this.write();
-    this.onChange();
+    this.tell();
     if (this.home) this.onDirty();
     return ok;
   }
@@ -230,7 +241,7 @@ export class Drawings {
     this.list = this.list.map((d) => (some.includes(d.id) ? cleanLooks({ ...d, tags: on }) : d));
     if (this.home) for (const id of some) this.cloud.dirty[id] = Math.max(now, (this.cloud.dirty[id] ?? 0) + 1);
     const ok = this.write();
-    this.onChange();
+    this.tell();
     if (this.home) this.onDirty();
     return ok;
   }
@@ -284,12 +295,12 @@ export class Drawings {
     this.cloud.rev = Math.max(this.cloud.rev, answer.rev);
     this.list = stacked(list);
     this.write();
-    if (JSON.stringify(this.list) !== before) this.onChange();
+    if (JSON.stringify(this.list) !== before) this.tell();
   }
   /** Another tab wrote. */
   reload() {
     this.read();
-    this.onChange();
+    this.tell();
   }
 
   /**

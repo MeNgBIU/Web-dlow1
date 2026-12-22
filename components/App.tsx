@@ -35,10 +35,11 @@ import { useFoldSlide, useSlide } from "./motion";
 import Sections from "./Sections";
 import { Modal } from "./ui";
 import { SymbolPicker, TradingViewChart, useQuotes, Watch } from "./Watch";
+import { wished } from "./useKept";
 
 // Opened on demand: the drawing chart, the broker page and the connection forms are not part of the first download.
 const loading = () => <div className="inner" aria-hidden="true" />;
-const Chart = dynamic(() => import("./Chart"), { ssr: false, loading });
+const Chart = dynamic(() => import("./Charts"), { ssr: false, loading });
 const Brokers = dynamic(() => import("./Brokers"), { ssr: false, loading });
 const Connect = dynamic(() => import("./Connect").then((m) => m.Connect), { ssr: false });
 const Accounts = dynamic(() => import("./AccountsPage"), { ssr: false, loading });
@@ -225,7 +226,9 @@ export default function App() {
     setSym(s);
     save("sym", s);
     setDrawer(false);
-    if (route !== "chart") location.hash = "chart";
+    if (route === "chart") return;
+    wished.sym = s; // the chart that was used last shows it
+    location.hash = "chart";
   }
   function chooseTheme(id: ThemeId) {
     setThemeKey(id);

@@ -146,6 +146,6 @@ export function placing({ chart, series, bars, axis, digits, point, theme, log, 
     const { w, h } = size();
     return [across(0), spacing(), value(0), value(h), w, h, log()].join();
   }
-  return { price, align, width, wide, screen, anchors, shift, step, moveEnd, trade, spacing, value, env, stamp, size, fresh, text: (p: number) => fmt(p, digits) };
+  return { price, align, width, wide, screen, place: across, anchors, shift, step, moveEnd, trade, spacing, value, env, stamp, size, fresh, text: (p: number) => fmt(p, digits) };
 }
 export type Placing = ReturnType<typeof placing>;

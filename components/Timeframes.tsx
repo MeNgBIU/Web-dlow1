@@ -65,6 +65,11 @@ export function useFavorites(on: boolean): [Tf[], (next: Tf[]) => void, Kept] {
 /** Shows as many timeframe buttons as the toolbar has room for. The one in use is always shown. */
 export function useFit() {
   const bar = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<HTMLDivElement | null>(null); // the toolbar can come and go: of several charts only the one in use has it
+  const put = useCallback((el: HTMLDivElement | null) => {
+    bar.current = el;
+    setBox(el);
+  }, []);
   const fit = useCallback(() => {
     const el = bar.current;
     const space = el?.querySelector<HTMLElement>(".grow");
@@ -88,15 +93,14 @@ export function useFit() {
     });
   }, []);
   useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
+    if (!box) return;
     const o = new ResizeObserver(fit);
-    o.observe(el);
+    o.observe(box);
     document.fonts?.ready.then(fit);
     return () => o.disconnect();
-  }, [fit]);
+  }, [fit, box]);
   useEffect(fit); // the starred timeframes, the one in use or the language may have changed
-  return bar;
+  return put;
 }
 
 /** All timeframes of MT5 in groups, each with a star that puts it on the toolbar. */

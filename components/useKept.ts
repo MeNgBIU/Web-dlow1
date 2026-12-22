@@ -2,10 +2,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanLook, DEFAULT_LOOK, type Look } from "@/lib/chartLook";
 import { load, save } from "@/lib/data";
+import { cleanDesk, DEFAULT_OPTIONS, type Desk } from "@/lib/desk";
+import { isTf } from "@/lib/market/candles";
 import { cleanPrefs, DEFAULT_PREFS, type Prefs } from "@/lib/toolPrefs";
 
 /** One thing that is kept for a person. `field` is its name in the browser and in the answers of `/api/market/<field>`. */
-type Kind<V> = { field: string; first: V; clean: (saved: unknown) => V };
+type Kind<V> = {
+  field: string;
+  first: V;
+  clean: (saved: unknown) => V;
+  here?: (saved: unknown, who: string) => V; // reads what this browser has, when that is more than the record
+  adopt?: (theirs: V) => V; // the last word before the record of the account is taken over
+  alone?: boolean; // another tab keeps its own until it is loaded again
+};
 type Saved = { unsent?: boolean; [field: string]: unknown };
 const LOOK: Kind<Look> = {
   field: "look",
@@ -16,12 +25,50 @@ const LOOK: Kind<Look> = {
 const TOOLS: Kind<Prefs> = { field: "tools", first: DEFAULT_PREFS, clean: cleanPrefs };
 
 /**
+ * The chart workspace. Before there was one, the symbol, the timeframe and the options of the chart were kept in this browser for whoever used
+ * it. They are still written, so the other chart sources and an older version of the website find them, and `deskOwner` says whose they are:
+ * they are read again for that person only.
+ */
+export const wished: { sym: string | null } = { sym: null }; // a symbol that was chosen on another page, and that the chart in use has to show
+const oldDesk = () => ({ sym: load<unknown>("sym", undefined), tf: load<unknown>("nativeTf", undefined), opts: load<unknown>("options", undefined) });
+function active(d: Desk, patch: { sym?: unknown; tf?: unknown; opts?: unknown }): Desk {
+  const known = { ...(patch.sym !== undefined && { sym: patch.sym }), ...(isTf(patch.tf) && { tf: patch.tf }), ...(patch.opts ? { opts: patch.opts } : {}) };
+  return cleanDesk({ ...d, charts: d.charts.map((c, i) => (i === d.active ? { ...c, ...known } : c)) });
+}
+const wish = (d: Desk) => (wished.sym ? active(d, { sym: wished.sym }) : d);
+export const deskKind = (): Kind<Desk> => ({
+  field: "desk",
+  first: active(cleanDesk(null), oldDesk()),
+  clean: cleanDesk,
+  here: (saved, who) => {
+    const owner = load<string | null>("deskOwner", null);
+    if (!saved) return wish(owner === null || owner === "guest" || owner === who ? active(cleanDesk(null), oldDesk()) : cleanDesk(null));
+    return wish(owner === null || owner === who ? active(cleanDesk(saved), oldDesk()) : cleanDesk(saved));
+  },
+  adopt: wish,
+  alone: true,
+});
+/** What the older places say about the chart in use. */
+export function writeOldDesk(d: Desk, who: string | null) {
+  const c = d.charts[d.active];
+  save("nativeTf", c.tf);
+  save("options", { ...load("options", DEFAULT_OPTIONS), ...c.opts });
+  if (who) save("deskOwner", who);
+}
+
+/**
  * A choice of the person of this workspace: kept in this browser under their opaque name, and in the account of someone who is signed in.
  * A guest's stays in this browser. Until the website has said who it is, everything is as usual.
  */
-function useKept<V>({ field, first, clean }: Kind<V>, workspace: string | null): [V, (next: V) => void] {
+export function useKept<V>({ field, first, clean, here, adopt, alone }: Kind<V>, workspace: string | null): [V, (next: V) => void] {
   const path = "/api/market/" + field;
-  const mineOf = useCallback((who: string) => clean(load<Saved>(field + ":" + who, {})?.[field]), [field, clean]);
+  const mineOf = useCallback(
+    (who: string) => {
+      const saved = load<Saved>(field + ":" + who, {})?.[field];
+      return here ? here(saved, who) : clean(saved);
+    },
+    [field, clean, here],
+  );
   const [value, setValue] = useState<V>(() => (workspace ? mineOf(workspace) : first));
   const who = useRef(workspace);
   const waiting = useRef<{ workspace: string; value: V } | null>(null);
@@ -50,6 +97,9 @@ function useKept<V>({ field, first, clean }: Kind<V>, workspace: string | null):
     const key = field + ":" + workspace;
     const mine = mineOf(workspace);
     setValue(mine);
+    const kept = load<Saved>(key, {})?.[field];
+    // Something was chosen outside of the record since: it belongs to it.
+    if (here && kept && JSON.stringify(kept) !== JSON.stringify(mine)) save(key, { [field]: mine, ...(workspace !== "guest" && { unsent: true }) });
     if (workspace === "guest") return;
     if (load<Saved>(key, {})?.unsent) {
       waiting.current = { workspace, value: mine };
@@ -60,7 +110,7 @@ function useKept<V>({ field, first, clean }: Kind<V>, workspace: string | null):
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (gone || !j?.[field] || j.workspace !== workspace || load<Saved>(key, {})?.unsent) return; // changed here meanwhile
-        const theirs = clean(j[field]);
+        const theirs = adopt ? adopt(clean(j[field])) : clean(j[field]);
         setValue(theirs);
         save(key, { [field]: theirs });
       })
@@ -68,11 +118,11 @@ function useKept<V>({ field, first, clean }: Kind<V>, workspace: string | null):
     return () => {
       gone = true;
     };
-  }, [workspace, send, field, path, first, clean, mineOf]);
+  }, [workspace, send, field, path, first, clean, mineOf, here, adopt]);
 
   useEffect(() => {
     // Another tab of the same person.
-    const other = (e: StorageEvent) => e.key === `atc:${field}:${who.current}` && e.newValue && setValue(mineOf(who.current!));
+    const other = (e: StorageEvent) => !alone && e.key === `atc:${field}:${who.current}` && e.newValue && setValue(mineOf(who.current!));
     window.addEventListener("storage", other);
     window.addEventListener("pagehide", send);
     return () => {
@@ -80,7 +130,7 @@ function useKept<V>({ field, first, clean }: Kind<V>, workspace: string | null):
       window.removeEventListener("pagehide", send);
       send();
     };
-  }, [send, field, mineOf]);
+  }, [send, field, mineOf, alone]);
 
   const change = useCallback(
     (next: V) => {

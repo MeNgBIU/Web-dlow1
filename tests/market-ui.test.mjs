@@ -74,10 +74,10 @@ const shot = async (p, name) => {
   writeFileSync(path.join(SHOTS, name + ".jpg"), Buffer.from(data, "base64"));
 };
 const open = (o = {}) => browser.page(BASE, { cookie: owner, hash: "chart", ...o });
-/** Drawings and the tool settings (magnet, cursor, ...) now follow the account. A test that opens a new page begins with none and with the usual ones. */
+/** Drawings, the tool settings (magnet, cursor, ...) and the chart workspace (timeframe, indicators, ...) follow the account. A test that opens a new page begins with none and with the usual ones. */
 const clean = async () => {
   const db = new (await import("node:sqlite")).DatabaseSync(path.join(dir, "site.db"));
-  for (const sql of ["DELETE FROM chart_drawings", "DELETE FROM user_settings WHERE key = 'chart-tools'"]) {
+  for (const sql of ["DELETE FROM chart_drawings", "DELETE FROM user_settings WHERE key IN ('chart-tools', 'chart-desk')"]) {
     try {
       db.exec(sql);
     } catch {} // the tables are made on the first request

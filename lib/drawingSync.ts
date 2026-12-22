@@ -9,6 +9,30 @@ const MANY = 100;
 /** saved: the account has everything. waiting: it will. off: these drawings are only in this browser. full: the account has no room. */
 export type SyncState = "saved" | "waiting" | "off" | "full";
 
+const running = new WeakMap<Drawings, { shows: Set<(s: SyncState) => void>; last: SyncState; stop: () => void }>();
+/** The same for charts that show the same drawings side by side: they are sent once, and it goes on until the last chart is gone. */
+export function shareSync(store: Drawings, show: (s: SyncState) => void): () => void {
+  let r = running.get(store);
+  if (r) {
+    r.shows.add(show);
+    show(r.last);
+  } else {
+    const mine = (r = { shows: new Set([show]), last: "off" as SyncState, stop: () => {} });
+    running.set(store, mine);
+    mine.stop = syncDrawings(store, (s) => {
+      mine.last = s;
+      for (const f of mine.shows) f(s);
+    });
+  }
+  const mine = r;
+  return () => {
+    mine.shows.delete(show);
+    if (mine.shows.size) return;
+    running.delete(store);
+    mine.stop();
+  };
+}
+
 export function syncDrawings(store: Drawings, show: (s: SyncState) => void = () => {}): () => void {
   const home = store.home;
   if (!home) {

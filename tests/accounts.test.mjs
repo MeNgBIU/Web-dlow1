@@ -195,6 +195,22 @@ test("drawings and tool choices: only for the person signed in, never another's,
   assert.deepEqual((await (await get("/api/market/tools", cara)).json()).tools.stars, ["trend"]);
   assert.equal((await (await get("/api/market/tools", dan)).json()).tools, null);
   assert.equal((await get("/api/market/tools")).status, 401);
+  // So does the chart workspace: the layout, its charts and what they do together. What is not known in it is put right, never kept as sent.
+  const desk = (cookie, b, headers = { "X-Angkor": "desk" }) => fetch(BASE + "/api/market/desk", { method: "PUT", headers: { Cookie: cookie, Origin: BASE, "Content-Type": "application/json", ...headers }, body: JSON.stringify(b) });
+  const d0 = await (await get("/api/market/desk", cara)).json();
+  assert.equal(d0.desk, null);
+  const four = { v: 1, layout: "4", active: 9, charts: [{ sym: "XAUUSD", tf: "M1", opts: { rsi: true }, evil: script }, { sym: "<b>", tf: "M7" }], sync: { tf: true, trade: true }, replay: { speed: 7 } };
+  assert.equal((await desk(dan, { workspace: d0.workspace, desk: four })).status, 409);
+  assert.equal((await desk(cara, { workspace: d0.workspace, desk: four }, {})).status, 403);
+  assert.equal((await desk(cara, { workspace: d0.workspace, desk: { v: 2 } })).status, 400);
+  assert.equal((await desk(cara, { workspace: d0.workspace, desk: four })).status, 200);
+  const d1 = await get("/api/market/desk", cara);
+  assert.equal(d1.headers.get("cache-control"), "no-store");
+  const { desk: kept } = await d1.json();
+  assert.deepEqual([kept.layout, kept.charts[0].sym, kept.charts[0].tf, kept.charts[0].opts.rsi, kept.sync.tf], ["4", "XAUUSD", "M1", true, true]);
+  assert.ok(kept.active < 4 && !JSON.stringify(kept).includes("evil") && !JSON.stringify(kept).includes("<b>") && !("trade" in kept.sync) && kept.replay.speed !== 7);
+  assert.equal((await (await get("/api/market/desk", dan)).json()).desk, null, "Dan's workspace is his own");
+  assert.equal((await get("/api/market/desk")).status, 401);
 });
 
 test("admin sign-in: the right password of a normal user opens nothing, and nobody can make themselves admin", async () => {

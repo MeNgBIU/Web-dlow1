@@ -39,6 +39,14 @@ The layers button in the toolbar opens every drawing of the symbol: search, rena
 A deletion there can be taken back with **Undo** in the same list. The last line says whether the drawings are kept in the account or only in
 this browser.
 
+## Replay and two charts
+
+- **Replay** (two arrows to the left in the toolbar): tap the candle to start from, or type a date and time. The row below the chart has play, one candle back and forward, speed, the
+  clock, Live and Exit. Two fingers still zoom, one finger still scrolls.
+- **Layout** (beside it): one chart, or two above each other (beside each other when the phone lies on its side). Tap a chart to use it. The corner button and full screen show
+  that chart alone.
+- More: `BAR_REPLAY_MULTI_CHART.md`.
+
 ## Sizes
 
 Buttons on the bars over the chart are at least 42 × 44 pixels on a phone, 38 pixels wide on phones narrower than 400 pixels. The menu

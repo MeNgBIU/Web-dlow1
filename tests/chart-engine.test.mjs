@@ -701,3 +701,54 @@ test("labels with a finger: a tap hides and shows them; swiping, resizing, a lon
     await desk();
   }
 });
+
+test("charts beside each other: the moment at the right edge goes over to another zoom, and a crosshair from outside is painted there", async () => {
+  await fresh("onMove: (to) => (window.edge = to), onCross: (c) => (window.crossed = c)");
+  const bars = await p.ev("walk(600).map((b) => b.time)");
+  await p.ev(`engine.moveTo(${bars[300]})`);
+  await frame();
+  assert.ok(Math.abs((await p.ev("engine.edge()")) - bars[300]) < 61, "the moment is at the edge");
+  assert.ok(Math.abs((await p.ev("window.edge")) - bars[300]) < 61, "and the chart says so");
+  await p.ev("engine.moveTo(engine.edge())"); // what a neighbour would answer: the chart does not creep
+  await frame();
+  assert.ok(Math.abs((await p.ev("engine.edge()")) - bars[300]) < 61);
+  await mouse("mouseMoved", [500, 300]);
+  await frame();
+  const here = await p.ev("window.crossed");
+  assert.ok(bars.includes(here.t) && here.p > 900 && here.p < 1100, JSON.stringify(here));
+  await mouse("mouseMoved", [1195, 795]);
+  const picture = () => p.ev(`document.querySelector("#plot tr td:nth-child(2) canvas:nth-of-type(1)").toDataURL().length + "/" + [...document.querySelectorAll("#plot canvas")].map((c) => c.toDataURL().length).join()`);
+  await frame();
+  const plain = await picture();
+  await p.ev(`engine.cross({ t: ${here.t}, p: ${here.p} })`);
+  await frame();
+  assert.notEqual(await picture(), plain, "painted");
+  await p.ev("engine.cross(null)");
+  await frame();
+  assert.equal(await picture(), plain, "and gone");
+  noErrors();
+});
+
+test("replay: a candle is chosen with a click; fewer candles than before keep the zoom, and the last one counts as closed", async () => {
+  await fresh();
+  await p.ev("engine.pick((b) => (window.chosen = b))");
+  assert.equal(await p.ev(`document.querySelector("#plot").classList.contains("picking")`), true);
+  await click([600, 300]);
+  const { chosen, bars } = await p.ev("({ chosen, bars: walk(600) })");
+  const i = bars.findIndex((b) => b.time === chosen.time);
+  assert.ok(i > 0 && i < 599, "a candle in the middle: " + i);
+  assert.deepEqual(await list(), [], "nothing is drawn or selected by it");
+  await p.ev("engine.pick(null)");
+  assert.equal(await p.ev(`document.querySelector("#plot").classList.contains("picking")`), false);
+  // Cut there, then one candle more and one less: no error, and the edge goes with the newest candle.
+  await p.ev(`engine.update(walk(600).slice(0, ${i + 1}), false, true)`);
+  await frame();
+  const e0 = await p.ev("engine.edge()");
+  await p.ev(`engine.update(walk(600).slice(0, ${i + 2}), false, true)`);
+  await frame();
+  near((await p.ev("engine.edge()")) - e0, 60, 1, "one candle further");
+  await p.ev(`engine.update(walk(600).slice(0, ${i + 1}), false, true)`);
+  await frame();
+  near(await p.ev("engine.edge()"), e0, 1, "and back");
+  noErrors();
+});

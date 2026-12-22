@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isTf, MAIN_TIMEFRAMES, ordered, Series, sound, TIMEFRAMES, usuallyShut, type Row, type Tf } from "../../market/candles.ts";
-import { CLOSE, PAGE, type FeedState, type FromServer, type MarketSource, type MarketStatus, type MarketSymbol, type Tick } from "../../market/protocol.ts";
+import { CHANNELS, CLOSE, PAGE, type FeedState, type FromServer, type MarketSource, type MarketStatus, type MarketSymbol, type Tick } from "../../market/protocol.ts";
 import { GUEST, readTicket, ticketKey } from "./tickets.ts";
 import { accept, frame, type Socket } from "./ws.ts";
 
@@ -24,7 +24,8 @@ const PENDING_EACH = 20; // and from one address
 
 /** `maxGuests` is below `maxViewers`, so guests can never take every place from signed-in members. `perAddress` counts guests. */
 export type HubOptions = { dir: string; fixture?: boolean; maxViewers?: number; maxGuests?: number; perUser?: number; perAddress?: number };
-type Viewer = { user: string; until: number; asked: boolean; channel: string };
+/** `on`: the charts this connection shows, the one that was asked for last at the end. */
+type Viewer = { user: string; until: number; asked: boolean; on: Set<string> };
 
 /** Allows `size` at once and `rate` a second after that. */
 class Allowance {
@@ -269,7 +270,7 @@ export class Hub {
     for (const { symbol } of this.symbols)
       states[symbol] =
         link !== "ok" ? link : now - (this.priced[symbol] || 0) < FRESH ? "live" : this.offset !== null && usuallyShut(this.of(symbol, "H1").rows, now / 1e3 + this.offset) ? "closed" : "quiet";
-    return { states, link, problem: this.problem, source: this.source, symbols: this.symbols, timeframes: this.frames, quotes: this.quotes, offset: this.offset, seen: this.seen, priced: this.priced, rtt: this.rtt, now };
+    return { states, link, problem: this.problem, source: this.source, symbols: this.symbols, timeframes: this.frames, channels: CHANNELS, quotes: this.quotes, offset: this.offset, seen: this.seen, priced: this.priced, rtt: this.rtt, now };
   }
   private tick() {
     if (!this.viewers.size) return;
@@ -320,11 +321,13 @@ export class Hub {
     this.stats.frames += list.size;
     this.stats.bytes += list.size * f.length;
   }
-  private leave(ws: Socket, v: Viewer) {
-    const list = this.channels.get(v.channel);
-    list?.delete(ws);
-    if (list && !list.size) this.channels.delete(v.channel);
-    v.channel = "";
+  private leave(ws: Socket, v: Viewer, which = [...v.on]) {
+    for (const k of which) {
+      const list = this.channels.get(k);
+      list?.delete(ws);
+      if (list && !list.size) this.channels.delete(k);
+      v.on.delete(k);
+    }
   }
   private count() {
     this.stats.viewers = this.viewers.size;
@@ -379,7 +382,7 @@ export class Hub {
           let same = 0;
           for (const x of this.viewers.values()) if (x.user === user) same++;
           if (same >= (guest ? this.o.perAddress : this.o.perUser) || this.viewers.size >= this.o.maxViewers || (guest && this.stats.guests >= this.o.maxGuests)) return ws.close(CLOSE.tooMany, "too many");
-          v = { user, until: 0, asked: false, channel: "" };
+          v = { user, until: 0, asked: false, on: new Set() };
           this.viewers.set(ws, v);
           known();
           this.count();
@@ -393,15 +396,21 @@ export class Hub {
       if (m?.op === "ping") return ws.send(JSON.stringify({ op: "pong", t: Number(m.t) || 0, now: Date.now() } satisfies FromServer));
       if (m?.op === "sub") {
         if (!isTf(m.tf) || !this.symbols.some((s) => s.symbol === m.symbol)) return;
+        const k = m.symbol + "|" + m.tf;
+        if (m.add === true && v.on.size >= CHANNELS && !v.on.has(k)) return;
         if (!this.mayLoad(v.user, pages)) return tooFast();
-        this.leave(ws, v);
-        v.channel = m.symbol + "|" + m.tf;
-        if (!this.channels.has(v.channel)) this.channels.set(v.channel, new Set());
-        this.channels.get(v.channel)!.add(ws);
+        this.leave(ws, v, m.add === true ? [k] : undefined);
+        v.on.add(k);
+        if (!this.channels.has(k)) this.channels.set(k, new Set());
+        this.channels.get(k)!.add(ws);
         ws.send(this.first(m.symbol, m.tf));
-      } else if (m?.op === "older" && v.channel && Number.isSafeInteger(m.before)) {
+      } else if (m?.op === "unsub") {
+        this.leave(ws, v, [`${m.symbol}|${m.tf}`].filter((k) => v!.on.has(k)));
+      } else if (m?.op === "older" && Number.isSafeInteger(m.before)) {
+        const k = m.symbol === undefined ? [...v.on].at(-1) : `${m.symbol}|${m.tf}`;
+        if (!k || !v.on.has(k)) return;
         if (!this.mayLoad(v.user, pages)) return tooFast();
-        const [symbol, tf] = v.channel.split("|");
+        const [symbol, tf] = k.split("|");
         ws.send(JSON.stringify(this.page(symbol, tf as Tf, m.before)));
       }
     };

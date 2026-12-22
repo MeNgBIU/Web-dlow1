@@ -22,6 +22,8 @@
   `docs/ICT_INDICATOR_ALGORITHM.md`. Code `lib/ict.ts`, `lib/ictPaint.ts`, `components/IctSettings.tsx`; its settings are `Prefs.ict`.
   Never add signals, order blocks, BOS/CHoCH or trading to it without the owner's approval. Speed: `node tests/chart-engine/ict-bench.mjs`.
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.
+- Bar Replay and several charts: `docs/BAR_REPLAY_MULTI_CHART.md`. Rules in `lib/replay.ts` and `lib/desk.ts`, workspace `components/Charts.tsx`, looks in `app/desk.css`, browser test
+  `npm run test:desk-ui` (FIXTURE; shares port 3121 with `test:market-ui`: one after the other). Only candles that had closed at the replay clock may reach the engine. No made-up ticks.
 - Economic Calendar: `docs/CALENDAR_REDESIGN.md`. Rules in `lib/econView.ts`, looks in `app/econ.css`, browser test `npm run test:econ-ui` (FIXTURE). Never show a figure,
   forecast, description or currency that a connected source does not give.
 - P&L Calendar: `docs/PNL_REDESIGN_REPORT.md`. Looks in `app/pnl.css`, rules in `lib/pnlView.ts`, browser test `npm run test:pnl-ui` (SIMULATED). Every answer is

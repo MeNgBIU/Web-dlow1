@@ -54,5 +54,5 @@ shown (2), the nearest to the price; hide a gap after its first touch (on: price
 
 ## Not there yet
 - A higher-timeframe overlay (for example H4 gaps on M15).
-- Bar replay and several charts side by side do not exist on the site; the indicator is ready for them (see the algorithm document).
+- In Bar Replay it reads only the candles up to the replay clock. With several charts, each has it switched on or off by itself (`BAR_REPLAY_MULTI_CHART.md`).
 - The clean chart was counted on real XAUUSD candles of 3010 (8 or 9 objects shown instead of 102 to 110); its look on 3010 needs the owner's go.
