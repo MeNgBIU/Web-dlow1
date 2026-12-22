@@ -25,7 +25,7 @@ They are in the project root. A later file wins where two conflict.
 - Economic data comes only from official sources (Federal Reserve, BEA, BLS). Forex Factory is a link only, because
   there is no permission to use its data. Forecast stays "—" because there is no licensed source.
 - `bls.gov` refuses unidentified automated clients. Set `ATC_BLS_CONTACT` or import `bls.ics`. Do not use a fake user agent.
-- New lessons are uploaded MP4 files. YouTube and URL inputs are refused.
+- A lesson is an uploaded MP4 file or, since 2026-12-22 (owner's Academy brief), a YouTube video: administrators only, only the video id is stored. Other links are refused.
 - MetaApi is paid and is off. The self-hosted connector never falls back to it.
 - Investor passwords are encrypted in the browser for the connector. The website cannot read them and stores none.
 - "Sign in with ChatGPT" worked only on the reference host. This build has a LOCAL TEST MODE sign-in and invited pilot codes.

@@ -72,8 +72,8 @@ Database changes are additive migrations in `lib/server/db.ts` (`PRAGMA user_ver
    picker, preview, resumable 8 MB chunks with progress, cancel and retry, server-side signature and codec
    check, draft → publish. Files live in `ATC_MEDIA_DIR` (default `data/media`) under random keys;
    metadata in SQLite. Drafts and unpublished lessons are never served to visitors, even by direct URL.
-   Playback uses HTTP Range requests. YouTube/URL inputs are removed and refused by the API; earlier
-   personal YouTube records stay visible and editable.
+   Playback uses HTTP Range requests. A lesson can also be a YouTube video (`youtubeUrl`, only the id is
+   stored); every other link is refused. Earlier personal YouTube records stay visible and editable.
 3. **Economic calendar** (second view in News) — official sources only, each event labelled:
    Federal Reserve calendar JSON and FOMC page, BEA release schedule, BLS schedule (needs
    `ATC_BLS_CONTACT` or an owner import of `bls.ics`), BLS data API for Actual/Previous with revisions.

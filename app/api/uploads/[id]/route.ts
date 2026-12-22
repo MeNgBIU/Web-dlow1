@@ -102,7 +102,7 @@ async function finish(up: Upload) {
     // Swap only now that the replacement is stored and playable; the old file stays served until this point.
     tx(() => {
       getDb()
-        .prepare("UPDATE lessons SET media_key = ?, media_size = ?, media_duration = ?, media_codecs = ?, updated = ? WHERE id = ?")
+        .prepare("UPDATE lessons SET source = 'upload', media_key = ?, media_size = ?, media_duration = ?, media_codecs = ?, updated = ? WHERE id = ?")
         .run(key, up.size, Math.round(probe.duration * 10) / 10, codecs, Date.now(), lesson.id);
       getDb().prepare("UPDATE uploads SET state = 'ready', error = NULL, updated = ? WHERE id = ?").run(Date.now(), up.id);
     });

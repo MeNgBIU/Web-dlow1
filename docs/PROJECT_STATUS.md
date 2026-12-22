@@ -24,7 +24,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |
 | Manual P&L calendar | COMPLETE AND VERIFIED | Record added in the browser, totals correct |
 | Broker page and owner editing | COMPLETE AND VERIFIED | Lirunex only since 2026-12-20; another broker is refused by the API |
-| Lessons: upload, drafts, playback, progress | COMPLETE AND VERIFIED | API tests. Upload through the browser: NOT TESTED in the audit. No lessons exist yet |
+| Academy: library, lesson page, own progress, administration | REDESIGNED, VERIFIED on copies; ON 3010 since 2026-12-22 19:45, committed, not pushed | 2026-12-22: `ACADEMY_REDESIGN_REPORT.md`. `test:academy-ui` 12/12, upload through the browser included. One lesson exists ("How to read a candlestick"). Physical phones, real YouTube video: NOT TESTED |
 | Market news | REDESIGNED, VERIFIED on a copy, NOT COMMITTED | 2026-12-21 23:20: two-column layout after the owner's picture (`NEWS_REDESIGN.md`), real Fed/ECB items, events and TradingView. Not on 3010. Physical phones NOT TESTED |
 | Coloured cards for the P&L figures | VERIFIED on a copy, SIMULATED | 2026-12-20 19:42. In `main`, on 3010 since 2026-12-20 19:46. With the real account: NOT TESTED |
 | P&L Calendar layout (account header, four figures, list view, day panel) | VERIFIED on the simulated site | 2026-12-19 23:42. With a real account: NOT TESTED |
@@ -38,7 +38,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | MetaApi connection | IMPLEMENTED BUT UNVERIFIED | Tested only with a fake service. Paid, off |
 | Windows bridge chart | IMPLEMENTED, NOT OFFERED | Not offered for new connections since 2026-12-20: it reports no broker name, and the site takes Lirunex only. Never tested with a real account |
 | Pilot sign-in | IMPLEMENTED BUT UNVERIFIED | Covered by tests, never used by real members |
-| Lesson ordering | PARTIALLY IMPLEMENTED | The API exists; the UI uses a number field |
+| Lesson ordering | COMPLETE, by a number | The form has an order field; dragging is not made |
 | Public launch of member accounts | NOT STARTED | Needs a domain, a mail provider, security headers and the owner's approval |
 | Backup and restore | COMPLETE AND VERIFIED | Run by hand. Real data was backed up, restored to a temporary folder and compared: all 13 tables identical |
 | Public deployment, scheduled backups, CI, linter | NOT IMPLEMENTED | |

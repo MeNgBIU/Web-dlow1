@@ -35,7 +35,7 @@ const SIDEWAYS = `(() => {
 /** Buttons and links a thumb has to hit that are smaller than 40 px in one direction. Links inside a sentence and TradingView's own credit line do not count.
  *  The native chart's own tool rows are 33 to 36 px high on a phone, so that the candles keep their room; they do not count either. */
 const SMALL = `[...document.querySelectorAll(".content button, .content a, .topbar button, .topbar a, .tabbar button, .tabbar a")].filter((e) => {
-  const r = e.getBoundingClientRect();
+  const r = (e.closest(".lncard h3") ? e.closest(".lncard") : e).getBoundingClientRect(); // the link of a lesson covers its whole card
   return r.width && r.height && !e.closest("p, .quiet, .tvlink, .native") && (r.height < 40 || r.width < 24) && getComputedStyle(e).visibility !== "hidden";
 }).map((e) => (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 24) + " " + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height))`;
 
@@ -388,8 +388,9 @@ test("the visitor's dashboard: one Connect button, five symbols, the lesson play
   await p.until(`/GBPUSD/.test(document.querySelector(".native .pair").textContent)`);
   await p.ev(`location.hash = "dashboard"`);
   await p.click(".academyline a");
-  await p.until(`!!document.querySelector("dialog[open] video")`);
-  assert.equal(await p.ev("location.hash"), "#lessons");
+  // Since the Academy redesign a lesson has a page of its own instead of a dialog, so its address stays.
+  await p.until(`document.querySelector(".lnhead h2")?.textContent === "How to read a candlestick" && document.querySelector("video.lnplayer").readyState > 0`);
+  assert.match(await p.ev("location.hash"), /^#lessons\/[0-9a-f-]{36}$/);
   assert.deepEqual(p.errors, []);
   await p.close();
 });
@@ -449,13 +450,14 @@ test("News and Economic Calendar say when a feed is missing and never invent row
 
 test("a lesson plays, and the search narrows the list", { skip }, async () => {
   const p = await browser.page(BASE, { hash: "lessons" });
-  await p.type(".learnbar input", "zzzz");
-  await p.until(`!document.querySelector(".cards article")`);
-  await p.type(".learnbar input", "candle");
-  await p.click(".cards .thumb");
-  await p.until(`!!document.querySelector("dialog[open] video") && document.querySelector("dialog[open] video").readyState > 0`);
-  await p.key("Escape");
-  await p.until(`!document.querySelector("dialog[open]")`);
+  await p.type(".lntools input", "zzzz");
+  await p.until(`!!document.querySelector(".lnfound .lnempty") && !document.querySelector(".lncard")`);
+  await p.type(".lntools input", "candle");
+  await p.click(".lncard h3 a");
+  await p.until(`document.querySelector("video.lnplayer")?.readyState > 0`);
+  assert.equal(await p.ev(`document.querySelector("video.lnplayer").paused`), true, "nothing plays by itself");
+  await p.click(".lnback");
+  await p.until(`!!document.querySelector(".lncard") && location.hash === "#lessons"`);
   await p.close();
 });
 
@@ -661,6 +663,7 @@ test("on a phone a sheet can be pulled down, and a short pull brings it back", {
 
 test("a quick tap right after a dialog closed is not lost", { skip }, async () => {
   const p = await browser.page(BASE, { hash: "settings", width: 390, height: 800 });
+  await p.until(`!!document.querySelector(".settings")`);
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
   const middle = (e) => p.ev(`(() => { const r = ${e}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`);
   const tap = async (at) => {

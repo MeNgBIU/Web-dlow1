@@ -71,7 +71,7 @@
   color: var(--up);
   margin-top: 3px;
 }
-.sectionbar, .learnbar, .actions, .cardfoot {
+.sectionbar, .actions, .cardfoot {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;

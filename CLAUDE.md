@@ -24,3 +24,5 @@
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.
 - Economic Calendar: `docs/CALENDAR_REDESIGN.md`. Rules in `lib/econView.ts`, looks in `app/econ.css`, browser test `npm run test:econ-ui` (FIXTURE). Never show a figure,
   forecast, description or currency that a connected source does not give.
+- Academy: `docs/ACADEMY_REDESIGN_REPORT.md`. Rules in `lib/academy.ts`, looks in `app/academy.css`, browser test `npm run test:academy-ui` (FIXTURE lessons).
+  Never publish a lesson, duration or view count that is not real. Progress belongs to one website account and never needs MT5.

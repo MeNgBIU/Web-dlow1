@@ -1,8 +1,10 @@
 // Shared video lessons. Visitors list published lessons; the owner (or an authorized editor) saves drafts,
-// publishes, unpublishes, reorders and deletes. Lessons come only from uploaded files: URL fields are refused.
+// publishes, unpublishes, reorders and deletes, and manages the categories. A video is an uploaded file or a YouTube video
+// (`youtubeUrl`, of which only the id is kept); every other kind of link is refused.
+import { youtubeId } from "@/lib/data";
 import { sameOrigin, userFrom } from "@/lib/server/auth";
 import { getDb, tx } from "@/lib/server/db";
-import { canEditLessons, FORBIDDEN_SOURCE_FIELDS, getLesson, json, toClient, type LessonRow } from "@/lib/server/lessons";
+import { canEditLessons, categories, cleanText as text, FORBIDDEN_SOURCE_FIELDS, getLesson, json, playable, PLAYABLE, toClient, type LessonRow } from "@/lib/server/lessons";
 import { assetPath, removeQuietly, uploadPath } from "@/lib/server/media";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +14,7 @@ export async function GET(req: Request) {
   const editor = canEditLessons(user);
   const db = getDb();
   const rows = db
-    .prepare(editor ? "SELECT * FROM lessons ORDER BY sort, created" : "SELECT * FROM lessons WHERE status = 'published' AND media_key IS NOT NULL ORDER BY sort, created")
+    .prepare(editor ? "SELECT * FROM lessons ORDER BY sort, created" : `SELECT * FROM lessons WHERE status = 'published' AND ${PLAYABLE} ORDER BY sort, created`)
     .all() as unknown as LessonRow[];
   const progress: Record<string, { position: number; completed: boolean }> = {};
   if (user)
@@ -22,10 +24,23 @@ export async function GET(req: Request) {
       completed: number;
     }[])
       progress[p.lesson_id] = { position: p.position, completed: !!p.completed };
-  return json({ lessons: rows.map((r) => toClient(r, editor)), canManage: editor, signedIn: !!user, progress });
+  return json({ lessons: rows.map((r) => toClient(r, editor)), categories: categories(), canManage: editor, signedIn: !!user, progress });
 }
 
-const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const MAX_SECONDS = 36000;
+
+/** The stored spelling of a category, whatever the capitals of the one that was given. */
+const categoryNamed = (name: unknown) =>
+  typeof name === "string" ? (getDb().prepare("SELECT name FROM lesson_categories WHERE name = ?").get(name) as { name: string } | undefined)?.name : undefined;
+const addCategory = (name: string, nameKm = "") =>
+  getDb().prepare("INSERT INTO lesson_categories (name, name_km, sort) SELECT ?, ?, COALESCE(MAX(sort) + 1, 0) FROM lesson_categories").run(name, nameKm);
+/** A lesson is stored under a category of the list; a new name joins the list. */
+function categoryFor(name: string) {
+  if (!name) return "";
+  const known = categoryNamed(name);
+  if (!known) addCategory(name);
+  return known ?? name;
+}
 
 export async function POST(req: Request) {
   const user = userFrom(req);
@@ -48,18 +63,64 @@ export async function POST(req: Request) {
     const titleKm = text(l.titleKm, 160);
     const titleEn = text(l.titleEn, 160);
     if (!titleKm && !titleEn) return json({ error: "title required" }, 400);
-    const fields = [titleKm, titleEn, text(l.description, 5000), text(l.category, 80), Math.max(0, Math.min(9999, Math.round(Number(l.sort) || 0)))];
     const existing = l.id ? getLesson(l.id) : undefined;
     if (l.id && !existing) return json({ error: "lesson not found" }, 404);
-    if (existing) {
-      db.prepare("UPDATE lessons SET title_km = ?, title_en = ?, description = ?, category = ?, sort = ?, updated = ? WHERE id = ?").run(...fields, now, existing.id);
-      return json({ lesson: toClient(getLesson(existing.id)!, true) });
-    }
-    const id = crypto.randomUUID();
-    db.prepare(
-      "INSERT INTO lessons (id, title_km, title_en, description, category, sort, status, created, updated) VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?)",
-    ).run(id, ...fields, now, now);
-    return json({ lesson: toClient(getLesson(id)!, true) }, 201);
+    const youtube = l.source === "youtube" ? youtubeId(text(l.youtubeUrl, 2048)) : "";
+    if (l.source === "youtube" && !youtube) return json({ error: "not a YouTube video link" }, 400);
+    const seconds = Math.round(Number(l.duration)) || 0;
+    if (youtube && (seconds < 0 || seconds > MAX_SECONDS)) return json({ error: "bad duration" }, 400);
+    const id = existing?.id ?? crypto.randomUUID();
+    tx(() => {
+      if (!existing) db.prepare("INSERT INTO lessons (id, status, created, updated) VALUES (?, 'draft', ?, ?)").run(id, now, now);
+      db.prepare("UPDATE lessons SET title_km = ?, title_en = ?, description = ?, category = ?, sort = ?, updated = ? WHERE id = ?").run(
+        titleKm,
+        titleEn,
+        text(l.description, 5000, true),
+        categoryFor(text(l.category, 80)),
+        Math.max(0, Math.min(9999, Math.round(Number(l.sort) || 0))),
+        now,
+        id,
+      );
+      if ("descriptionKm" in l) db.prepare("UPDATE lessons SET description_km = ? WHERE id = ?").run(text(l.descriptionKm, 5000, true), id);
+      if (youtube) db.prepare("UPDATE lessons SET source = 'youtube', source_ref = ?, source_duration = ? WHERE id = ?").run(youtube, seconds || null, id);
+      // Back to the uploaded file, if there is one. Otherwise the change comes with the upload, so a published lesson always plays.
+      else if (l.source === "upload") db.prepare("UPDATE lessons SET source = 'upload' WHERE id = ? AND media_key IS NOT NULL").run(id);
+      if (typeof l.featured === "boolean") {
+        if (l.featured) db.prepare("UPDATE lessons SET featured = 0 WHERE id <> ?").run(id); // there is only one
+        db.prepare("UPDATE lessons SET featured = ? WHERE id = ?").run(Number(l.featured), id);
+      }
+    });
+    return json({ lesson: toClient(getLesson(id)!, true) }, existing ? 200 : 201);
+  }
+
+  if (action === "category-save") {
+    const name = text(b.name, 80);
+    const nameKm = text(b.nameKm, 80);
+    if (!name) return json({ error: "name required" }, 400);
+    const was = b.was ? categoryNamed(b.was) : undefined;
+    if (b.was && !was) return json({ error: "category not found" }, 404);
+    const same = categoryNamed(name);
+    if (same && same !== was) return json({ error: "category exists" }, 409);
+    tx(() => {
+      if (was) {
+        db.prepare("UPDATE lesson_categories SET name = ?, name_km = ? WHERE name = ?").run(name, nameKm, was);
+        db.prepare("UPDATE lessons SET category = ? WHERE category = ? COLLATE NOCASE").run(name, was);
+      } else addCategory(name, nameKm);
+    });
+    return json({ categories: categories() });
+  }
+  if (action === "category-delete") {
+    const name = categoryNamed(b.name);
+    if (!name) return json({ error: "category not found" }, 404);
+    const { n } = db.prepare("SELECT COUNT(*) AS n FROM lessons WHERE category = ? COLLATE NOCASE").get(name) as { n: number };
+    if (n) return json({ error: "category in use", lessons: n }, 409);
+    db.prepare("DELETE FROM lesson_categories WHERE name = ?").run(name);
+    return json({ categories: categories() });
+  }
+  if (action === "category-order") {
+    const names: unknown[] = Array.isArray(b.names) ? b.names.slice(0, 200) : [];
+    tx(() => names.forEach((n, i) => typeof n === "string" && db.prepare("UPDATE lesson_categories SET sort = ? WHERE name = ?").run(i, n)));
+    return json({ categories: categories() });
   }
 
   if (action === "reorder") {
@@ -72,8 +133,8 @@ export async function POST(req: Request) {
   if (!lesson) return json({ error: "lesson not found" }, 404);
 
   if (action === "publish") {
-    // Only a stored, validated, playable asset can be published.
-    if (!lesson.media_key) return json({ error: "upload a playable video first" }, 409);
+    // Only a lesson with a stored, checked video can be published.
+    if (!playable(lesson)) return json({ error: "upload a playable video first" }, 409);
     db.prepare("UPDATE lessons SET status = 'published', published_at = ?, updated = ? WHERE id = ?").run(now, now, lesson.id);
   } else if (action === "unpublish") {
     db.prepare("UPDATE lessons SET status = 'draft', updated = ? WHERE id = ?").run(now, lesson.id);

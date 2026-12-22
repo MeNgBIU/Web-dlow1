@@ -149,7 +149,12 @@ function cookie(id, days = 1) {
 const OWNER = cookie("local-owner");
 const call = (url, who, init = {}) => fetch(BASE + url, { ...init, headers: { ...(init.headers || {}), ...(who ? { Cookie: who } : {}) } });
 const postJson = (url, who, body, header) => call(url, who, { method: "POST", headers: { "Content-Type": "application/json", "X-Angkor": header }, body: JSON.stringify(body) });
-const lessons = (who) => call("/api/lessons", who).then((r) => r.json());
+/** The lessons made in these tests. The one that comes with the website (migration 8) has its own tests in academy.test.mjs. */
+const INTRO = "00000000-0000-4000-8000-000000000001";
+const lessons = async (who) => {
+  const j = await (await call("/api/lessons", who)).json();
+  return { ...j, lessons: j.lessons.filter((l) => l.id !== INTRO), intro: j.lessons.some((l) => l.id === INTRO) };
+};
 
 async function upload(who, lessonId, kind, file, name, { stopAfter } = {}) {
   const bytes = readFileSync(file);
@@ -171,6 +176,7 @@ async function upload(who, lessonId, kind, file, name, { stopAfter } = {}) {
 test("lessons: roles enforced on the server; URL sources refused", async () => {
   const guest = await lessons();
   assert.deepEqual(guest.lessons, []);
+  assert.equal(guest.intro, true, "only the lesson that comes with the website");
   assert.equal(guest.canManage, false);
   const user = cookie("member-1");
   assert.equal((await postJson("/api/lessons", null, { action: "save", lesson: { titleEn: "x" } }, "lesson-editor")).status, 401);

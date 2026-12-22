@@ -2,7 +2,7 @@
 import { Building2, Check, Copy, Info, Landmark, Plus, SquarePen, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { load, save, youtubeId, type Person, type Route, type Session } from "@/lib/data";
+import { youtubeId, type Person, type Route, type Session } from "@/lib/data";
 import type { EconEvent } from "@/lib/newsView";
 import type { ChartTheme } from "@/lib/themes";
 import type { Entry } from "./Calendar";
@@ -56,7 +56,6 @@ export default function Sections({
   const [guest, setGuest] = useState(false);
   const signIn = "/signin-with-chatgpt?return_to=" + encodeURIComponent("/#" + route);
   const [copied, setCopied] = useState("");
-  const [introDone, setIntroDone] = useState(false);
   const [event, setEvent] = useState<EconEvent | null>(null); // the event chosen on the dashboard or the News page
   const openCalendar = (e?: EconEvent) => {
     setEvent(e ?? null);
@@ -68,17 +67,8 @@ export default function Sections({
     trade: t("បន្ថែម P&L", "Add P&L"),
     broker: t("បន្ថែម Broker", "Add broker"),
   };
-  const introLesson: Entry = {
-    kind: "lesson",
-    id: "intro",
-    title: t("របៀបអានទៀនតម្លៃ", "How to read a candlestick"),
-    body: t("ស្វែងយល់ពី Open, High, Low និង Close តាមឧទាហរណ៍ទៀនពីរ។", "Read the open, high, low and close of two example candles."),
-    url: "",
-    done: introDone,
-  };
 
   useEffect(() => {
-    setIntroDone(load("lesson-intro", false));
     const ctl = new AbortController();
     fetch("/api/entries", { cache: "no-store", signal: ctl.signal })
       .then(async (r) => {
@@ -119,23 +109,18 @@ export default function Sections({
     setBusy(true);
     setError("");
     try {
-      if (entry.id === "intro") {
-        save("lesson-intro", !!entry.done);
-        setIntroDone(!!entry.done);
-      } else {
-        const r = await fetch("/api/entries", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Angkor": "editor" },
-          body: JSON.stringify(remove ? { remove: true, id: entry.id } : entry),
-        });
-        if (!r.ok) throw Error(String(r.status));
-        const saved = await r.json();
-        setEntries((list) =>
-          (remove ? list.filter((e) => e.id !== entry.id) : [saved, ...list.filter((e) => e.id !== entry.id)]).sort(
-            (a, b) => (b.created || 0) - (a.created || 0),
-          ),
-        );
-      }
+      const r = await fetch("/api/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Angkor": "editor" },
+        body: JSON.stringify(remove ? { remove: true, id: entry.id } : entry),
+      });
+      if (!r.ok) throw Error(String(r.status));
+      const saved = await r.json();
+      setEntries((list) =>
+        (remove ? list.filter((e) => e.id !== entry.id) : [saved, ...list.filter((e) => e.id !== entry.id)]).sort(
+          (a, b) => (b.created || 0) - (a.created || 0),
+        ),
+      );
       setPlaying(null);
       setEditing(null);
       setDeleting(null);
@@ -172,13 +157,13 @@ export default function Sections({
             </a>
           </div>
         )}
-        {failed && kind && <div className="warning">{t("មិនអាចផ្ទុកកំណត់ត្រាបាន។ សូមព្យាយាមម្ដងទៀត។", "Unable to load entries. Please try again.")}</div>}
+        {failed && kind && kind !== "lesson" && <div className="warning">{t("មិនអាចផ្ទុកកំណត់ត្រាបាន។ សូមព្យាយាមម្ដងទៀត។", "Unable to load entries. Please try again.")}</div>}
         {route === "dashboard" ? (
           <Dashboard t={t} person={person} linked={!!session} checked={checked} connect={() => connect()} openCalendar={openCalendar} symbols={symbols} select={select} />
         ) : route === "economy" ? (
           <EconCalendar t={t} start={event} />
         ) : kind === "lesson" ? (
-          <Lessons t={t} open={detail} legacy={mine} intro={introLesson} playLegacy={setPlaying} editLegacy={setEditing} deleteLegacy={setDeleting} />
+          <Lessons t={t} open={detail} legacy={mine} legacyFailed={failed} playLegacy={setPlaying} editLegacy={setEditing} deleteLegacy={setDeleting} />
         ) : kind === "trade" ? (
           <Calendar
             t={t}
@@ -351,18 +336,14 @@ export default function Sections({
         )}
         {playing && (
           <Modal title={playing.title} close={close} wide>
-            {playing.id === "intro" ? (
-              <video src="/candles.mp4" className="video" playsInline autoPlay controls muted />
-            ) : (
-              <iframe
-                className="video"
-                title={playing.title}
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-                src={"https://www.youtube-nocookie.com/embed/" + youtubeId(playing.url) + "?autoplay=1"}
-              />
-            )}
+            <iframe
+              className="video"
+              title={playing.title}
+              allow="encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              src={"https://www.youtube-nocookie.com/embed/" + youtubeId(playing.url)}
+            />
             <p>{playing.body}</p>
             {playing.url && (
               <a href={playing.url} target="_blank" rel="noopener noreferrer">

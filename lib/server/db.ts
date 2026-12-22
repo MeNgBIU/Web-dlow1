@@ -352,6 +352,27 @@ const MIGRATIONS: string[] = [
      PRIMARY KEY (user, source, symbol, id)
    ) WITHOUT ROWID;
    CREATE INDEX IF NOT EXISTS chart_drawings_rev ON chart_drawings (user, source, symbol, rev);`,
+  // 8: Academy: where a lesson's video comes from, a Khmer description, the featured lesson, categories the admins manage.
+  // Additions only: older code still runs on this database. "How to read a candlestick" was written into the page itself; now it is a
+  // lesson like the others (its video and picture stay in public/), so it can be edited, and its completion belongs to an account.
+  `ALTER TABLE lessons ADD COLUMN description_km TEXT NOT NULL DEFAULT '';
+   ALTER TABLE lessons ADD COLUMN source TEXT NOT NULL DEFAULT 'upload' CHECK (source IN ('upload', 'youtube', 'builtin'));
+   ALTER TABLE lessons ADD COLUMN source_ref TEXT;
+   ALTER TABLE lessons ADD COLUMN source_duration REAL;
+   ALTER TABLE lessons ADD COLUMN featured INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE lesson_categories (
+     name TEXT PRIMARY KEY COLLATE NOCASE,
+     name_km TEXT NOT NULL DEFAULT '',
+     sort INTEGER NOT NULL
+   );
+   INSERT INTO lesson_categories VALUES ('Forex basics', 'មូលដ្ឋាន Forex', 0), ('Technical analysis', 'ការវិភាគបច្ចេកទេស', 1), ('ICT / SMC', '', 2),
+     ('Risk management', 'ការគ្រប់គ្រងហានិភ័យ', 3), ('Trading psychology', 'ចិត្តសាស្ត្រជួញដូរ', 4), ('Trading strategies', 'យុទ្ធសាស្ត្រជួញដូរ', 5);
+   INSERT OR IGNORE INTO lesson_categories SELECT DISTINCT category, '', 6 FROM lessons WHERE category <> '';
+   UPDATE lessons SET category = (SELECT c.name FROM lesson_categories c WHERE c.name = lessons.category) WHERE category <> '';
+   INSERT INTO lessons (id, title_km, title_en, description, description_km, category, sort, status, source, source_ref, source_duration, featured, created, updated, published_at)
+     SELECT '00000000-0000-4000-8000-000000000001', 'របៀបអានទៀនតម្លៃ', 'How to read a candlestick', 'Read the open, high, low and close of two example candles.',
+       'ស្វែងយល់ពី Open, High, Low និង Close តាមឧទាហរណ៍ទៀនពីរ។', 'Forex basics', 0, 'published', 'builtin', 'candles', 30, 1, at, at, at
+     FROM (SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000 AS at);`,
 ];
 
 function migrate(d: DatabaseSync) {

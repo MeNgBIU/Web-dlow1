@@ -3,6 +3,35 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-22 19:45: Academy redesign (owner's reference picture)
+
+**ON 3010 since 2026-12-22 19:45 (owner: "ដាក់លើ 3010"), committed on `ict-liquidity-fvg` (owner: "commit Academy ថ្មី"), not pushed.** Backup `backups/angkor-backup-2026-12-22_194339-339` of the PILOT database checked undamaged, equal to the live
+tables; only the 3010 window stopped (28 seconds away, 3020 kept running); build PASS from the same files as the tested copies; started by the task "Dlowfinancial pilot"; mode PILOT.
+Database 7 to 8: one lesson and six categories more, every other table count unchanged. Seen as a guest: Academy (desktop, phone in Khmer, midnight), the lesson plays, eight
+other pages, no page errors; a guest's change is refused (401); the sign-in link keeps the way back. NOT seen there: a signed-in member or administrator.
+The demo account was not reconnected since the restart at 18:55 (last sync 18:26); it still needs the investor password.
+ Branch `ict-liquidity-fvg`; the uncommitted ICT, P&L and MT5 work was kept.
+Details: `ACADEMY_REDESIGN_REPORT.md`.
+- New: library with featured lesson, own progress, search with categories; a page for each lesson; My learning; form, preview, publishing, featuring and
+  categories for administrators. Guests watch without an account; progress needs a website account, never MT5.
+- **Migration 8** (additions only): five columns, table `lesson_categories`, and "How to read a candlestick" as a real record (it was written into the page).
+  `data/angkor.db` (port 3000) keeps its old version until a new build starts on it.
+- YouTube is allowed again for administrators (one checked field, only the video id is stored); this replaces the Phase 02 rule.
+- Files: `lib/academy.ts`, `lib/server/{db,lessons}.ts`, `app/api/lessons/**`, `app/api/uploads/[id]/route.ts`, `components/{Lessons,LessonParts,LessonWatch,LessonEditor,Sections}.tsx`,
+  `app/{academy,phase2,sections}.css`, `app/layout.tsx`, `package.json`, `tests/{academy*,phase2,ui,drawing-store.unit}`, docs, `docs/screenshots/academy-redesign/`.
+  `Sections.tsx`, `layout.tsx`, `package.json` and `ui.test.mjs` also hold the earlier uncommitted work.
+- Tests on copies: tsc, build PASS; `npm test` 222/222; `test:api` 39/39; `test:mt5` 29 + 27/27 (SIMULATED); `test:academy-ui` 12/12; `test:ui` 28/28;
+  `test:accounts-ui` 15/15; `test:pnl-ui` 9/9; `test:econ-ui` 7/7; `test:market-ui` 41/43 (FIXTURE) in four parts. Of the two left, the ICT test passed 2 of 2 alone, and
+  "a rectangle" passes or fails with the minute, on `aa605dc` too (run at the same moment). No linter.
+- The commit holds the Academy only; the ICT, P&L and MT5 work stays uncommitted. The committed files were built and tested by themselves: `npm test` 206/206
+  (16 tests belong to the uncommitted work), `test:api` 39/39, `test:academy-ui` 11/11 (without the pictures), `test:ui` 28/28. For that the row of buttons in the
+  delete question got its own class `lnacts` (it used one of `pnl.css`); it looks the same, and 3010 has the earlier name.
+- NOT TESTED: physical phones, Safari, Firefox; a real YouTube video; signed in on 3010.
+- Codex review prompt: review the uncommitted Academy against `AGENTS.md` and `docs/ACADEMY_REDESIGN_REPORT.md`. Look for: a draft, its file or its picture
+  reaching a visitor; an administrator action accepted from a member; progress of one account shown to or changed by another, also after signing out in the same
+  tab; a link other than a YouTube video accepted; migration 8 losing or changing a lesson; "completed" shown when saving failed; CSS that reaches other
+  pages; missing Khmer; contrast.
+
 ## 2026-12-22 11:35: Economic Calendar redesign (owner's reference picture)
 
 **On 3010 since 11:28** (owner: "Put it on 3010"). **Committed 2026-12-22 (owner asked), not pushed.** Backup `backups/angkor-backup-2026-12-22_112727-667` checked undamaged; only the

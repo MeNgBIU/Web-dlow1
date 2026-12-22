@@ -1,0 +1,850 @@
+/* The Academy (redesign 2026-12-22, after the owner's reference picture): library, one lesson, My learning, and the administrators' dialogs.
+   All names start with "ln". Only theme tokens. The upload box and its bar are in phase2.css, movement tokens in globals.css. */
+.inner:has(> .lnpage) {
+  max-width: 1480px;
+}
+.lnpage {
+  flex-direction: column;
+  gap: 20px;
+  display: flex;
+}
+.lnpanel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.lnhello {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  display: flex;
+}
+.lnhello h2 {
+  letter-spacing: -0.02em;
+  font-size: var(--t30);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.lnhello p {
+  color: var(--muted);
+  font-size: var(--t16);
+}
+.lnheadacts {
+  gap: 10px;
+  display: flex;
+}
+
+/* ---------- the picture of a lesson ---------- */
+.lnpic {
+  aspect-ratio: 16/9;
+  isolation: isolate;
+  color: #fff;
+  background: var(--tint);
+  border-radius: 12px;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  display: grid;
+  position: relative;
+  overflow: hidden;
+}
+.lnpic > :is(img, video) {
+  object-fit: cover;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  transition: scale var(--motion-normal) var(--ease-out);
+  position: absolute;
+  inset: 0;
+}
+.lnnofile {
+  color: var(--icon);
+  width: 34px;
+  height: 34px;
+}
+.lnplay {
+  background: #0d1019c7;
+  border-radius: 50%;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding-left: 3px;
+  transition: background-color var(--motion-normal), color var(--motion-normal);
+  display: grid;
+}
+.lntime, .lndone {
+  color: #fff;
+  background: #0e141fe0;
+  border-radius: 6px;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: var(--t12);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 20px;
+  display: flex;
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+}
+.lndone {
+  background: #04664a;
+  top: 10px;
+  bottom: auto;
+}
+.lnpart {
+  background: #0e141f99;
+  height: 5px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.lnpart i, .lnbar i {
+  background: var(--accent);
+  transform-origin: left;
+  height: 100%;
+  transition: transform 0.4s var(--ease-out);
+  display: block;
+}
+.lnpart i {
+  background: #5b8cff;
+}
+
+/* ---------- featured lesson and progress ---------- */
+.lntop {
+  gap: 20px;
+  display: grid;
+}
+.lnfeature {
+  gap: 20px;
+  padding: 16px;
+  display: grid;
+}
+.lnfeature > div {
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  display: grid;
+}
+.lnfeature h3 {
+  overflow-wrap: anywhere;
+  letter-spacing: -0.015em;
+  font-size: var(--t22);
+  font-weight: 700;
+  line-height: 1.45;
+}
+.lnfeature p {
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.lnfeature .primary {
+  margin-top: 6px;
+  padding-inline: 22px;
+}
+.lnfeature .lnplay {
+  width: 64px;
+  height: 64px;
+}
+.lnprogress {
+  align-content: start;
+  gap: 14px;
+  padding: 20px 24px 14px;
+  display: grid;
+}
+.lnprogress h3 {
+  font-size: var(--t18);
+  font-weight: 700;
+}
+.lnprogress > .outline {
+  justify-self: start;
+  margin-bottom: 8px;
+}
+.lncount {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  display: flex;
+}
+.lncount > span:first-child {
+  display: grid;
+}
+.lncount b {
+  font-size: var(--t30);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.lnpercent {
+  color: var(--focus);
+  background: var(--tint);
+  border-radius: 99px;
+  padding: 4px 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.lnbar {
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+  border-radius: 99px;
+  height: 10px;
+  overflow: hidden;
+}
+.lnbar i {
+  border-radius: inherit;
+}
+.lnmy {
+  border-top: 1px solid var(--line);
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 4px;
+  padding-top: 8px;
+  font-weight: 600;
+  display: flex;
+}
+.lnmy svg:last-child {
+  transition: translate var(--motion-normal) var(--ease-out);
+}
+.lntop.alone .lnprogress {
+  max-width: 560px;
+}
+
+/* ---------- the library ---------- */
+.lnlibrary {
+  gap: 16px;
+  min-width: 0;
+  margin-top: 8px;
+  display: grid;
+}
+.lnlibrary h2 {
+  letter-spacing: -0.015em;
+  font-size: var(--t22);
+  font-weight: 700;
+}
+.lnlibrary > h3 {
+  font-size: var(--t18);
+}
+.lntools {
+  align-items: center;
+  gap: 12px 20px;
+  min-width: 0;
+  display: grid;
+}
+.lntools .pills {
+  min-width: 0;
+}
+.lntools .pills button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on);
+}
+.lnfound {
+  animation: atc-fade var(--motion-normal) var(--ease-out);
+}
+.lngrid {
+  gap: 20px;
+  display: grid;
+}
+.lncard {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  transition:
+    box-shadow var(--motion-normal),
+    border-color var(--motion-normal),
+    scale var(--motion-fast);
+  position: relative;
+}
+.lntext {
+  flex: 1;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  padding: 0 4px 6px;
+  display: grid;
+}
+.lntag {
+  color: var(--focus);
+  background: var(--tint);
+  border-radius: 99px;
+  padding: 1px 10px;
+  font-weight: 500;
+}
+.lntext h3 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: var(--t16);
+}
+.lntext h3 :is(a, button) {
+  color: var(--text);
+  text-align: left;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-weight: 600;
+  display: -webkit-box;
+  overflow: hidden;
+}
+/* the whole card opens the lesson; the buttons of an administrator lie above it */
+.lntext h3 :is(a, button):after {
+  content: "";
+  border-radius: var(--r);
+  z-index: 1;
+  position: absolute;
+  inset: 0;
+}
+.lntext h3 :is(a, button):focus-visible {
+  outline: none;
+}
+.lntext h3 :is(a, button):focus-visible:after {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.lntext p {
+  color: var(--muted);
+  font-size: var(--t14);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.lnadmin {
+  border-top: 1px solid var(--subline);
+  z-index: 2;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0 0 4px;
+  display: flex;
+  position: relative;
+}
+.lnadmin > span:first-child {
+  margin-right: auto;
+}
+.lnadmin .ic {
+  width: 40px;
+  height: 40px;
+}
+.lnadmin .ic svg {
+  width: 19px;
+}
+.lnstate {
+  color: var(--warn);
+  background: var(--warnbg);
+  border-radius: 99px;
+  padding: 1px 10px;
+  font-size: var(--t13);
+  font-weight: 500;
+}
+.lnstate.published {
+  color: var(--up);
+  background: var(--rise);
+}
+@media (hover: hover) {
+  .lncard:hover {
+    border-color: var(--stroke);
+    box-shadow: 0 8px 24px #1118271a;
+  }
+  :is(.lncard, .lnfeature, .lnrelated a):hover .lnpic > :is(img, video) {
+    scale: 1.03;
+  }
+  :is(.lncard, .lnrelated a):hover .lnplay {
+    background: var(--accent);
+    color: var(--on);
+  }
+  .lnmy:hover svg:last-child {
+    translate: 3px;
+  }
+  .lnsteps a:hover, .lnrelated a:hover {
+    border-color: var(--stroke);
+    color: var(--focus);
+  }
+  .lnback:hover {
+    background: var(--hover);
+  }
+}
+.lncard:has(h3 :active) {
+  scale: 0.99;
+}
+.lnempty {
+  text-align: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 20px;
+  display: grid;
+}
+.lnempty > svg {
+  color: var(--focus);
+  background: var(--tint);
+  border-radius: 14px;
+  width: 52px;
+  height: 52px;
+  padding: 13px;
+}
+.lnempty h3 {
+  font-size: var(--t18);
+}
+.lnempty p {
+  color: var(--muted);
+  max-width: 52ch;
+}
+.lnempty :is(.outline, .primary) {
+  margin-top: 8px;
+}
+.lnproblem {
+  background: var(--fall);
+  color: var(--down);
+  border-radius: var(--rc);
+  padding: 10px 14px;
+  font-size: var(--t14);
+}
+.lnstale {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  display: flex;
+}
+.lnnote {
+  background: var(--warnbg);
+  color: var(--warn);
+  border-radius: var(--rc);
+  padding: 8px 14px;
+  font-size: var(--t14);
+}
+
+/* ---------- waiting: the shape of the page, so that nothing jumps ---------- */
+.lnwait {
+  gap: 28px;
+  display: grid;
+  animation: atc-fade var(--motion-normal) 0.15s both;
+}
+.lnwait i {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  position: relative;
+  overflow: hidden;
+}
+.lnwait i:before {
+  content: "";
+  background: linear-gradient(90deg, transparent, var(--hover), transparent);
+  animation: ln-shine 1.3s ease-in-out infinite;
+  position: absolute;
+  inset: 0;
+  translate: -100%;
+}
+@keyframes ln-shine {
+  to {
+    translate: 100%;
+  }
+}
+.lnwaitwide {
+  min-height: 250px;
+}
+.lnwaitside {
+  min-height: 200px;
+}
+.lnwaitcard {
+  aspect-ratio: 1.2;
+}
+.lnwaittitle {
+  width: min(420px, 80%);
+  height: 68px;
+}
+.lnwaitplayer {
+  aspect-ratio: 16/9;
+  max-width: 1060px;
+  max-height: 72dvh;
+}
+
+/* ---------- one lesson ---------- */
+.lnback {
+  color: var(--focus);
+  border-radius: var(--rs);
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  margin: -8px 0 -8px -10px;
+  padding: 0 12px 0 10px;
+  font-weight: 600;
+  display: inline-flex;
+}
+.lnwatch {
+  align-items: start;
+  gap: 24px;
+  display: grid;
+}
+.lnmain {
+  gap: 16px;
+  min-width: 0;
+  max-width: 1060px;
+  display: grid;
+}
+.lnplayer {
+  aspect-ratio: 16/9;
+  background: #070a0e;
+  border: 0;
+  border-radius: var(--r);
+  width: 100%;
+  max-height: 72dvh;
+  display: block;
+}
+.lnbroken {
+  color: #fff;
+  text-align: center;
+  place-content: center;
+  place-items: center;
+  gap: 8px;
+  padding: 16px;
+  display: grid;
+}
+.lnbroken small {
+  color: #c6d0df;
+}
+.lnbroken .outline {
+  margin-top: 6px;
+}
+.lnhead {
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  display: grid;
+}
+.lnunder {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 24px;
+  display: flex;
+}
+.lnhead h2 {
+  overflow-wrap: anywhere;
+  letter-spacing: -0.015em;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.lnmark {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  display: flex;
+}
+.lnfinished {
+  color: var(--up);
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  display: inline-flex;
+}
+.lnabout {
+  flex: 1 1 300px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 75ch;
+}
+.lnoutside {
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  font-size: var(--t14);
+  display: inline-flex;
+}
+.lnsteps {
+  gap: 14px;
+  margin-top: 4px;
+  display: grid;
+}
+.lnsteps a {
+  color: var(--text);
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 18px;
+  display: flex;
+}
+.lnsteps span {
+  min-width: 0;
+  display: grid;
+}
+.lnsteps b, .lnrelated b {
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.lnsteps .lnnext {
+  text-align: right;
+  justify-content: flex-end;
+}
+.lnrelated {
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  display: grid;
+}
+.lnrelated h3 {
+  font-size: var(--t18);
+}
+.lnrelated a {
+  color: var(--text);
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  font-size: var(--t15);
+  display: flex;
+}
+.lnrelated .lnpic {
+  border-radius: 10px;
+  width: 132px;
+}
+.lnrelated .lnplay {
+  width: 34px;
+  height: 34px;
+}
+.lnrelated .lnplay svg {
+  width: 15px;
+}
+.lnrelated :is(.lntime, .lndone) {
+  padding: 0 5px;
+  bottom: 5px;
+  right: 5px;
+}
+.lnrelated .lndone {
+  top: 5px;
+  bottom: auto;
+}
+
+/* ---------- administrators: the lesson form and the categories ---------- */
+.lnacts {
+  gap: 12px;
+  display: flex;
+}
+.lnacts > * {
+  flex: 1;
+}
+.lnpair {
+  gap: 14px;
+  display: grid;
+}
+.lnfile {
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+}
+label:has(> .lnfile) {
+  cursor: pointer;
+  position: relative;
+}
+label:has(> .lnfile:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.lnform .video {
+  max-height: 40dvh;
+}
+.lnthumbrow {
+  align-items: center;
+  gap: 16px;
+  display: flex;
+}
+.lnthumbrow .lnpic {
+  width: 176px;
+}
+.lnthumbrow > div {
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--t14);
+  display: grid;
+}
+.lnthumbrow .outline {
+  margin-top: 6px;
+}
+.lncheck {
+  cursor: pointer;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  display: flex;
+}
+.lncheck input {
+  flex: none;
+  margin-top: 2px;
+}
+.lncheck span {
+  font-size: var(--t14);
+  display: grid;
+}
+.lnsaved {
+  color: var(--up);
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: var(--t14);
+  font-weight: 500;
+  display: inline-flex;
+}
+.lndanger {
+  background: #c22740;
+  color: #fff;
+}
+@media (hover: hover) {
+  .lndanger:not(:disabled):hover {
+    background: #a81e35;
+  }
+}
+.lncats {
+  gap: 10px;
+  display: grid;
+}
+.modalbody form.lncat {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.lncat .ic {
+  width: 40px;
+  height: 40px;
+}
+
+/* ---------- widths: phone 1 column, tablet 2, computer 3, wide computer 4 ---------- */
+@media (min-width: 600px) {
+  .lntools {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 360px);
+  }
+  .lntools .pills {
+    grid-column: 1 / -1;
+  }
+  .lngrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lnfeature {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 28px;
+  }
+  .lnpair, .lnsteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lnsteps .lnnext {
+    grid-column: 2;
+  }
+  .lnrelated {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lnrelated h3 {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 900px) {
+  .lntop:not(.alone) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (min-width: 1101px) {
+  .lngrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lnwatch:has(> .lnrelated) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .lnwatch .lnrelated {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1360px) {
+  .lntop:not(.alone) {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .lnfeature {
+    gap: 32px;
+  }
+}
+@media (min-width: 1680px) {
+  .lntools {
+    grid-template-columns: auto minmax(220px, 1fr) auto;
+  }
+  .lntools .pills {
+    grid-column: auto;
+  }
+  .lngrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .lnpage {
+    gap: 16px;
+  }
+  .lnhello h2 {
+    font-size: 1.5rem;
+  }
+  .lnhello p {
+    font-size: var(--t15);
+  }
+  .lnheadacts, .lnheadacts > *, .lnfeature .primary, .lnprogress > .outline, .lnmark, .lnmark > :is(.primary, .outline) {
+    flex: 1;
+  }
+  .lnheadacts {
+    flex-basis: 100%;
+  }
+  .lnfeature .primary, .lnprogress > .outline {
+    justify-self: stretch;
+  }
+  .lntop, .lngrid {
+    gap: 14px;
+  }
+  .lnfeature {
+    padding: 12px 12px 16px;
+  }
+  .lnfeature > div {
+    padding-inline: 4px;
+  }
+  .lnprogress {
+    padding: 16px 16px 8px;
+  }
+  .lnadmin .ic, .lncat .ic, .lnpage .speeds button {
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .lnhead h2 {
+    font-size: 1.375rem;
+  }
+  .lnplayer {
+    border-radius: 12px;
+  }
+  .modalbody form.lncat {
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--subline);
+    padding-bottom: 10px;
+  }
+  .lncat input {
+    flex: 1 1 40%;
+  }
+  .lnthumbrow .lnpic {
+    width: 120px;
+  }
+  .lnform .lessonbuttons .lnsaved:empty {
+    display: none;
+  }
+  .lnform .lessonbuttons > button {
+    flex: 1;
+  }
+}

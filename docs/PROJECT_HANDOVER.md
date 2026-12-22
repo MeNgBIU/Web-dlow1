@@ -22,6 +22,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Hybrid sync | Complete | First sync and Refresh PASS with the real demo account. Scheduled sync and backfill: SIMULATED |
 | P&L calendar and analytics | Complete | Real demo: 165 deals add up to the MT5 balance. Against an MT5 report: NOT TESTED |
 | Economic Calendar redesign | On 3010 since 2026-12-22 11:28, committed, not pushed | `CALENDAR_REDESIGN.md`, 2026-12-22. Real schedules seen; figures FIXTURE |
+| Academy redesign | On 3010 since 2026-12-22 19:45, committed, not pushed | `ACADEMY_REDESIGN_REPORT.md`, 2026-12-22. Migration 8 |
 | Simple News, Economic Calendar, P&L screens | Complete, on all three sites | Browser checks on SIMULATED accounts. With a real account: NOT TESTED |
 | Native real-time chart | Code complete, real history PASS | Real Lirunex demo history (`XAUUSD.std`) reaches 3010. All 21 timeframes: PASS with real history. Live ticks: PENDING. Guests may watch on 3010 (private network only). `NATIVE_CHART_ARCHITECTURE.md` |
 | ICT indicator: BSL, SSL, FVG | On 3010, not committed | `ICT_INDICATOR_PROGRESS.md`. FIXTURE tests PASS; real history seen as a guest |

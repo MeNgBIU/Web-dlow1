@@ -2,6 +2,14 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Academy redesign (2026-12-22, on 3010 since 19:45, committed, not pushed)
+
+1. Done: page, lesson page, administration, migration 8, tests, pictures, docs (`ACADEMY_REDESIGN_REPORT.md`).
+2. **Owner:** sign in on 3010 as administrator and look at the Academy.
+3. **Owner:** add the first own lessons, and look on a real iPhone, iPad and Android; try one real YouTube lesson.
+4. `test:market-ui` "a rectangle: border, fill …" passes or fails with the minute (the invented prices follow the clock, the trend line can lie over the rectangle;
+   the same on `aa605dc`). Give the test fixed places that do not cross.
+
 ## Economic Calendar redesign (2026-12-22, on 3010 since 11:28, committed, not pushed)
 
 1. Done: page, tests, docs (`CALENDAR_REDESIGN.md`).

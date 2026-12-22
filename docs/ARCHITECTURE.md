@@ -40,7 +40,7 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `Calendar.tsx`, `Analytics.tsx`, `Accounts.tsx` | P&L calendar, manual and MT5; status, analytics, weeks; linked accounts |
 | `News.tsx`, `EconCalendar.tsx` (with `EconDetails.tsx`, `EconParts.tsx`), `Sections.tsx` | News, economic calendar, and the page that switches between them |
 | `Parts.tsx` | Shared parts: segments, filter panel, folds, Khmer dates. Their logic is in `lib/pnlView.ts` and `lib/newsView.ts` |
-| `Lessons.tsx`, `Brokers.tsx` | Lessons and upload, broker page |
+| `Lessons.tsx` (with `LessonParts.tsx`, `LessonWatch.tsx`, `LessonEditor.tsx`), `Brokers.tsx` | Academy: library, one lesson, administration (rules in `lib/academy.ts`); broker page |
 
 ## API
 
@@ -50,7 +50,7 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `/api/brokers` | Broker list, owner writes |
 | `/api/market-news`, `/api/econ` | News and economic calendar |
 | `/api/market/ticket`, `/api/market/timeframes`, `/api/market/look` | Native chart: ticket for the price stream, starred timeframes and look of the chart of one member |
-| `/api/lessons`, `/api/lessons/progress`, `/api/uploads`, `/api/uploads/[id]`, `/api/media/[key]` | Lessons, resumable upload, playback |
+| `/api/lessons`, `/api/lessons/progress`, `/api/uploads`, `/api/uploads/[id]`, `/api/media/[key]` | Lessons, categories and progress, resumable upload, playback |
 | `/api/broker/[action]`, `/api/broker/mt5/[route]` | Broker connection and MT5 data |
 | `/api/mt5/[action]`, `/api/mt5-relay` | Self-hosted MT5, connector relay |
 | `/account/...` | Website accounts: register, sign in, profile, password, email links (server-rendered) |
@@ -62,11 +62,11 @@ SameSite=Lax cookie: a random token stored as a hash for accounts, HMAC-signed d
 
 ## Server code and data
 
-- `lib/server/db.ts` opens SQLite in WAL mode and runs additive migrations tracked by `PRAGMA user_version` (now 5).
+- `lib/server/db.ts` opens SQLite in WAL mode and runs additive migrations tracked by `PRAGMA user_version` (now 8).
 - Tables: `meta`, `entries`, `brokers`, `lessons`, `uploads`, `lesson_progress`, `econ_events`, `econ_sync`, `econ_obs`,
   `broker_connections`, `broker_deals`, `broker_sync`, `pilot_users`; since version 5 also `users`, `user_sessions`,
   `user_tokens`, `broker_registry`, `broker_servers`, `daily_pnl`, `account_snapshots`, `sync_jobs`, `sync_history`,
-  `worker_leases`, `audit_events`.
+  `worker_leases`, `audit_events`; since version 8 `lesson_categories`.
 - Hybrid sync (`lib/server/sync.ts`, `store.ts`, `mt5host.ts`): see `HYBRID_SYNC_ARCHITECTURE.md`.
 - Money uses BigInt micro-units (`lib/decimal.ts`). Days follow Cambodia time, UTC+7 (`lib/time.ts`).
 - `data/` is ignored by git. Recent data can be only in `angkor.db-wal`, so do not copy `angkor.db` by hand.

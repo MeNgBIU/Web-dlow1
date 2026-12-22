@@ -1,7 +1,7 @@
 // Per-user resume position and completion, kept separate from the shared lesson record.
 import { sameOrigin, userFrom } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { canEditLessons, getLesson, json } from "@/lib/server/lessons";
+import { canEditLessons, durationOf, getLesson, json } from "@/lib/server/lessons";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +17,15 @@ export async function POST(req: Request) {
   }
   const lesson = getLesson(b?.id);
   if (!lesson || (lesson.status !== "published" && !canEditLessons(user))) return json({ error: "lesson not found" }, 404);
-  const position = Math.max(0, Math.min(Number(b.position) || 0, lesson.media_duration || 0));
-  const completed = b.completed === true ? 1 : 0;
-  getDb()
+  const position = Math.max(0, Math.min(Number(b.position) || 0, durationOf(lesson) || 0));
+  // While a video plays only the position is sent. It must not take back a completion that was stored a moment before.
+  const completed = typeof b.completed === "boolean" ? Number(b.completed) : null;
+  const row = getDb()
     .prepare(
-      `INSERT INTO lesson_progress (user, lesson_id, position, completed, updated) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (user, lesson_id) DO UPDATE SET position = excluded.position, completed = excluded.completed, updated = excluded.updated`,
+      `INSERT INTO lesson_progress (user, lesson_id, position, completed, updated) VALUES (?, ?, ?, COALESCE(?, 0), ?)
+       ON CONFLICT (user, lesson_id) DO UPDATE SET position = excluded.position, completed = COALESCE(?, completed), updated = excluded.updated
+       RETURNING completed`,
     )
-    .run(user.id, lesson.id, position, completed, Date.now());
-  return json({ id: lesson.id, position, completed: !!completed });
+    .get(user.id, lesson.id, position, completed, Date.now(), completed) as { completed: number };
+  return json({ id: lesson.id, position, completed: !!row.completed });
 }

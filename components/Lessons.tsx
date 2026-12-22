@@ -1,737 +1,367 @@
 "use client";
-import { Check, Eye, EyeOff, FileVideo, Play, Plus, RotateCcw, Search, SquarePen, Trash2, Upload, Video, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// The Academy: "#lessons" is the library, "#lessons/<id>" one lesson, "#lessons/my" what the signed-in person has learned.
+// Everybody sees published lessons. The server decides who is an administrator and refuses everyone else's changes.
+import { ArrowLeft, BookOpen, CirclePlay, Eye, EyeOff, Play, Plus, Search, SearchX, SquarePen, Tags, Trash2, TriangleAlert, Video } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { featuredOf, findLessons, INTRO, isPublished, learned, watched, type Academy, type Lesson, type Progress } from "@/lib/academy";
 import { load, save, youtubeId } from "@/lib/data";
 import type { Entry } from "./Calendar";
+import { categoryOf, Featured, Invite, LessonCard, LessonsWaiting, Nothing, ProgressCard, Retry, titleOf } from "./LessonParts";
+import LessonWatch from "./LessonWatch";
 import { Modal, Spinner, type T } from "./ui";
 
-type Lesson = {
-  id: string;
-  titleKm: string;
-  titleEn: string;
-  description: string;
-  category: string;
-  sort: number;
-  duration: number | null;
-  size: number | null;
-  video: string | null;
-  thumb: string | null;
-  status?: "draft" | "published";
-  ready?: boolean;
-  codecs?: string | null;
-};
-type Progress = Record<string, { position: number; completed: boolean }>;
-type UploadState = { kind: "video" | "thumb"; id?: string; received: number; size: number; state: "idle" | "uploading" | "processing" | "ready" | "failed" | "cancelled"; error?: string };
-
+const LessonEditor = dynamic(() => import("./LessonEditor"), { ssr: false });
+const Categories = dynamic(() => import("./LessonEditor").then((m) => m.Categories), { ssr: false });
 const EDIT = { "Content-Type": "application/json", "X-Angkor": "lesson-editor" };
-const mb = (n: number) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB");
-const clock = (s: number | null) => (s == null ? "" : Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0"));
 
-/**
- * Video lessons. Visitors browse, search and play published uploads; the owner uploads MP4 files from this
- * computer, saves drafts and publishes. Earlier personal YouTube records and the intro lesson stay visible.
- */
 export default function Lessons({
   t,
   open,
   legacy,
-  intro,
+  legacyFailed,
   playLegacy,
   editLegacy,
   deleteLegacy,
 }: {
   t: T;
-  open: string; // a lesson chosen on the dashboard: "#lessons/<id>"
-  legacy: Entry[];
-  intro: Entry;
+  open: string; // the part of the address after "#lessons/"
+  legacy: Entry[]; // YouTube links a person saved for themself before lessons were shared
+  legacyFailed: boolean;
   playLegacy: (e: Entry) => void;
   editLegacy: (e: Entry) => void;
   deleteLegacy: (e: Entry) => void;
 }) {
-  const [lessons, setLessons] = useState<Lesson[]>([]);
-  const [canManage, setCanManage] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
-  const [progress, setProgress] = useState<Progress>({});
-  const [loaded, setLoaded] = useState(false);
+  const [data, setData] = useState<Academy | null>(null);
   const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(true);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
-  const [editing, setEditing] = useState<Lesson | null>(null);
-  const [playing, setPlaying] = useState<Lesson | null>(null);
+  const [editing, setEditing] = useState<Lesson | "new" | null>(null);
+  const [sorting, setSorting] = useState(false); // the categories dialog
   const [deleting, setDeleting] = useState<Lesson | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const title = (l: Lesson) => t(l.titleKm || l.titleEn, l.titleEn || l.titleKm);
+  const page = useRef<HTMLDivElement>(null);
+  const listTop = useRef(0);
 
   async function refresh() {
+    setAsking(true);
     try {
       const r = await fetch("/api/lessons", { cache: "no-store" });
-      if (!r.ok) throw Error();
-      const j = await r.json();
-      const local: Progress = load("lesson-progress", {});
-      setLessons(j.lessons);
-      setCanManage(j.canManage);
-      setSignedIn(j.signedIn);
-      setProgress(j.signedIn ? j.progress : local);
+      if (!r.ok) throw Error(String(r.status));
+      const j: Academy = await r.json();
+      // A guest's place in a video stays in this browser. Completed lessons belong to an account only.
+      if (!j.signedIn) j.progress = Object.fromEntries(Object.entries(load<Progress>("lesson-progress", {})).map(([id, p]) => [id, { position: Number(p?.position) || 0, completed: false }]));
+      setData(j);
       setFailed(false);
-      return j.lessons as Lesson[];
     } catch {
-      setFailed(true);
-      return null;
+      setFailed(true); // what was received before stays on the screen
     } finally {
-      setLoaded(true);
+      setAsking(false);
     }
   }
-  useEffect(() => {
-    refresh();
-  }, []);
+  useEffect(() => void refresh(), []);
 
-  useEffect(() => {
-    if (!open || !loaded) return;
-    history.replaceState(null, "", "#lessons"); // a reload shows the page, not the player again
-    const l = lessons.find((x) => x.id === open);
-    if (l?.video) setPlaying(l);
-    else if (open === "intro") playLegacy(intro);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, loaded]);
+  // A lesson opens at its top; going back returns to the same place of the list.
+  const before = useRef(open);
+  useLayoutEffect(() => {
+    const box = page.current?.closest(".scrollpage");
+    if (!box || before.current === open) return;
+    before.current = open;
+    box.scrollTo({ top: open ? 0 : listTop.current, behavior: "instant" }); // the page itself scrolls smoothly
+  }, [open]);
+  const leaveList = (e: React.MouseEvent) => {
+    if (!open && (e.target as Element).closest('a[href^="#lessons/"]')) listTop.current = page.current?.closest(".scrollpage")?.scrollTop ?? 0;
+  };
 
-  async function act(body: object) {
-    setBusy(true);
+  const remember = (id: string, p: Progress[string]) => setData((d) => d && { ...d, progress: { ...d.progress, [id]: p } });
+  const post = (body: object) =>
+    fetch("/api/lessons/progress", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Angkor": "editor" }, body: JSON.stringify(body) });
+  function keep(id: string, position: number) {
+    if (!data) return;
+    remember(id, { position, completed: !!data.progress[id]?.completed });
+    if (data.signedIn) return void post({ id, position }).catch(() => {});
+    const mine = load<Progress>("lesson-progress", {});
+    save("lesson-progress", { ...mine, [id]: { position, completed: !!mine[id]?.completed } });
+  }
+  async function complete(id: string, on: boolean, position: number) {
+    try {
+      const r = await post({ id, position, completed: on });
+      if (!r.ok) return r.status === 401 ? "signin" : "failed";
+      const j = await r.json();
+      remember(id, { position: j.position, completed: j.completed });
+      return "";
+    } catch {
+      return "failed";
+    }
+  }
+  async function act(l: Lesson, action: "publish" | "unpublish" | "delete") {
+    if (busy) return;
+    setBusy(l.id);
     setError("");
     try {
-      const r = await fetch("/api/lessons", { method: "POST", headers: EDIT, body: JSON.stringify(body) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Error(j.error || String(r.status));
+      const r = await fetch("/api/lessons", { method: "POST", headers: EDIT, body: JSON.stringify({ action, id: l.id }) });
+      if (!r.ok) throw Error();
       await refresh();
-      return j;
-    } catch (e) {
-      setError(String((e as Error).message));
-      return null;
+      setDeleting(null);
+    } catch {
+      setError(t("ការផ្លាស់ប្ដូរមិនបានរក្សាទុកទេ។ សូមសាកម្ដងទៀត។", "The change was not saved. Please try again."));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  async function keepProgress(id: string, position: number, completed: boolean) {
-    const next = { ...progress, [id]: { position, completed } };
-    setProgress(next);
-    if (!signedIn) return void save("lesson-progress", next);
-    await fetch("/api/lessons/progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Angkor": "editor" },
-      body: JSON.stringify({ id, position, completed }),
-    }).catch(() => {});
-  }
+  const { lessons = [], categories = [], progress = {}, signedIn = false, canManage = false } = data ?? {};
+  const filter = categories.some((c) => c.name === category) ? category : "";
+  const found = findLessons(lessons, categories, query, filter);
+  const featured = featuredOf(lessons);
+  const lesson = open && open !== "my" ? lessons.find((l) => l.id === (open === "intro" ? INTRO : open)) : undefined;
 
-  const match = (s: string) => s.toLowerCase().includes(query.toLowerCase().trim());
-  const categories = [...new Set(lessons.map((l) => l.category).filter(Boolean))];
-  const shared = lessons.filter((l) => (!category || l.category === category) && match([l.titleKm, l.titleEn, l.description, l.category].join(" ")));
-  const extra = [...legacy, intro].filter((e) => !category && match(e.title + " " + e.body));
-  const done = lessons.filter((l) => progress[l.id]?.completed).length + [...legacy, intro].filter((e) => e.done).length;
-  const total = lessons.length + legacy.length + 1;
-  const part = (l: Lesson) => (l.duration && !progress[l.id]?.completed ? Math.min(100, ((progress[l.id]?.position || 0) / l.duration) * 100) : 0);
-  // What to watch next: the lesson that was started, else the first one that is not finished.
-  const playable = lessons.filter((l) => l.video && (!l.status || l.status === "published") && !progress[l.id]?.completed);
-  const next = playable.find((l) => (progress[l.id]?.position || 0) > 5) || playable[0];
-  const started = !!next && (progress[next.id]?.position || 0) > 5;
+  const manage = (l: Lesson) =>
+    canManage && (
+      <div className="lnadmin">
+        <span className={"lnstate " + l.status}>{l.status === "published" ? t("បានផ្សាយ", "Published") : t("សេចក្ដីព្រាង", "Draft")}</span>
+        <a className="ic" href={"#lessons/" + l.id} title={t("មើលសាកល្បង", "Preview")} aria-label={t("មើលសាកល្បង", "Preview") + ": " + titleOf(t, l)}>
+          <CirclePlay />
+        </a>
+        <button
+          className="ic"
+          disabled={!!busy || (!l.ready && l.status !== "published")}
+          aria-busy={busy === l.id}
+          title={l.status === "published" ? t("ឈប់ផ្សាយ", "Unpublish") : l.ready ? t("ផ្សាយ", "Publish") : t("ត្រូវការវីដេអូជាមុនសិន", "Needs a video first")}
+          onClick={() => act(l, l.status === "published" ? "unpublish" : "publish")}
+        >
+          {busy === l.id ? <Spinner /> : l.status === "published" ? <EyeOff /> : <Eye />}
+        </button>
+        <button className="ic" title={t("កែប្រែ", "Edit")} onClick={() => setEditing(l)}>
+          <SquarePen />
+        </button>
+        <button className="ic" title={t("លុប", "Delete")} onClick={() => (setError(""), setDeleting(l))}>
+          <Trash2 />
+        </button>
+      </div>
+    );
+  const cards = (list: Lesson[], admin = false) => (
+    <div className="lngrid">
+      {list.map((l) => (
+        <LessonCard key={l.id} t={t} lesson={l} categories={categories} progress={progress} foot={admin && manage(l)} />
+      ))}
+    </div>
+  );
+  const back = (
+    <a className="lnback" href="#lessons">
+      <ArrowLeft size={18} />
+      {t("ត្រឡប់ទៅមេរៀន", "Back to Academy")}
+    </a>
+  );
+  const away = (
+    <Nothing
+      icon={<TriangleAlert />}
+      title={t("មិនអាចផ្ទុកមេរៀនបាន", "Lessons could not be loaded")}
+      text={t("គេហទំព័រមិនបានឆ្លើយតប។ សូមពិនិត្យការភ្ជាប់ ហើយសាកម្ដងទៀត។", "The website did not answer. Check your connection and try again.")}
+    >
+      <Retry t={t} again={refresh} />
+    </Nothing>
+  );
+
+  let view: ReactNode;
+  if (!data) view = failed && !asking ? away : <LessonsWaiting t={t} watch={!!open && open !== "my"} />;
+  else if (open === "my") view = <MyLearning t={t} back={back} data={data} cards={cards} />;
+  else if (open)
+    view = (
+      <>
+        {back}
+        {lesson ? (
+          <LessonWatch key={lesson.id} t={t} lesson={lesson} lessons={lessons} categories={categories} progress={progress} signedIn={signedIn} keep={keep} complete={complete} />
+        ) : (
+          <Nothing
+            icon={<SearchX />}
+            title={t("មេរៀននេះមិនមានទេ", "This lesson is not available")}
+            text={t("វាអាចត្រូវបានលុប ឬឈប់ផ្សាយ។", "It may have been removed or is no longer published.")}
+          />
+        )}
+      </>
+    );
+  else
+    view = (
+      <>
+        <div className={"lntop" + (featured ? "" : " alone")}>
+          {featured && <Featured t={t} lesson={featured} progress={progress} />}
+          <ProgressCard t={t} lessons={lessons} progress={progress} signedIn={signedIn} />
+        </div>
+        <section className="lnlibrary" aria-labelledby="lnlibrary">
+          <div className="lntools">
+            <h2 id="lnlibrary">{t("វីដេអូមេរៀន", "Video lessons")}</h2>
+            <div className="finder">
+              <Search size={18} />
+              <input type="search" placeholder={t("ស្វែងរកមេរៀន…", "Search lessons…")} aria-label={t("ស្វែងរកមេរៀន", "Search lessons")} value={query} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+            <div className="pills" role="group" aria-label={t("ប្រភេទ", "Category")}>
+              {[{ name: "", nameKm: "" }, ...categories].map((c) => (
+                <button key={c.name} type="button" aria-pressed={filter === c.name} onClick={() => setCategory(c.name)}>
+                  {c.name ? categoryOf(t, c) : t("ទាំងអស់", "All")}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div key={filter} className="lnfound">
+            {found.length ? (
+              cards(found, true)
+            ) : !lessons.length ? (
+              <Nothing icon={<Video />} title={t("មិនទាន់មានមេរៀន", "No lessons yet")} text={t("មេរៀនថ្មីនឹងបង្ហាញនៅទីនេះ ពេលត្រូវបានផ្សាយ។", "New lessons appear here when they are published.")} />
+            ) : (
+              <Nothing
+                icon={<SearchX />}
+                title={query.trim() ? t("រកមិនឃើញមេរៀន", "No matching lessons") : t("មិនទាន់មានមេរៀនក្នុងប្រភេទនេះ", "No lessons in this category yet")}
+                text={query.trim() ? t("សាកពាក្យផ្សេង ឬប្រភេទផ្សេង។", "Try another word or category.") : undefined}
+              >
+                <button className="outline" onClick={() => (setQuery(""), setCategory(""))}>
+                  {t("បង្ហាញមេរៀនទាំងអស់", "Show all lessons")}
+                </button>
+              </Nothing>
+            )}
+          </div>
+        </section>
+        {legacyFailed && <p className="lnproblem">{t("មិនអាចផ្ទុកតំណ YouTube ផ្ទាល់ខ្លួនរបស់អ្នកបាន។", "Your personal YouTube links could not be loaded.")}</p>}
+        {legacy.length > 0 && <Personal t={t} list={legacy} play={playLegacy} edit={editLegacy} remove={deleteLegacy} />}
+      </>
+    );
 
   return (
-    <>
-      <section className="learnhero">
-        <div className="learntext">
-          <h2>{!next ? t("រៀនជួញដូរតាមវីដេអូ", "Learn trading by video") : started ? t("បន្តរៀន", "Continue learning") : t("មេរៀនបន្ទាប់", "Up next")}</h2>
-          {next ? (
-            <>
-              <p>{title(next)}</p>
-              {started && (
-                <i className="meter">
-                  <i style={{ width: part(next) + "%" }} />
-                </i>
-              )}
-              <button className="primary" onClick={() => setPlaying(next)}>
-                <Play size={17} fill="currentColor" />
-                {started ? t("បន្តមើល", "Resume") + " · " + clock(progress[next.id].position) : t("ចាប់ផ្ដើមមេរៀន", "Start lesson")}
+    <div className="lnpage" ref={page} onClickCapture={leaveList}>
+      {!open && (
+        <div className="lnhello">
+          <div>
+            <h2>{t("រៀនជួញដូរតាមល្បឿនរបស់អ្នក", "Learn trading at your own pace")}</h2>
+            <p>{t("វីដេអូមេរៀនសម្រាប់គ្រប់កម្រិតនៃការរៀនរបស់អ្នក។", "Video lessons for every stage of your learning.")}</p>
+          </div>
+          {canManage && (
+            <div className="lnheadacts">
+              <button className="outline" onClick={() => setSorting(true)}>
+                <Tags size={17} />
+                {t("ប្រភេទ", "Categories")}
               </button>
-            </>
-          ) : (
-            <p>{t("មើលវីដេអូ ហើយសម្គាល់មេរៀនដែលបានរៀនចប់។", "Play lessons and mark them complete as you learn.")}</p>
+              <button className="primary" onClick={() => setEditing("new")}>
+                <Plus size={18} />
+                {t("បន្ថែមមេរៀន", "Add lesson")}
+              </button>
+            </div>
           )}
         </div>
-        <div className="learned">
-          <b>
-            {done} / {total}
-          </b>
-          <small>{t("មេរៀនបានរៀនចប់", "lessons completed")}</small>
-          <i className="meter">
-            <i style={{ width: (done / total) * 100 + "%" }} />
-          </i>
-        </div>
-      </section>
-      <div className="learnbar">
-        <div className="finder">
-          <Search size={18} />
-          <input placeholder={t("ស្វែងរកមេរៀន…", "Search lessons…")} aria-label={t("ស្វែងរកមេរៀន", "Search lessons")} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        {categories.length > 0 && (
-          <div className="pills" role="group" aria-label={t("ប្រភេទ", "Category")}>
-            {["", ...categories].map((c) => (
-              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}>
-                {c || t("ទាំងអស់", "All")}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="grow" />
-        {canManage && (
-          <button
-            className="primary"
-            onClick={() => {
-              setError("");
-              setEditing({ id: "", titleKm: "", titleEn: "", description: "", category: "", sort: lessons.length, duration: null, size: null, video: null, thumb: null });
-            }}
-          >
-            <Plus size={18} />
-            {t("បន្ថែមមេរៀន", "Add lesson")}
-          </button>
-        )}
-      </div>
-      {failed && <div className="warning">{t("មិនអាចផ្ទុកមេរៀនបាន។ សូមព្យាយាមម្ដងទៀត។", "Unable to load lessons. Please try again.")}</div>}
-      {error && !editing && !deleting && <div className="warning">{error}</div>}
-      {loaded && !shared.length && !extra.length && (
-        <section className="empty">
-          <Video />
-          <h2>{t("រកមិនឃើញមេរៀន", "No matching lessons")}</h2>
-        </section>
       )}
-      <div className="cards lesson">
-        {shared.map((l) => (
-          <article key={l.id}>
-            <button className="thumb" aria-label={"Play " + title(l)} onClick={() => l.video && setPlaying(l)} disabled={!l.video}>
-              {l.thumb ? (
-                <img alt="" loading="lazy" src={l.thumb} />
-              ) : l.video ? (
-                <video src={l.video + "#t=1"} preload="metadata" muted playsInline tabIndex={-1} />
-              ) : (
-                <FileVideo className="nofile" />
-              )}
-              {l.video && (
-                <span className="play">
-                  <Play fill="currentColor" size={22} />
-                </span>
-              )}
-              {progress[l.id]?.completed && (
-                <b>
-                  <Check size={14} />
-                  {t("រៀនចប់", "Completed")}
-                </b>
-              )}
-              {!!l.duration && <i className="duration">{clock(l.duration)}</i>}
-              {part(l) > 0 && (
-                <i className="meter">
-                  <i style={{ width: part(l) + "%" }} />
-                </i>
-              )}
-            </button>
-            <div className="cardpad">
-              {(l.category || (canManage && l.status)) && (
-                <small>
-                  {[l.category, canManage && (l.status === "published" ? t("បានផ្សាយ", "Published") : t("សេចក្ដីព្រាង", "Draft"))].filter(Boolean).join(" · ")}
-                </small>
-              )}
-              <h3>{title(l)}</h3>
-              <p>{l.description}</p>
-              <div className="cardfoot">
-                <button className="gold" disabled={!l.video} onClick={() => setPlaying(l)}>
-                  <Video size={17} />
-                  {l.video ? t("មើលមេរៀន", "Play lesson") : t("មិនទាន់មានវីដេអូ", "No video yet")}
-                </button>
-                <div className="grow" />
-                {canManage && (
-                  <div className="actions">
-                    <button
-                      className="ic"
-                      disabled={busy || (!l.ready && l.status !== "published")}
-                      title={l.status === "published" ? t("ឈប់ផ្សាយ", "Unpublish") : t("ផ្សាយ", "Publish")}
-                      onClick={() => act({ action: l.status === "published" ? "unpublish" : "publish", id: l.id })}
-                    >
-                      {l.status === "published" ? <EyeOff /> : <Eye />}
-                    </button>
-                    <button title={t("កែប្រែ", "Edit")} className="ic" onClick={() => (setError(""), setEditing(l))}>
-                      <SquarePen />
-                    </button>
-                    <button title={t("លុប", "Delete")} className="ic" onClick={() => (setError(""), setDeleting(l))}>
-                      <Trash2 />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </article>
-        ))}
-        {extra.map((e) => (
-          <article key={e.id}>
-            <button className={"thumb " + (e.id === "intro" ? "intro" : "")} aria-label={"Play " + e.title} onClick={() => playLegacy(e)}>
-              {e.id === "intro" ? (
-                <img alt="" src="/lesson.svg" />
-              ) : (
-                <img alt="" loading="lazy" src={"https://i.ytimg.com/vi/" + youtubeId(e.url) + "/hqdefault.jpg"} onError={(ev) => (ev.currentTarget.style.display = "none")} />
-              )}
-              <span className="play">
-                <Play fill="currentColor" size={22} />
-              </span>
-              {e.done && (
-                <b>
-                  <Check size={14} />
-                  {t("រៀនចប់", "Completed")}
-                </b>
-              )}
-            </button>
-            <div className="cardpad">
-              {e.id !== "intro" && <small>{t("តំណ YouTube ផ្ទាល់ខ្លួន (ចាស់)", "Personal YouTube link (earlier)")}</small>}
-              <h3>{e.title}</h3>
-              <p>{e.body}</p>
-              <div className="cardfoot">
-                <button className="gold" onClick={() => playLegacy(e)}>
-                  <Video size={17} />
-                  {t("មើលមេរៀន", "Play lesson")}
-                </button>
-                <div className="grow" />
-                {e.id !== "intro" && (
-                  <div className="actions">
-                    <button title={t("កែប្រែ", "Edit")} className="ic" onClick={() => editLegacy(e)}>
-                      <SquarePen />
-                    </button>
-                    <button title={t("លុប", "Delete")} className="ic" onClick={() => deleteLegacy(e)}>
-                      <Trash2 />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+      {data && failed && (
+        <div className="lnproblem lnstale" role="alert">
+          {t("មិនអាចធ្វើបច្ចុប្បន្នភាពបាន។ អ្វីដែលឃើញគឺជាទិន្នន័យចុងក្រោយ។", "Could not refresh. You see what was loaded last.")}
+          <Retry t={t} again={refresh} />
+        </div>
+      )}
+      {error && !deleting && (
+        <p className="lnproblem" role="alert">
+          {error}
+        </p>
+      )}
+      {view}
 
-      {editing && (
-        <Editor
-          t={t}
-          lesson={editing}
-          close={async () => {
-            setEditing(null);
-            await refresh();
-          }}
-          saved={async (id) => {
-            const list = await refresh();
-            const fresh = list?.find((l) => l.id === id);
-            if (fresh) setEditing(fresh);
-          }}
-          publish={async (id, on) => {
-            const j = await act({ action: on ? "publish" : "unpublish", id });
-            if (j?.lesson) setEditing(j.lesson);
-            return !!j;
-          }}
-          busy={busy}
-          error={error}
-        />
-      )}
+      {editing && <LessonEditor t={t} lesson={editing === "new" ? null : editing} count={lessons.length} categories={categories} close={() => (setEditing(null), refresh())} />}
+      {sorting && <Categories t={t} categories={categories} lessons={lessons} close={() => (setSorting(false), refresh())} />}
       {deleting && (
         <Modal title={t("លុបមេរៀននេះ?", "Delete this lesson?")} close={() => !busy && setDeleting(null)}>
-          <p>{title(deleting)}</p>
-          <small>{t("វីដេអូ និងរូបភាពដែលបានផ្ទុកឡើងនឹងត្រូវលុបចោល។", "The uploaded video and thumbnail are removed.")}</small>
+          <p>
+            <b>{titleOf(t, deleting)}</b>
+          </p>
+          <p>
+            {t(
+              "មេរៀន វីដេអូ និងរូបភាពដែលបានផ្ទុកឡើង ព្រមទាំងវឌ្ឍនភាពរបស់អ្នករៀនលើមេរៀននេះ នឹងត្រូវលុប ហើយមិនអាចយកមកវិញបានទេ។ បើគ្រាន់តែចង់លាក់ សូមប្រើ «ឈប់ផ្សាយ»។",
+              "The lesson, its uploaded video and picture, and everyone's progress on it are deleted and cannot be brought back. To hide it only, use Unpublish.",
+            )}
+          </p>
           {error && <small className="neg">{error}</small>}
-          <button disabled={busy} className="primary" onClick={async () => (await act({ action: "delete", id: deleting.id })) && setDeleting(null)}>
-            {t("បញ្ជាក់ការលុប", "Confirm delete")}
-          </button>
+          <div className="lnacts">
+            <button className="outline" disabled={!!busy} onClick={() => setDeleting(null)}>
+              {t("បោះបង់", "Cancel")}
+            </button>
+            <button className="primary lndanger" disabled={!!busy} aria-busy={!!busy} onClick={() => act(deleting, "delete")}>
+              {busy && <Spinner />}
+              {t("លុបមេរៀន", "Delete lesson")}
+            </button>
+          </div>
         </Modal>
       )}
-      {playing && (
-        <Player
-          t={t}
-          lesson={playing}
-          title={title(playing)}
-          saved={progress[playing.id]}
-          keep={(pos, completed) => keepProgress(playing.id, pos, completed)}
-          close={() => setPlaying(null)}
-        />
+    </div>
+  );
+}
+
+/** Only what the server has stored for the signed-in person. */
+function MyLearning({ t, back, data, cards }: { t: T; back: ReactNode; data: Academy; cards: (l: Lesson[]) => ReactNode }) {
+  const { progress, signedIn } = data;
+  const lessons = data.lessons.filter(isPublished);
+  const { done, total } = learned(lessons, progress);
+  const groups: [string, Lesson[]][] = [
+    [t("កំពុងរៀន", "Continue watching"), lessons.filter((l) => watched(l, progress) > 0)],
+    [t("មិនទាន់ចាប់ផ្ដើម", "Not started"), lessons.filter((l) => !progress[l.id]?.completed && !watched(l, progress))],
+    [t("រៀនចប់", "Completed"), lessons.filter((l) => progress[l.id]?.completed)],
+  ];
+  return (
+    <>
+      {back}
+      <div className="lnhello">
+        <div>
+          <h2>{t("ការរៀនរបស់ខ្ញុំ", "My learning")}</h2>
+          {signedIn && <p>{t(`បានរៀនចប់ ${done} / ${total} មេរៀន`, `${done} of ${total} lessons completed`)}</p>}
+        </div>
+      </div>
+      {!signedIn ? (
+        <section className="lnpanel lnempty">
+          <BookOpen />
+          <Invite t={t} />
+        </section>
+      ) : (
+        groups.map(
+          ([name, list]) =>
+            list.length > 0 && (
+              <section key={name} className="lnlibrary">
+                <h3>{name}</h3>
+                {cards(list)}
+              </section>
+            ),
+        )
       )}
     </>
   );
 }
 
-/** Responsive 16:9 player with native seek, volume and fullscreen, plus speed buttons and resume. */
-function Player({
-  t,
-  lesson,
-  title,
-  saved,
-  keep,
-  close,
-}: {
-  t: T;
-  lesson: Lesson;
-  title: string;
-  saved?: { position: number; completed: boolean };
-  keep: (position: number, completed: boolean) => void;
-  close: () => void;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const last = useRef(0);
-  const [rate, setRate] = useState(1);
-  const [problem, setProblem] = useState("");
-  const [completed, setCompleted] = useState(!!saved?.completed);
-  const finish = () => {
-    if (ref.current) keep(ref.current.currentTime, completed);
-    close();
-  };
-  return (
-    <Modal title={title} close={finish} wide>
-      <video
-        ref={ref}
-        className="video"
-        src={lesson.video!}
-        controls
-        playsInline
-        autoPlay
-        preload="metadata"
-        onLoadedMetadata={(e) => {
-          const v = e.currentTarget;
-          if (saved && saved.position > 5 && saved.position < v.duration - 5) v.currentTime = saved.position;
-        }}
-        onTimeUpdate={(e) => {
-          const now = e.currentTarget.currentTime;
-          if (Math.abs(now - last.current) > 15) {
-            last.current = now;
-            keep(now, completed);
-          }
-        }}
-        onEnded={() => {
-          setCompleted(true);
-          keep(0, true);
-        }}
-        onError={(e) => {
-          const code = e.currentTarget.error?.code;
-          setProblem(
-            code === 4
-              ? t("Browser នេះមិនអាចចាក់វីដេអូនេះបាន (Codec មិនគាំទ្រ ឬមិនមានឯកសារ)។", "This browser cannot play this video (unsupported codec or missing file).")
-              : t("មិនអាចទាញយកវីដេអូបាន។ សូមព្យាយាមម្ដងទៀត។", "The video could not be loaded. Please try again."),
-          );
-        }}
-      />
-      {problem && <small className="neg">{problem}</small>}
-      <div className="speeds" role="group" aria-label="Playback speed">
-        {[0.75, 1, 1.25, 1.5, 2].map((r) => (
-          <button
-            key={r}
-            aria-pressed={rate === r}
-            onClick={() => {
-              setRate(r);
-              if (ref.current) ref.current.playbackRate = r;
-            }}
-          >
-            {r}×
-          </button>
-        ))}
-      </div>
-      {lesson.description && <p>{lesson.description}</p>}
-      <button
-        className="primary"
-        onClick={() => {
-          setCompleted(!completed);
-          keep(ref.current?.currentTime || 0, !completed);
-        }}
-      >
-        {completed ? t("សម្គាល់ថាមិនទាន់ចប់", "Mark incomplete") : t("សម្គាល់ថារៀនចប់", "Mark complete")}
-      </button>
-    </Modal>
-  );
-}
-
-/** Owner editor: select a video from this computer, preview, save as draft (uploads), then publish. */
-function Editor({
-  t,
-  lesson,
-  close,
-  saved,
-  publish,
-  busy,
-  error,
-}: {
-  t: T;
-  lesson: Lesson;
-  close: () => void;
-  saved: (id: string) => Promise<void>;
-  publish: (id: string, on: boolean) => Promise<boolean>;
-  busy: boolean;
-  error: string;
-}) {
-  const [file, setFile] = useState<File | null>(null);
-  const [thumb, setThumb] = useState<File | null>(null);
-  const [preview, setPreview] = useState("");
-  const [length, setLength] = useState<number | null>(null);
-  const [previewError, setPreviewError] = useState("");
-  const [up, setUp] = useState<UploadState | null>(null);
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState("");
-  const [over, setOver] = useState(false);
-  const abort = useRef<AbortController | null>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const pending = useRef<{ video?: string; thumb?: string }>({});
-
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
-
-  function pick(f: File | undefined | null) {
-    setProblem("");
-    setPreviewError("");
-    if (!f) return;
-    if (!/\.(mp4|m4v)$/i.test(f.name) || (f.type && !["video/mp4", "video/x-m4v"].includes(f.type)))
-      return setProblem(t("សូមជ្រើសឯកសារ MP4 (H.264)។", "Choose an MP4 file (H.264 video)."));
-    setFile(f);
-    setLength(null);
-    setUp(null);
-    pending.current.video = undefined;
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(URL.createObjectURL(f));
-  }
-
-  async function send(kind: "video" | "thumb", f: File, lessonId: string) {
-    const ctl = new AbortController();
-    abort.current = ctl;
-    let id = pending.current[kind];
-    let received = 0;
-    let chunk = 8 * 1024 * 1024;
-    if (id) {
-      // Resume: ask the server how much it already has.
-      const r = await fetch("/api/uploads/" + id, { cache: "no-store", signal: ctl.signal });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok && j.state === "uploading") received = j.received;
-      else id = undefined;
-    }
-    if (!id) {
-      const r = await fetch("/api/uploads", {
-        method: "POST",
-        headers: EDIT,
-        signal: ctl.signal,
-        body: JSON.stringify({ lessonId, kind, filename: f.name, size: f.size }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(Error(j.error || "upload refused"), { final: true });
-      id = j.id as string;
-      chunk = j.chunk;
-      pending.current[kind] = id;
-    }
-    setUp({ kind, id, received, size: f.size, state: "uploading" });
-    while (received < f.size) {
-      const r = await fetch("/api/uploads/" + id + "?offset=" + received, {
-        method: "PUT",
-        headers: { "Content-Type": "application/octet-stream", "X-Angkor": "lesson-editor" },
-        body: f.slice(received, received + chunk),
-        signal: ctl.signal,
-      });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 409 && typeof j.received === "number") received = j.received;
-      else if (!r.ok) throw Object.assign(Error(j.error || "upload failed"), { final: r.status !== 409 && r.status < 500 });
-      else received = j.received;
-      setUp({ kind, id, received, size: f.size, state: "uploading" });
-    }
-    setUp({ kind, id, received, size: f.size, state: "processing" });
-    const r = await fetch("/api/uploads/" + id, { method: "POST", headers: EDIT, signal: ctl.signal, body: "{}" });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(Error(j.error || "processing failed"), { final: true });
-    pending.current[kind] = undefined;
-    setUp({ kind, id, received, size: f.size, state: "ready" });
-  }
-
-  async function saveDraft() {
-    if (working || busy) return; // no double submission
-    const f = new FormData(form.current!);
-    const v = (k: string) => String(f.get(k) || "").trim();
-    if (!v("titleKm") && !v("titleEn")) return setProblem(t("សូមបញ្ចូលចំណងជើង។", "Enter a title."));
-    if (!lesson.id && !file) return setProblem(t("សូមជ្រើសវីដេអូពីកុំព្យូទ័រ។", "Select a video from this computer."));
-    setWorking(true);
-    setProblem("");
-    try {
-      const r = await fetch("/api/lessons", {
-        method: "POST",
-        headers: EDIT,
-        body: JSON.stringify({
-          action: "save",
-          lesson: { id: lesson.id || undefined, titleKm: v("titleKm"), titleEn: v("titleEn"), description: v("description"), category: v("category"), sort: Number(v("sort")) },
-        }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(Error(j.error || "save failed"), { final: true });
-      const id = j.lesson.id as string;
-      lesson.id = id;
-      if (thumb) {
-        await send("thumb", thumb, id);
-        setThumb(null);
-      }
-      if (file) {
-        await send("video", file, id);
-        setFile(null);
-      }
-      await saved(id);
-    } catch (e: any) {
-      if (e?.name === "AbortError") setUp((u) => (u ? { ...u, state: "cancelled" } : u));
-      else {
-        setProblem(String(e?.message || e));
-        setUp((u) => (u ? { ...u, state: "failed", error: String(e?.message || e) } : u));
-        if (e?.final) pending.current = {};
-      }
-    } finally {
-      setWorking(false);
-      abort.current = null;
-    }
-  }
-
-  async function cancel() {
-    abort.current?.abort();
-    const id = up?.id;
-    if (id)
-      await fetch("/api/uploads/" + id, { method: "DELETE", headers: { "X-Angkor": "lesson-editor" } }).catch(() => {});
-    pending.current = {};
-    setUp((u) => (u ? { ...u, state: "cancelled" } : u));
-  }
-
-  const pct = up ? Math.floor((up.received / up.size) * 100) : 0;
-  const status: Record<UploadState["state"], ReactNode> = {
-    idle: "",
-    uploading: t("កំពុងផ្ទុកឡើង", "Uploading") + ` ${pct}% · ${mb(up?.received || 0)} / ${mb(up?.size || 0)}`,
-    processing: t("កំពុងពិនិត្យវីដេអូ…", "Checking the video…"),
-    ready: t("រួចរាល់ · អាចចាក់បាន", "Ready · playable"),
-    failed: t("បរាជ័យ", "Failed") + (up?.error ? ": " + up.error : ""),
-    cancelled: t("បានបោះបង់", "Cancelled"),
-  };
-  const canPublish = !!lesson.id && !!lesson.ready && !working && !file;
-
-  return (
-    <Modal title={lesson.id ? t("កែមេរៀន", "Edit lesson") : t("បន្ថែមមេរៀន", "Add lesson")} close={() => !working && close()} wide>
-      <form ref={form} className="lessonform" onSubmit={(e) => (e.preventDefault(), saveDraft())}>
-        <div
-          className={"dropzone " + (over ? "over" : "")}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            pick(e.dataTransfer.files?.[0]);
-          }}
-        >
-          {preview ? (
-            <video
-              className="video"
-              src={preview}
-              controls
-              playsInline
-              muted
-              onLoadedMetadata={(e) => setLength(e.currentTarget.duration)}
-              onError={() => setPreviewError(t("Browser នេះមិនអាចចាក់ឯកសារនេះបាន។", "This browser cannot play this file."))}
-            />
-          ) : lesson.video ? (
-            <video className="video" src={lesson.video} controls playsInline preload="metadata" />
-          ) : (
-            <Upload size={30} />
-          )}
-          <label className="outline">
-            <FileVideo size={17} />
-            {lesson.video || file ? t("ជ្រើសវីដេអូថ្មី", "Replace video") : t("ជ្រើសវីដេអូពីកុំព្យូទ័រ", "Select video from computer")}
-            <input type="file" accept="video/mp4,.mp4,.m4v" hidden onChange={(e) => pick(e.target.files?.[0])} />
-          </label>
-          <small>
-            {file
-              ? `${file.name} · ${mb(file.size)}${length ? " · " + clock(length) : ""}`
-              : lesson.video
-                ? [lesson.codecs, lesson.size ? mb(lesson.size) : "", clock(lesson.duration)].filter(Boolean).join(" · ")
-                : t("ឬអូសឯកសារ MP4 មកទីនេះ · H.264 និង AAC", "or drag an MP4 here · H.264 video, AAC audio")}
-          </small>
-          {previewError && <small className="neg">{previewError}</small>}
-        </div>
-        <div className="lessonfields">
-          <label className="field">
-            {t("ចំណងជើង (ខ្មែរ)", "Title (Khmer)")}
-            <input name="titleKm" maxLength={160} defaultValue={lesson.titleKm} autoFocus />
-          </label>
-          <label className="field">
-            {t("ចំណងជើង (English)", "Title (English)")}
-            <input name="titleEn" maxLength={160} defaultValue={lesson.titleEn} />
-          </label>
-          <label className="field">
-            {t("សេចក្ដីពិពណ៌នា", "Description")}
-            <textarea name="description" rows={3} maxLength={5000} defaultValue={lesson.description} />
-          </label>
-          <div className="pair2">
-            <label className="field">
-              {t("វគ្គ / ប្រភេទ", "Course / category")}
-              <input name="category" maxLength={80} defaultValue={lesson.category} />
-            </label>
-            <label className="field">
-              {t("លំដាប់", "Sort order")}
-              <input name="sort" type="number" min={0} max={9999} defaultValue={lesson.sort} />
-            </label>
+/** Links of one person, visible to that person only. They are not lessons of the website and count in no figure. */
+const Personal = ({ t, list, play, edit, remove }: { t: T; list: Entry[]; play: (e: Entry) => void; edit: (e: Entry) => void; remove: (e: Entry) => void }) => (
+  <section className="lnlibrary">
+    <h2>{t("តំណ YouTube ផ្ទាល់ខ្លួន (ចាស់)", "Personal YouTube links (earlier)")}</h2>
+    <div className="lngrid">
+      {list.map((e) => (
+        <article key={e.id} className="lncard">
+          <span className="lnpic">
+            <img alt="" loading="lazy" src={"https://i.ytimg.com/vi/" + youtubeId(e.url) + "/hqdefault.jpg"} onError={(ev) => (ev.currentTarget.style.display = "none")} />
+            <span className="lnplay">
+              <Play fill="currentColor" size={22} />
+            </span>
+            {e.done && <span className="lndone">{t("រៀនចប់", "Completed")}</span>}
+          </span>
+          <div className="lntext">
+            <h3>
+              <button onClick={() => play(e)}>{e.title}</button>
+            </h3>
+            {e.body && <p>{e.body}</p>}
           </div>
-          <label className="field">
-            {t("រូបភាពតំណាង (បើមាន)", "Thumbnail (optional)")}
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setThumb(e.target.files?.[0] || null)} />
-          </label>
-        </div>
-        {up && up.state !== "idle" && (
-          <div className={"uploadstate " + up.state}>
-            <div className="bar">
-              <i style={{ width: (up.state === "ready" || up.state === "processing" ? 100 : pct) + "%" }} />
-            </div>
-            <small>
-              {up.kind === "thumb" ? t("រូបភាព", "Thumbnail") + " · " : ""}
-              {status[up.state]}
-            </small>
-            {up.state === "uploading" && (
-              <button type="button" className="ic" title={t("បោះបង់", "Cancel")} onClick={cancel}>
-                <X />
-              </button>
-            )}
-            {(up.state === "failed" || up.state === "cancelled") && (file || thumb) && (
-              <button type="button" className="outline" onClick={saveDraft}>
-                <RotateCcw size={16} /> {t("ព្យាយាមម្ដងទៀត", "Retry")}
-              </button>
-            )}
+          <div className="lnadmin">
+            <span />
+            <button className="ic" title={t("កែប្រែ", "Edit")} onClick={() => edit(e)}>
+              <SquarePen />
+            </button>
+            <button className="ic" title={t("លុប", "Delete")} onClick={() => remove(e)}>
+              <Trash2 />
+            </button>
           </div>
-        )}
-        {(problem || error) && <small className="neg">{problem || error}</small>}
-        <div className="lessonbuttons">
-          <button className="outline" disabled={working || busy}>
-            {working && <Spinner />}
-            {working ? t("កំពុងរក្សាទុក…", "Saving…") : t("រក្សាទុកជាសេចក្ដីព្រាង", "Save draft")}
-          </button>
-          {lesson.status === "published" ? (
-            <button type="button" className="outline" disabled={busy || working} onClick={() => publish(lesson.id, false)}>
-              <EyeOff size={16} /> {t("ឈប់ផ្សាយ", "Unpublish")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="primary"
-              disabled={!canPublish || busy}
-              title={canPublish ? "" : t("រក្សាទុក និងផ្ទុកវីដេអូដែលអាចចាក់បានជាមុនសិន", "Save a playable video first")}
-              onClick={() => publish(lesson.id, true)}
-            >
-              <Eye size={16} /> {t("ផ្សាយ", "Publish")}
-            </button>
-          )}
-        </div>
-        <small className="muted">
-          {t(
-            "វីដេអូត្រូវបានរក្សាទុកលើ Server នេះ។ សេចក្ដីព្រាងមើលឃើញតែម្ចាស់ប៉ុណ្ណោះ។",
-            "Videos are stored on this server. Drafts are visible to the owner only.",
-          )}
-        </small>
-      </form>
-    </Modal>
-  );
-}
+        </article>
+      ))}
+    </div>
+  </section>
+);
