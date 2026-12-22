@@ -2,6 +2,8 @@
 // Ported from the published V4 bundle. Demo values are SIMULATED and only
 // ever shown under the "ទិន្នន័យសាកល្បង / Demo data" label.
 
+import type { Avatar } from "./avatars.ts";
+
 export type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number };
 export type Quote = {
   price: number;
@@ -19,7 +21,7 @@ export type Quote = {
  *  - "cloud": a verified provider connection held on the server for the signed-in user (no token in the browser).
  */
 /** The signed-in person. The website role has nothing to do with MT5 demo or real accounts. */
-export type Person = { name: string; email: string | null; role: "ADMIN" | "USER" };
+export type Person = { name: string; email: string | null; role: "ADMIN" | "USER"; avatar: Avatar };
 export type Session = { kind: "bridge" | "cloud"; token: string; id?: string; account: string; currency: string; broker?: string; server?: string; provider?: string; simulated?: boolean; real?: boolean };
 /** A linked account from the server, as the open session of this page. */
 export const sessionOf = (a: { id: string; account: string | null; currency: string | null; broker: string; server: string; provider: string; simulated: boolean; real?: boolean; accountType?: string | null }): Session => ({
@@ -69,7 +71,8 @@ export const SYMBOLS: Record<string, [string, string, string, number, number, nu
 };
 export const DEFAULT_WATCHLIST = Object.keys(SYMBOLS).slice(0, 7);
 export const ROUTES = ["dashboard", "chart", "news", "economy", "calendar", "history", "analytics", "accounts", "lessons", "brokers", "settings", "credits"] as const;
-export type Route = (typeof ROUTES)[number];
+/** My account has an address of its own, "/account"; every other page is the part after "#". */
+export type Route = (typeof ROUTES)[number] | "account";
 /** The page and its detail from the address: "#calendar/2026-12-18". An unknown address opens the dashboard. */
 export function routeOf(hash: string): { route: Route; detail: string } {
   const [name, detail = ""] = hash.replace(/^#/, "").split("/");

@@ -104,6 +104,13 @@ export function accountLook(a: Pick<AccountView, "status" | "error" | "live">, o
   return syncLook(a.status);
 }
 
+/** The same in one short word for the list on "My account". Its colour: ok green, busy blue, bad red, off grey. */
+export function accountTag(a: Pick<AccountView, "status" | "error" | "live">, offline = false): { look: "ok" | "busy" | "bad" | "off"; km: string; en: string } {
+  if (!offline && a.status === "reconnect") return { look: "bad", km: STATUS_TEXT.reconnect.km, en: "Reconnect required" };
+  const s = accountLook(a, offline);
+  return { look: s.kind === "busy" ? "busy" : s.kind === "off" ? "off" : s.tone === "good" ? "ok" : s.tone === "bad" ? "bad" : "off", km: s.km, en: s.en };
+}
+
 /** ok: verified now. wait: going on. bad: failed. old: only what was stored earlier. off: not the case, or not known. */
 export type StepState = "ok" | "wait" | "bad" | "old" | "off";
 /** The three steps of a connection. History that was read earlier never makes the sign-in look alive, and the other way round. */

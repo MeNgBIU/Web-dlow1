@@ -63,3 +63,5 @@ handover log and file dates.
 | 2026-12-22 19:45 | Academy redesign after the owner's picture: featured lesson, own progress, search and categories, a page for each lesson, administration; migration 8 |
 | 2026-12-22 19:45 | Pilot site rebuilt and restarted with the Academy redesign; pilot database now version 8 |
 | 2026-12-22 20:45 | Brokers page redesign after the owner's picture: large Lirunex card with a laptop picture made for it, three first steps, administration in a dialog; API and link unchanged; on 3010 since 21:39; committed 2026-12-22 |
+| 2026-12-22 23:05 | My account redesign after the owner's picture, as a page of the app; profile pictures (16 ready ones, own photo with crop) stored in the database, migration 9; on 3010 since 23:48, committed 2026-12-23 |
+| 2026-12-23 00:16 | Labels of Long and Short Positions shown and hidden by a click or tap, each position on its own, saved, also in the menu; look and calculations unchanged; on 3010 since 00:20, committed `b5e60e3`, not pushed |

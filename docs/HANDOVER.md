@@ -3,6 +3,56 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-23 00:20: Long and Short Position labels on 3010 (owner asked)
+
+3010 has the whole folder now: this change, My account, P&L, ICT, Brokers. Build `AuYue_N7E8dXTvjxOwpz1`, made outside the folder from the same files, then put in place of `.next`.
+Only 3010 restarted (00:20, away about 10 s); 3020 kept running. Backup `backups/angkor-backup-2026-12-23_001930-684` checked: undamaged, all 28 table counts equal, also after the restart. Database 9, mode PILOT.
+- Seen on 3010 as a guest with real prices: Long and Short drawn, 6 labels; a click hides only the Long's 3; kept after a reload; the next click shows them. 11 pages on desktop and phone size: no page error, nothing sideways.
+- Tests on a copy of these files: tsc, build PASS; unit 237/237; `test:chart` 27/27; 11 chart tests of `test:market-ui` 11/11; account-ui 20/20; pnl-ui 8/9, then 9/9 (button height at 320 px, once, cause NOT PROVEN);
+  ui 27/28 (the sign-out test: fault of the test, see below).
+- NOT TESTED on 3010: a signed-in member, the labels saved to an account, physical phones. NOT RUN on these files here: api, mt5, econ-ui, accounts-ui, academy-ui, brokers-ui.
+- Commits of today, not pushed: ICT `b7dc506`, P&L `8d1c948`. Labels: `b5e60e3`. My account: the commit after it.
+
+## 2026-12-23 00:16: labels of a Long or Short Position shown and hidden by a click
+
+**On 3010 since 2026-12-23 00:20 (entry above). Committed as `b5e60e3` (owner asked), NOT pushed.** Branch `ict-liquidity-fvg`.
+- The commit alone (without My account): tsc PASS, `npm test` 228/228, `test:chart` 27/27; build and browser suites NOT RUN on it alone. The database version line (9) in
+  `tests/drawing-store.unit.test.ts` belongs to My account and is left for that commit, as are these notes.
+- A click or tap on a Long or Short Position hides its three labels (target, entry with R/R, stop); the next one shows them. Zones, lines and handles stay. Each position has
+  its own state (`tags: false` on the drawing). Menu: "Show labels" / "Hide labels", Khmer too. Rules in full: `CHART_DRAWING_ENGINE.md`, "Labels of a Long or Short Position".
+- Decided here, the owner may change it: older positions start with labels; the first click that selects also counts; two quick clicks open the settings and leave the labels;
+  long press and right click open the menu only; the state is saved but is no step of Undo/Redo.
+- **The look of the labels is unchanged.** No separate picture of an "AFTER" design was found in the project, so the look already in this folder was taken as the approved one.
+  There was no hover rule before: the labels were always shown. **Owner:** confirm.
+- Files: `lib/draw/{tools,parts,hands}.ts`, `lib/drawings.ts`, `lib/drawingStyle.ts`, `components/DrawTools.tsx`; tests `draw.unit`, `drawing-store.unit`, `chart-engine`, `market-ui`;
+  `CHART_DRAWING_ENGINE.md`, `CHART_MOBILE_USER_GUIDE.md`; pictures `screenshots/position-labels/`. `market-ui.test.mjs` also holds earlier uncommitted work.
+- Tests (copy, FIXTURE and SIMULATED): table in `CHART_TEST_REPORT.md`, "Labels of a position". **`test:ui` 27/28**: "register, see the profile, sign out" is unsteady. After "Sign out" it waits
+  for something already on `/account` since the My account redesign. With a real wait 12 of 12, unchanged 9 of 12. Test not changed here; it belongs to the My account work.
+- NOT TESTED: physical phones, Safari, Firefox, real Lirunex prices, 3010. NOT RUN: `test:market`, `test:pnl-ui`, `econ-ui`, `accounts-ui`, `account-ui`, `academy-ui`, `brokers-ui`. No linter.
+- 3010 was restarted at 23:48, not by this session, with the build of 23:15. That build has the My account page (its API answers) but not this change (its text was looked for, with a build
+  that has it as control). A backup of 23:48 is in `backups/`; not checked here.
+- Codex review prompt: review the label work (commit `b5e60e3`) against `AGENTS.md` and `CHART_DRAWING_ENGINE.md`. Look for: a drag, resize, long press, second finger or press on a handle that
+  changes the labels; a double click that leaves them changed; undo, redo, delete and restore, copy, group or a template that loses or spreads the state; a label state of one drawing
+  reaching another; a change that never reaches the account or comes back old from it; a price, R/R or percentage that differs from before; a locked position that moves; missing Khmer.
+
+## 2026-12-22 23:05: My account redesign and profile pictures (owner's reference picture)
+
+**On 3010 since 2026-12-22 23:48 (owner asked): away 12 seconds, 3020 kept running, pilot database now version 9.** Backup before it `backups/angkor-backup-2026-12-22_234800-819`, checked;
+after it all table counts equal, one new empty table `user_avatars`. **Committed 2026-12-23 after `b5e60e3` (owner asked); the owner also asked to push the branch after this commit.** Details: `ACCOUNT_REDESIGN_REPORT.md`.
+- `/account` is now a page of the app with the usual sidebar and header: overview, name, website password, MT5 accounts, sessions. Profile picture: 16 ready ones or an own photo
+  with a crop. Shown at once in header, "More" list and Settings (`components/Avatar.tsx`).
+- The photo is a 256 x 256 WebP inside the database, not a file. No new package (`sharp` comes with Next.js).
+- `app/account/[[...view]]` became `[...view]` without the profile page; its three forms are replaced by `/api/account`.
+- Files: table in the report. This commit needs the P&L commit `8d1c948` before it: without that one the old sign-in question of the P&L page closes by itself.
+- The sign-out test of `test:ui` was at fault, not the button: 90 of 90 sign-outs ended the session on the server; the test did not wait for the answer. Fixed, then 16 of 16.
+- A build made in another folder: `.next/node_modules/sharp-...` is a link to that folder. Make it again to this folder, or photos fail once the other folder is gone.
+- Tests: table in the report. No linter. NOT TESTED: physical phones, Safari, Firefox, a real camera photo, a real MT5 account on this page, a signed-in person on 3010.
+- Seen on the way, not changed: `test:pnl-ui` "the history of a day" reads "Closed trades" before its number has arrived and can fail on a busy PC (8/9 once, 9/9 twice alone).
+- Codex review prompt: review the commit "My account redesign and profile pictures" against `AGENTS.md` and `docs/ACCOUNT_REDESIGN_REPORT.md`. Look for: a picture or name of one person shown to or
+  changed by another, also after another sign-in in the same browser; an upload that is stored without being decoded and written anew; a limit that can be passed by; a failed upload
+  that replaces the old picture; a password in the page, an answer or a log; an administrator's button for a user; migration 9 touching another table; back and forward between
+  `/account` and the other pages; CSS that reaches other pages; missing Khmer; contrast.
+
 ## 2026-12-22 20:45: Brokers page redesign (owner's reference picture)
 
 **ON 3010 since 2026-12-22 21:39 (owner: "ដាក់លើ 3010"). Committed 2026-12-22 (owner asked), not pushed.** Branch `ict-liquidity-fvg` on top of `2ce5102`; the uncommitted ICT and P&L work was kept.
@@ -19,6 +69,21 @@ Details: `BROKERS_REDESIGN_REPORT.md`.
 - Codex review prompt: review the commit "Brokers page redesign" against `AGENTS.md` and `docs/BROKERS_REDESIGN_REPORT.md`. Look for: an administrator's control or a draft
   shown to a visitor; a referral link that differs from `LIRUNEX_URL` or opens without `noopener`; a dialog that loses an edit; focus lost after closing;
   CSS that reaches other pages; missing Khmer; contrast.
+
+## 2026-12-22 22:46: 3010 and 3020 run with normal priority (owner approved)
+
+The Windows task "Dlowfinancial pilot" has priority 5 instead of 7 (nothing else in it changed); 3010 and 3020 restarted through it, away 14 s, same build of 21:38. Processes: CPU normal, disk normal,
+memory priority 4 (before: below normal, low, 2). Under one fixed load the slowest answer of 3010 went from 609 to 33 ms, of 3020 from 257 to 10 ms (the stalls of seconds did not appear in that run before
+the change either). Beside real test suites with about 1 GB of memory free: 412 requests to each in 45 s, slowest 13 and 30 ms; a similar moment at 20:04 had stalls up to 10 s.
+Seen as a guest: Academy, nine other pages, chart with real history, no page errors; all 27 table counts equal the backup `backups/angkor-backup-2026-12-22_224605-246` (checked undamaged); mode PILOT.
+NOT TESTED: a signed-in member; the task at a real Windows sign-in. Undo: priority 7 and restart both.
+
+## 2026-12-22 20:10: 3010 stalls while tests run on the PC (measured; fixed at 22:46, entry above)
+
+While other sessions ran browser tests, requests to 3010 and 3020 stalled for 1 to 14 seconds at the same moments; some visits stayed on the loading shape for over 5 seconds.
+Minutes later, with fewer tests running, 245 requests to 3010 in 30 seconds: worst 265 ms. An older copy stalled too when run under heavy load, so the Academy is not shown to be the cause.
+Likely cause: 3010 and 3020 are started by the Windows task "Dlowfinancial pilot" with task priority 7, which gives CPU below normal, disk priority low and memory priority 2 (normal is 5). Not proven by a fix. Proposal, needs the owner's approval: task priority 5, then restart 3010 and 3020 and measure under load.
+Academy seen again on 3010 as a guest (desktop, phone, midnight; nine other pages; no page errors). Extra pilot backup `backups/angkor-backup-2026-12-22_195150-115` (database version 8), checked undamaged.
 
 ## 2026-12-22 19:45: Academy redesign (owner's reference picture)
 
@@ -152,7 +217,9 @@ unchanged. Seen there as a guest: calendar in Khmer and at 390 px, countdown run
 
 ## 2026-12-21 23:20: Market News redesign (owner's reference picture)
 
-**Not committed, not on 3010.** Branch `ict-liquidity-fvg` (the other session's ICT files were not touched). Details: `NEWS_REDESIGN.md`.
+**Committed as `ae38f41` (owner approved, 2026-12-21), not pushed.**
+**On 3010 since 23:12** (owner: "Put it on 3010"): backup `backups/angkor-backup-2026-12-21_231120-348` checked complete and undamaged, counts equal to the 16:42 backup; only the 3010 window stopped (3020 kept running); build PASS in the project folder (working tree: this commit plus the other session's uncommitted ICT work, which was already on 3010); started by the task "Dlowfinancial pilot"; mode PILOT; site, news API and market health (3020) 200; all 26 tables unchanged. Seen there as a guest: new News page with real items and events (no sideways scrolling), chart with real XAUUSD.std.
+ Branch `ict-liquidity-fvg` (the other session's ICT files were not touched). Details: `NEWS_REDESIGN.md`.
 - Two columns (about 65/35, one column under 1101 px): search, category chips (only those with real stories), source list, Clear filters,
   "Updated … (Cambodia time, UTC+7)", featured card (drawing left, category, headline, source, date, "Read article"), Latest news cards
   with a picture of one size and "Load more"; right: Upcoming economic events (date/time UTC+7, flag, currency, impact badge, countdown,

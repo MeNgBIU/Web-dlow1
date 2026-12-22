@@ -2,6 +2,7 @@
 import { ChartCandlestick, ChevronRight, CircleQuestionMark, CircleUserRound, Info, LogOut, PlugZap, ShieldCheck, Star } from "lucide-react";
 import type { Person, Session } from "@/lib/data";
 import type { ThemeId } from "@/lib/themes";
+import Avatar from "./Avatar";
 import { Themes } from "./Connect";
 import { Segments } from "./Parts";
 import type { T } from "./ui";
@@ -67,7 +68,7 @@ export default function Preferences({
         </section>
         <section className="block">
           <a className="option" href="/account" onClick={profile}>
-            <CircleUserRound />
+            {person ? <Avatar name={person.name} avatar={person.avatar} size={36} /> : <CircleUserRound />}
             <span>
               {person ? person.name : t("គណនីរបស់ខ្ញុំ", "My account")}
               <small>

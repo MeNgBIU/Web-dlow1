@@ -118,8 +118,8 @@ test("register, see the profile, sign out, sign in again", { skip }, async () =>
   await p.click("main button");
   await p.until(`!!document.querySelector(".app .content")`);
   await p.open("/account");
-  await p.until(`document.querySelector("h1").textContent === "UI Member"`);
-  assert.equal(await p.ev(`document.querySelector(".who .badge").textContent`), "USER");
+  await p.until(`document.querySelector(".ac-who h2 span")?.textContent === "UI Member"`);
+  assert.equal(await p.ev(`document.querySelector(".ac-role").textContent`), "USER");
   // Settings show who is signed in, the role and the way out; a user gets no admin entry.
   await p.open("/#settings");
   await p.until(`/Role: User/.test(document.querySelector(".settings")?.innerText)`);
@@ -127,8 +127,9 @@ test("register, see the profile, sign out, sign in again", { skip }, async () =>
   for (const text of ["UI Member", email, "Sign out"]) assert.ok(account.includes(text), text);
   assert.doesNotMatch(account, /Admin/);
   await p.open("/account");
-  await p.click("main button", "Sign out");
-  await p.until(`!!document.querySelector(".app .content")`);
+  await p.click(".ac-out", "Sign out");
+  // My account is a page of the app too: only the address tells that the sign-out has been answered.
+  await p.until(`location.pathname === "/" && !!document.querySelector(".app .content")`);
   await p.open("/account/login");
   await p.type('input[name="email"]', email);
   await p.type('input[name="password"]', "not-the-password");
@@ -139,7 +140,7 @@ test("register, see the profile, sign out, sign in again", { skip }, async () =>
   await p.click("main button");
   await p.until(`!!document.querySelector(".app .content")`);
   await p.open("/account");
-  await p.until(`document.querySelector("h1").textContent === "UI Member"`);
+  await p.until(`document.querySelector(".ac-who h2 span")?.textContent === "UI Member"`);
   assert.deepEqual(p.errors, []);
   await p.close();
 });

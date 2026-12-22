@@ -373,6 +373,18 @@ const MIGRATIONS: string[] = [
      SELECT '00000000-0000-4000-8000-000000000001', 'របៀបអានទៀនតម្លៃ', 'How to read a candlestick', 'Read the open, high, low and close of two example candles.',
        'ស្វែងយល់ពី Open, High, Low និង Close តាមឧទាហរណ៍ទៀនពីរ។', 'Forex basics', 0, 'published', 'builtin', 'candles', 30, 1, at, at, at
      FROM (SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000 AS at);`,
+  // 9: the profile picture of a website account. Nobody has a row until they choose one: without a row it is the first letter of the name.
+  // The photo itself (256 x 256, some kilobytes) is in the row, so a new one replaces the old one in one step, no file is ever left
+  // behind, and every backup of the database has it.
+  `CREATE TABLE user_avatars (
+     user TEXT PRIMARY KEY,
+     kind TEXT NOT NULL CHECK (kind IN ('preset', 'photo')),
+     preset TEXT,
+     photo_id TEXT,
+     photo BLOB,
+     updated INTEGER NOT NULL,
+     CHECK (CASE kind WHEN 'preset' THEN preset IS NOT NULL AND photo_id IS NULL AND photo IS NULL ELSE preset IS NULL AND photo_id IS NOT NULL AND length(photo) BETWEEN 1 AND 300000 END)
+   );`,
 ];
 
 function migrate(d: DatabaseSync) {

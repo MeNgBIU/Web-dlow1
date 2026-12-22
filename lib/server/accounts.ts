@@ -6,6 +6,7 @@ import path from "node:path";
 import { BRAND } from "../brand.ts";
 import { accountsEnabled, isAdmin, SESSION_DAYS, type User } from "./auth.ts";
 import type { Person } from "../data.ts";
+import { avatarOf } from "./avatars.ts";
 import { audit, getDb, tx } from "./db.ts";
 import { clearLimit, limited } from "./limit.ts";
 
@@ -58,7 +59,7 @@ const byEmail = (email: string) => getDb().prepare("SELECT * FROM users WHERE em
 export const account = (id: string) => getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
 
 /** What a signed-in person sees about their own account. Never sent to anyone else. */
-export const person = (user: User): Person => ({ name: user.name, email: account(user.id)?.email ?? null, role: isAdmin(user) ? "ADMIN" : "USER" });
+export const person = (user: User): Person => ({ name: user.name, email: account(user.id)?.email ?? null, role: isAdmin(user) ? "ADMIN" : "USER", avatar: avatarOf(user.id) });
 
 // ---------- sessions ----------
 
@@ -83,6 +84,14 @@ function deliver(to: string, subject: string, text: string) {
   const dir = path.resolve(/*turbopackIgnore: true*/ process.env.ATC_MAIL_OUTBOX!);
   mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
   writeFileSync(/*turbopackIgnore: true*/ path.join(dir, `${Date.now()}-${randomUUID().slice(0, 8)}.txt`), `To: ${to}\nSubject: ${subject}\n\n${text}\n`, { mode: 0o600 });
+}
+
+/** Address used in emailed links. The Host header is trusted only on this PC. */
+export function siteOrigin(req: Request) {
+  const set = process.env.ATC_MT5_PUBLIC_ORIGIN || "";
+  if (/^https:\/\/[^/]+$/.test(set)) return set;
+  const host = req.headers.get("host") || "";
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? "http://" + host : "http://localhost:3000";
 }
 
 /** One link of each kind per member; a new one replaces the old. Only the hash is stored. */

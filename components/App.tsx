@@ -28,6 +28,7 @@ import { BRAND } from "@/lib/brand";
 import { DEFAULT_WATCHLIST, hasCharts, INTERVALS, load, routeOf, save, sessionOf, SYMBOLS, type Route, type Person, type Session, type Source } from "@/lib/data";
 import { THEMES, themeId, type ThemeId } from "@/lib/themes";
 import { TypeBadge } from "./BrokerParts";
+import Avatar from "./Avatar";
 import Credits from "./Credits";
 import { Waiting } from "./Parts";
 import { useFoldSlide, useSlide } from "./motion";
@@ -41,9 +42,18 @@ const Chart = dynamic(() => import("./Chart"), { ssr: false, loading });
 const Brokers = dynamic(() => import("./Brokers"), { ssr: false, loading });
 const Connect = dynamic(() => import("./Connect").then((m) => m.Connect), { ssr: false });
 const Accounts = dynamic(() => import("./AccountsPage"), { ssr: false, loading });
+const MyAccount = dynamic(() => import("./MyAccount"), { ssr: false, loading });
 const Preferences = dynamic(() => import("./Preferences"), { ssr: false, loading });
 const SignIn = dynamic(() => import("./SignIn"), { ssr: false });
 
+/** Which page the address means. "/account" is My account; everything else is the part after "#". A link such as "#news" pressed on My account
+ *  leaves "/account#news", which becomes "/#news" without loading the website again. */
+function whereAmI(): { route: Route; detail: string } {
+  if (location.pathname !== "/account") return routeOf(location.hash);
+  if (location.hash.length < 2) return { route: "account", detail: "" };
+  history.replaceState(null, "", "/" + location.hash);
+  return routeOf(location.hash);
+}
 /** The menu item that is lit for a page. Trade history and Analytics are parts of the P&L page. */
 const homeOf = (route: Route): Route => (route === "history" || route === "analytics" ? "calendar" : route === "credits" ? "settings" : route);
 
@@ -91,6 +101,7 @@ export default function App() {
     brokers: [t("ណែនាំ Broker", "Brokers"), "", Landmark],
     settings: [t("ការកំណត់", "Settings"), "", Settings],
     credits: [t("អំពី និងអាជ្ញាបណ្ណ", "About & Licenses"), "", Settings],
+    account: [t("គណនីរបស់ខ្ញុំ", "My account"), "", CircleUserRound], // in no menu: the picture in the header opens it
   };
   const menu: [string, Route[]][] = [
     ["", ["dashboard"]],
@@ -105,18 +116,20 @@ export default function App() {
   const title = route ? pages[route][0] : "";
   const closeDialog = () => setDialog("");
 
+  /** Shows the page of the address. */
+  function go() {
+    const next = whereAmI();
+    if (next.route === "chart" && next.detail === "public") setSource("public");
+    setRoute(next.route);
+    setDetail(next.detail);
+    setDrawer(false);
+    setFull(false);
+    closeDialog();
+  }
   useEffect(() => {
-    const go = () => {
-      const next = routeOf(location.hash);
-      if (next.route === "chart" && next.detail === "public") setSource("public");
-      setRoute(next.route);
-      setDetail(next.detail);
-      setDrawer(false);
-      setFull(false);
-      closeDialog();
-    };
     go();
     window.addEventListener("hashchange", go);
+    window.addEventListener("popstate", go); // back and forward between My account and the other pages
     setKhmer(load("khmer", true));
     setThemeKey(themeId(load("appearance", "light")));
     const list = load<string[]>("symbols", DEFAULT_WATCHLIST);
@@ -155,6 +168,7 @@ export default function App() {
     window.addEventListener("keydown", keys);
     return () => {
       window.removeEventListener("hashchange", go);
+      window.removeEventListener("popstate", go);
       window.removeEventListener("keydown", keys);
     };
   }, []);
@@ -198,10 +212,13 @@ export default function App() {
     closeDialog();
     form.querySelector<HTMLElement>("input:enabled, [role=radio][aria-checked=true]")?.focus();
   }
+  /** Every way to My account. A guest signs in first; a signed-in person gets there without loading the website again. */
   const profile = (e: React.MouseEvent) => {
-    if (!guest) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button || !(guest || person)) return;
     e.preventDefault();
-    askSignIn("/account");
+    if (guest) return askSignIn("/account");
+    if (route !== "account") history.pushState(null, "", "/account");
+    go();
   };
 
   function select(s: string) {
@@ -330,8 +347,8 @@ export default function App() {
           <img alt="" src={khmer ? "/flags/kh.svg" : "/flags/gb.svg"} />
           {khmer ? "ខ្មែរ" : "EN"}
         </button>
-        {/* The banner of the dashboard has this button. */}
-        {!route || route === "dashboard" ? null : session ? (
+        {/* The banner of the dashboard has this button, and My account has a card for the MT5 accounts. */}
+        {!route || route === "dashboard" || route === "account" ? null : session ? (
           <a className="mt5chip" href="#accounts" aria-label={"MT5 " + session.account}>
             <span>{session.account}</span>
             {(session.kind === "cloud" || session.real) && <TypeBadge real={!!session.real} />}
@@ -343,8 +360,8 @@ export default function App() {
             <span className="short">MT5</span>
           </button>
         )}
-        <a className="ic wide" href="/account" onClick={profile} title={t("គណនីរបស់ខ្ញុំ", "My account") + (person ? `: ${person.name} (${person.role})` : "")} aria-label={t("គណនីរបស់ខ្ញុំ", "My account")}>
-          <CircleUserRound />
+        <a className="ic wide" href="/account" onClick={profile} title={t("គណនីរបស់ខ្ញុំ", "My account") + (person ? `: ${person.name} (${person.role})` : "")} aria-label={t("គណនីរបស់ខ្ញុំ", "My account")} aria-current={route === "account" ? "page" : undefined}>
+          {person ? <Avatar name={person.name} avatar={person.avatar} /> : <CircleUserRound />}
         </a>
       </header>
       <aside className="sidebar" ref={sidebar}>
@@ -427,6 +444,8 @@ export default function App() {
           <Brokers t={t}>{sections}</Brokers>
         ) : route === "accounts" ? (
           <Accounts t={t} session={session} checked={checked} set={connected} signIn={() => askSignIn("/#accounts")} />
+        ) : route === "account" ? (
+          <MyAccount t={t} person={person} setPerson={setPerson} signIn={() => askSignIn("/account")} />
         ) : route === "settings" ? (
           <Preferences t={t} khmer={khmer} setLanguage={setLanguage} theme={themeKey} setTheme={chooseTheme} source={sourceName} session={session} person={person} open={setDialog} profile={profile} />
         ) : (
@@ -461,7 +480,7 @@ export default function App() {
               );
             })}
             <a className="option" href="/account" onClick={profile}>
-              <CircleUserRound /> {t("គណនីរបស់ខ្ញុំ", "My account")}
+              {person ? <Avatar name={person.name} avatar={person.avatar} size={28} /> : <CircleUserRound />} {t("គណនីរបស់ខ្ញុំ", "My account")}
             </a>
             <button className="option" onClick={() => setDialog("help")}>
               <CircleQuestionMark /> {help}

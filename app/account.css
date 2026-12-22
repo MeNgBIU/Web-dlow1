@@ -1,0 +1,837 @@
+/* My account (redesign 2026-12-22, after the owner's reference picture) and the profile picture. Names start with "ac-"; `.avatar` is used by
+   the header and the menus too. Only theme tokens: the light theme gets the owner's colours here. */
+.avatar {
+  --size: 34px;
+  background: var(--tint);
+  color: var(--focus);
+  border-radius: 50%;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: var(--size);
+  height: var(--size);
+  font-size: calc(var(--size) * 0.44);
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  overflow: hidden;
+}
+.avatar img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: atc-fade 0.15s ease-out;
+}
+.avatar[data-look="letter-purple"] {
+  background: #e2dcfd;
+  color: #4c32c9;
+}
+.avatar[data-look="letter-orange"] {
+  background: #ffe9b8;
+  color: #9a4b00;
+}
+.avatar[data-look="letter-navy"] {
+  background: #16294d;
+  color: #fff;
+}
+.topbar a:hover .avatar {
+  box-shadow: 0 0 0 2px var(--stroke);
+}
+.topbar a[aria-current="page"] .avatar {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--focus);
+}
+
+/* The camera and the words stand close together, so the ring of the keyboard lies inside. */
+.ac-change:focus-visible {
+  outline-offset: -4px;
+}
+
+/* ---------- the page ---------- */
+.ac-page, .ac-crop, .ac-choose {
+  --motion-normal: 150ms;
+  --motion-dropdown: 200ms;
+}
+.app[data-theme="light"] .ac-scroll {
+  --muted: #5b687d;
+  --line: #dfe6f0;
+  background: #eef3fb;
+}
+.ac-scroll {
+  --violet: #ece8ff;
+  --onviolet: #4c32c9;
+}
+.app:not([data-theme="light"]) .ac-scroll {
+  --violet: #2c2654;
+  --onviolet: #c0b3ff;
+}
+.ac-scroll > .inner {
+  max-width: 1440px;
+}
+.ac-page {
+  container: account / inline-size;
+  flex-direction: column;
+  gap: 20px;
+  display: flex;
+}
+.ac-cols, .ac-cols > div {
+  gap: 20px;
+  min-width: 0;
+  display: grid;
+}
+.ac-cols > div {
+  align-content: start;
+}
+.ac-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px #1118270a, 0 4px 16px #1b3a7a08;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  display: flex;
+}
+.app:not([data-theme="light"]) .ac-card {
+  box-shadow: none;
+}
+@container account (min-width: 900px) {
+  .ac-cols {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  /* Both columns end on one line. */
+  .ac-cols > div {
+    grid-template-rows: auto 1fr;
+  }
+}
+.ac-card p {
+  color: var(--text);
+  font-size: var(--t15);
+  line-height: 1.6;
+}
+.ac-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  display: flex;
+}
+.ac-head > i {
+  border-radius: 12px;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  display: grid;
+}
+.ac-head > i.blue {
+  background: var(--tint);
+  color: var(--focus);
+}
+.ac-head > i.purple {
+  background: var(--violet);
+  color: var(--onviolet);
+}
+.ac-head h2 {
+  letter-spacing: -0.015em;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.ac-head .outline, .ac-admin {
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--focus);
+  font-weight: 600;
+}
+.ac-link, .ac-change, .ac-remove, .ac-cancel {
+  color: var(--focus);
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: var(--t14);
+  font-weight: 600;
+}
+.ac-link {
+  font-size: var(--t15);
+}
+@media (hover: hover) {
+  :is(.ac-link, .ac-change, .ac-remove, .ac-cancel):not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+:is(.ac-link, .ac-change, .ac-remove, .ac-cancel, .ac-pic, .ac-upload, .ac-grid button):not(:disabled):active {
+  scale: 0.98;
+}
+.ac-hidden {
+  clip-path: inset(50%);
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  position: absolute;
+}
+
+/* ---------- who ---------- */
+.ac-over {
+  z-index: 2; /* the popover lies over the cards below */
+  flex-direction: row;
+  align-items: center;
+  gap: 20px 28px;
+  position: relative;
+}
+.ac-photo {
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  margin-bottom: -10px;
+  display: flex;
+  position: relative;
+}
+.ac-pic {
+  border-radius: 50%;
+  position: relative;
+}
+.ac-pic .avatar {
+  --size: 84px;
+}
+.ac-pic i {
+  background: var(--accent);
+  color: var(--on);
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  position: absolute;
+  bottom: -2px;
+  right: -4px;
+}
+.ac-pic i svg {
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) {
+  .ac-pic:hover .avatar {
+    box-shadow: 0 0 0 3px var(--stroke);
+  }
+}
+.ac-pic .avatar {
+  transition: box-shadow var(--motion-normal);
+}
+.ac-said {
+  color: var(--up) !important;
+  white-space: nowrap;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  display: flex;
+  position: absolute;
+  top: calc(100% - 8px);
+  left: 0;
+  font-size: var(--t13) !important;
+}
+.ac-who {
+  flex: 1;
+  min-width: 0;
+}
+.ac-who h2 {
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.4;
+  display: flex;
+}
+.ac-role {
+  letter-spacing: 0.04em;
+  background: var(--soft);
+  color: var(--icon);
+  border-radius: 99px;
+  padding: 3px 14px;
+  font-size: var(--t13);
+  font-weight: 700;
+}
+.kh .ac-role {
+  letter-spacing: 0.04em;
+}
+.ac-role.admin {
+  background: var(--rise);
+  color: var(--up);
+}
+.ac-mail {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 6px;
+  display: flex;
+}
+.ac-mail > span {
+  color: var(--icon);
+  overflow-wrap: anywhere;
+  font-size: var(--t16);
+}
+.ac-verified {
+  background: var(--rise);
+  color: var(--up);
+  border-radius: 99px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px 5px 10px;
+  font-size: var(--t14);
+  font-style: normal;
+  font-weight: 600;
+  display: inline-flex;
+}
+.ac-verified.not {
+  background: var(--warnbg);
+  color: var(--warn);
+}
+.ac-admin {
+  min-height: 48px;
+  padding: 8px 24px;
+}
+
+/* ---------- forms ---------- */
+.ac-form {
+  flex-direction: column;
+  gap: 14px;
+  display: flex;
+}
+.ac-form label {
+  gap: 6px;
+  font-size: var(--t14);
+  font-weight: 500;
+  display: grid;
+}
+.ac-form input:not(.ac-hidden) {
+  min-height: 48px;
+  font-size: var(--t16);
+}
+.ac-form input[type="email"], .ac-form input[name="name"]:read-only {
+  background: var(--soft);
+  color: var(--icon);
+}
+.ac-form input[aria-invalid] {
+  border-color: var(--down);
+}
+.ac-form > .primary {
+  align-self: flex-start;
+  min-width: 168px;
+}
+.ac-form label + small {
+  margin-top: -8px;
+}
+.ac-secret {
+  gap: 6px;
+  display: grid;
+}
+.ac-secret > div {
+  position: relative;
+}
+.ac-secret input {
+  padding-right: 52px;
+}
+.ac-secret .ic {
+  width: 44px;
+  height: 44px;
+  position: absolute;
+  top: 2px;
+  right: 4px;
+}
+.ac-msg {
+  background: var(--tint);
+  border-radius: 10px;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  line-height: 1.55;
+  display: flex;
+  animation: atc-fade 0.15s ease-out;
+  font-size: var(--t14) !important;
+}
+.ac-msg svg {
+  margin-top: 2px;
+}
+.ac-msg.good {
+  background: var(--rise);
+  color: var(--up);
+}
+.ac-msg.bad {
+  background: var(--fall);
+  color: var(--down);
+}
+
+/* ---------- MT5 accounts ---------- */
+.ac-mt5 {
+  container: mt5 / inline-size;
+}
+.ac-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--t15);
+}
+.ac-table :is(th, td) {
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding: 14px 16px 14px 0;
+}
+.ac-table th {
+  white-space: normal;
+  vertical-align: middle;
+  background: none;
+  color: var(--icon);
+  padding-block: 11px;
+  font-size: var(--t14);
+  font-weight: 500;
+}
+.ac-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.ac-table td.num:not(:last-child) {
+  white-space: nowrap;
+}
+.ac-broker {
+  align-items: center;
+  gap: 14px;
+  display: flex;
+}
+.ac-broker .brokerlogo {
+  width: 44px;
+  height: 44px;
+}
+.ac-broker > div {
+  min-width: 0;
+}
+.ac-broker small {
+  overflow-wrap: break-word;
+  display: block;
+}
+.ac-sim {
+  color: var(--down);
+  font-size: var(--t12);
+}
+.ac-tag {
+  white-space: nowrap;
+  border-radius: 8px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-size: var(--t14);
+  font-style: normal;
+  font-weight: 500;
+  transition: background-color var(--motion-normal), color var(--motion-normal);
+  display: inline-flex;
+}
+.ac-tag .spin {
+  width: 14px;
+  height: 14px;
+}
+.ac-tag[data-tag="ok"] {
+  background: var(--rise);
+  color: var(--up);
+}
+.ac-tag[data-tag="busy"] {
+  background: var(--tint);
+  color: var(--focus);
+}
+.ac-tag[data-tag="bad"] {
+  background: var(--fall);
+  color: var(--down);
+}
+.ac-tag[data-tag="off"] {
+  background: var(--hover);
+  color: var(--icon);
+}
+.ac-more {
+  border-top: 1px solid var(--line);
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: auto 0 -10px;
+  padding-top: 12px;
+  font-size: var(--t16);
+  font-weight: 600;
+  display: flex;
+}
+@media (hover: hover) {
+  .ac-more:hover {
+    text-decoration: underline;
+  }
+}
+.ac-none a {
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  display: inline-flex;
+}
+/* Narrow: each account is a small block, and every value says what it is. */
+@container mt5 (max-width: 519px) {
+  .ac-table, .ac-table tbody {
+    display: block;
+  }
+  .ac-table thead {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    position: absolute;
+    overflow: hidden;
+  }
+  .ac-table tr {
+    border-top: 1px solid var(--line);
+    gap: 10px;
+    padding: 14px 0;
+    display: grid;
+  }
+  .ac-table td {
+    border: 0;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    display: flex;
+  }
+  .ac-table td[data-head]:before {
+    content: attr(data-head);
+    color: var(--muted);
+    font-size: var(--t14);
+    white-space: normal;
+  }
+}
+
+/* ---------- sessions ---------- */
+.ac-outs {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  display: flex;
+}
+.outline.ac-out {
+  box-shadow: inset 0 0 0 1px var(--down);
+  color: var(--down);
+  min-width: 136px;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .outline.ac-out:not(:disabled):hover {
+    background: var(--fall);
+    box-shadow: inset 0 0 0 1px var(--down);
+    color: var(--down);
+  }
+}
+.ac-outs .ac-link {
+  color: var(--down);
+}
+
+/* ---------- waiting, signed out ---------- */
+.ac-wait {
+  justify-content: center;
+  min-height: 150px;
+}
+.ac-empty {
+  text-align: center;
+  align-items: center;
+  padding-block: 56px;
+}
+.ac-empty > svg {
+  color: var(--warn);
+}
+
+/* ---------- choosing a picture ---------- */
+.ac-pop {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--lift);
+  z-index: 5;
+  transform-origin: 60px 0;
+  width: 348px;
+  padding: 16px 18px;
+  position: absolute;
+  top: calc(100% + 2px);
+  left: -10px;
+  animation: atc-drop 0.2s var(--ease-out);
+}
+/* Its point */
+.ac-pop:before {
+  content: "";
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-width: 1px 0 0 1px;
+  width: 14px;
+  height: 14px;
+  position: absolute;
+  top: -8px;
+  left: 46px;
+  transform: rotate(45deg);
+}
+.ac-pop h3 {
+  margin-bottom: 10px;
+  font-size: var(--t18);
+  font-weight: 700;
+}
+.ac-choose, .ac-crop {
+  flex-direction: column;
+  gap: 12px;
+  display: flex;
+}
+.ac-choose h4 {
+  border-top: 1px solid var(--line);
+  margin: 0;
+  padding-top: 12px;
+  font-size: var(--t14);
+  font-weight: 600;
+}
+.ac-preview {
+  justify-content: center;
+  display: flex;
+}
+.ac-preview .avatar {
+  --size: 88px;
+}
+.ac-drop {
+  text-align: center;
+  border-radius: 12px;
+  gap: 4px;
+  transition: box-shadow var(--motion-normal);
+  display: grid;
+}
+.ac-drop.over {
+  box-shadow: 0 0 0 2px var(--focus);
+  background: var(--tint);
+}
+.ac-drop.over > * {
+  pointer-events: none;
+}
+.ac-upload {
+  background: var(--tint);
+  color: var(--focus);
+  border-radius: 10px;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  font-size: var(--t15);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .ac-upload:not(:disabled):hover {
+    box-shadow: inset 0 0 0 1px var(--stroke);
+  }
+}
+@media (hover: none) {
+  .ac-hover {
+    display: none;
+  }
+}
+.ac-grid {
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 10px 6px;
+  display: grid;
+}
+.ac-grid button {
+  border-radius: 50%;
+  position: relative;
+}
+.ac-grid .avatar {
+  --size: 56px;
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 2px var(--panel);
+  transition: box-shadow 0.15s;
+}
+@media (hover: hover) {
+  .ac-grid button:hover .avatar {
+    box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--stroke);
+  }
+}
+.ac-grid button[aria-checked="true"] .avatar {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+}
+.ac-grid button:focus-visible {
+  outline-offset: 5px;
+}
+.ac-grid button > i {
+  background: var(--accent);
+  color: var(--on);
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  animation: atc-pop 0.15s var(--ease-out);
+}
+.ac-grid i svg {
+  stroke-width: 3px;
+  width: 12px;
+  height: 12px;
+}
+.ac-foot {
+  border-top: 1px solid var(--line);
+  align-items: center;
+  gap: 4px;
+  padding-top: 12px;
+  display: flex;
+}
+.ac-remove {
+  margin: 0 auto 0 -10px;
+}
+.ac-cancel {
+  color: var(--text);
+}
+.ac-foot .primary {
+  min-width: 84px;
+}
+
+/* ---------- the crop ---------- */
+.ac-crop {
+  gap: 14px;
+}
+.ac-stage, .ac-mini {
+  position: relative;
+  overflow: hidden;
+}
+.ac-stage img, .ac-mini img {
+  max-width: none;
+  position: absolute;
+}
+.ac-stage {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  cursor: grab;
+  background: #0b1220;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  align-self: center;
+  width: min(320px, 100%, 46dvh);
+}
+.ac-stage:active {
+  cursor: grabbing;
+}
+.ac-stage:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+/* The round window: what lies outside it is dimmed. */
+.ac-stage i {
+  pointer-events: none;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px #0b12208c;
+  position: absolute;
+  inset: 0;
+}
+.modalbody .ac-tip {
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--t14);
+}
+.ac-zoom {
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+.ac-zoom .ic {
+  width: 44px;
+  height: 44px;
+}
+.ac-zoom input {
+  box-shadow: none !important;
+  background: none;
+  border: 0;
+  flex: 1;
+  padding: 0;
+}
+.ac-zoom input:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.ac-mini {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin-left: 8px;
+}
+.ac-progress {
+  background: var(--line);
+  border-radius: 9px;
+  height: 6px;
+  overflow: hidden;
+}
+.ac-progress i {
+  background: var(--accent);
+  transform-origin: left;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.15s;
+  display: block;
+}
+.ac-acts {
+  justify-content: flex-end;
+  gap: 10px;
+  display: flex;
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  .ac-page, .ac-cols, .ac-cols > div {
+    gap: 14px;
+  }
+  .ac-card {
+    padding: 18px 16px;
+  }
+  .ac-over {
+    text-align: center;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 24px;
+  }
+  .ac-photo {
+    margin-bottom: 0;
+  }
+  .ac-pic .avatar {
+    --size: 88px;
+  }
+  .ac-said {
+    margin-bottom: 0;
+    position: static;
+  }
+  .ac-who {
+    width: 100%;
+  }
+  .ac-who h2, .ac-mail {
+    justify-content: center;
+  }
+  .ac-admin, .ac-form > .primary, .ac-head .outline, .ac-acts > *, .ac-outs form, .ac-outs button {
+    width: 100%;
+  }
+  .ac-acts > * {
+    flex: 1;
+    min-height: 48px;
+  }
+  .ac-grid {
+    gap: 14px 8px;
+  }
+  .ac-grid .avatar {
+    --size: 62px;
+  }
+  .ac-foot .primary {
+    min-width: 104px;
+  }
+  .ac-more {
+    margin-bottom: -6px;
+  }
+}
+@media (max-width: 760px) and (max-height: 620px) {
+  .ac-preview {
+    display: none;
+  }
+}

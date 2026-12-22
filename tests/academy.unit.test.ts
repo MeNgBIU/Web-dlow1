@@ -80,7 +80,7 @@ test("a database of version 7 keeps its lessons and progress, and gets the new p
   const { getDb } = await import("../lib/server/db.ts");
   const d = getDb();
   const all = (sql: string) => d.prepare(sql).all().map((r) => ({ ...(r as any) }));
-  assert.equal(all("PRAGMA user_version")[0].user_version, 8);
+  assert.equal(all("PRAGMA user_version")[0].user_version, 9);
   assert.deepEqual(all("SELECT id, title_en, description, category, status, media_key, media_duration, source, featured, updated FROM lessons WHERE id IN ('one', 'two') ORDER BY id"), [
     { id: "one", title_en: "One", description: "about", category: "My own", status: "published", media_key: "v-1", media_duration: 12, source: "upload", featured: 0, updated: 2 },
     { id: "two", title_en: "Two", description: "", category: "Forex basics", status: "draft", media_key: null, media_duration: null, source: "upload", featured: 0, updated: 2 },

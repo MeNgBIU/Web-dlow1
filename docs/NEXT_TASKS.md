@@ -11,6 +11,23 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Labels of Long and Short Positions by click (2026-12-23, on 3010 since 00:20, committed, not pushed)
+
+1. Done: click and tap, menu, saving, tests, pictures, docs (`CHART_DRAWING_ENGINE.md`, "Labels of a Long or Short Position").
+2. **Owner:** look at `docs/screenshots/position-labels/` and confirm the look of the labels (no separate "AFTER" picture was found; the look is unchanged).
+3. On 3010 since 2026-12-23 00:20 (owner asked). **Owner:** try it signed in and on a phone.
+4. **Owner:** try it on a real iPhone, iPad and Android.
+5. Done with the My account commit: `test:ui` "register, see the profile, sign out" waits for the address `/` after "Sign out".
+
+## My account and profile pictures (2026-12-22, on 3010 since 23:48, committed 2026-12-23)
+
+1. Done: page, picture system, API, migration 9, tests, pictures, docs (`ACCOUNT_REDESIGN_REPORT.md`).
+2. **Owner:** sign in on 3010, choose a picture, load the page again. Only seen there as a guest so far.
+3. **Owner:** try a real photo on an iPhone, iPad and Android, also a HEIC photo of an iPhone.
+4. `test:pnl-ui` "the history of a day": let the test wait for the number of closed trades (fails now and then on a busy PC).
+5. Two registrations in the same instant: seen only in a test with many at once, the website can answer 400 or 500 instead of an account (the program does not wait when the
+   database is being written). The test makes its people one after the other now; the program is NOT changed. Look at a waiting time for the database in `lib/server/db.ts`.
+
 ## Brokers page redesign (2026-12-22, on 3010 since 21:39, committed, not pushed)
 
 1. Done: page, laptop picture, tests, pictures, docs (`BROKERS_REDESIGN_REPORT.md`).
@@ -55,10 +72,10 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    (signed in as admin), or set `ATC_BLS_CONTACT` in `.env.local`.
 4. **Owner:** look on a real iPhone, iPad and Android.
 
-## Market News redesign (2026-12-21 23:20, not committed, not on 3010)
+## Market News redesign (2026-12-21 23:20, committed `ae38f41` on `ict-liquidity-fvg`, on 3010 since 23:12)
 
 1. Done: layout, filters, featured card, Latest news, events panel, Top stories, English/Khmer, three themes; tests on a copy (`HANDOVER.md`).
-2. **Owner:** look at the screenshots in `docs/screenshots/news-redesign/`; approve a commit and, separately, putting it on 3010.
+2. **Owner:** look at the screenshots in `docs/screenshots/news-redesign/`; commit approved and done (`ae38f41`); on 3010 since 23:12 (owner asked; backup `angkor-backup-2026-12-21_231120-348`).
 3. Later: look on a real iPhone, iPad and Android; more news sources only with publisher permission and an approved API change.
 4. Pre-existing test failures seen on the copy (not from this work): `test:ui` "a quick tap right after a dialog closed is not lost";
    `test:market-ui` "Dlow ICT Liquidity & FVG: added from the menu…" (fails with the uncommitted ICT work).

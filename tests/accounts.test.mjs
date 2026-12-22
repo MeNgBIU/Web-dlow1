@@ -76,7 +76,8 @@ test("registration: input is checked, the password is stored only as a hash, the
   const session = db.prepare("SELECT id FROM user_sessions").get().id;
   assert.ok(!ana.includes(session), "the database keeps only a hash of the session");
   const profile = await (await get("/account", ana)).text();
-  assert.ok(profile.includes("&lt;b&gt;Ana") && !profile.includes("<b>Ana"), "a name is never HTML");
+  assert.ok(profile.includes("<main") && !profile.includes("<b>Ana"), "a name is never HTML");
+  assert.equal((await (await get("/api/account", ana)).json()).person.name, "<b>Ana</b>");
   assert.equal((await form("/account/register", { email: "ANA@example.test", name: "Other", password: PASS })).status, 400);
   ben = await register("ben@example.test", "Ben");
 });
@@ -210,10 +211,11 @@ test("admin sign-in: the right password of a normal user opens nothing, and nobo
   assert.deepEqual([refused.status, refused.headers.get("set-cookie")], [403, null]);
   assert.equal((await form("/admin/login", { email: "ana@example.test", password: PASS }, "", { Origin: "https://evil.example" })).status, 403);
   // A role sent along with a form is ignored (registration above sent one too), and every admin button is closed to a user.
-  await form("/account/profile", { name: "Ana", role: "admin" }, ana);
+  const { workspace } = await (await get("/api/account", ana)).json();
+  assert.equal((await fetch(BASE + "/api/account", { method: "POST", headers: { "Content-Type": "application/json", Cookie: ana, Origin: BASE, "X-Angkor": "account" }, body: JSON.stringify({ do: "name", name: "Ana", role: "admin", workspace }) })).status, 200);
   for (const what of ["approve", "disable", "enable", "sign-out", "end-session", "refresh-news"]) assert.equal((await form("/admin/users", { do: what, user: id, role: "admin" }, ana)).status, 403, what);
   assert.deepEqual(db.prepare("SELECT DISTINCT role FROM users").all().map((r) => r.role), ["member"]);
-  assert.deepEqual((await (await get("/api/broker/connection", ana)).json()).person, { name: "Ana", email: "ana@example.test", role: "USER" });
+  assert.deepEqual((await (await get("/api/broker/connection", ana)).json()).person, { name: "Ana", email: "ana@example.test", role: "USER", avatar: { kind: "initials" } });
 
   assert.equal(owner("admin", id).status, 0); // the id works like the address
   const r = await login(PASS);

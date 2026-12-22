@@ -32,6 +32,24 @@ emulated screens and touch.
 Run: `ATC_SHOTS=<folder> node --test --test-name-pattern="object manager|tool library|templates of a tool|Fibonacci levels|several drawings|dark theme on phone" tests/market-ui.test.mjs`
 on the copy. Pictures: `e1` … `e7` in that folder.
 
+## Labels of a position (2026-12-22 and 23)
+
+FIXTURE prices and SIMULATED accounts, on a copy built with `ATC_MARKET_PORT=3122`.
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit`, `npm run build` | PASS |
+| `npm test` | 237/237 (5 new) |
+| `npm run test:api` | 50/50 |
+| `npm run test:mt5` | Python 29 OK, Node 27/27 |
+| `npm run test:chart` | 27/27 (9 new) |
+| `npm run test:market-ui` | 45/45 in one run (2 new). The run before: 44/45, a new test left its page open and was counted as a viewer; test repaired |
+| `npm run test:ui` | **27/28**. "register, see the profile, sign out" is unsteady: 9 of 12 alone; 12 of 12 when it waits for the address `/` after "Sign out". Not changed here |
+| `npm run test:market` and the suites of the other pages | NOT RUN |
+
+New browser tests: several positions, click, click again, click outside, hover, drag, menu, reload, other timeframes and a second device; taps on phone sizes 390 px English
+and 360 px Khmer. Pictures looked at: `screenshots/position-labels/`.
+
 ## Watch
 - 2026-12-22: both "angle alignment" tests failed every time around 11:30-11:50. Cause PROVEN, in the test file; drawing code is right and unchanged.
   - *Shapes, the magnet*: the upright line went to a fixed side. Its end goes to the nearest price of the candle under the pointer (strong magnet).

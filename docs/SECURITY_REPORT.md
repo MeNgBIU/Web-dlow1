@@ -41,6 +41,21 @@ the developer's own review. An independent review (Codex) is still PENDING.
 | Google login | NOT IMPLEMENTED: no provider is set up |
 | Email | No provider is chosen. The owner confirms addresses and makes reset links with `scripts/account.mjs` |
 
+## Profile pictures (2026-12-22)
+
+| Protection | Detail |
+|---|---|
+| Whose picture | Only the person of the session. No request names a person; a page opened for another account is refused (409). Another person's photo answers 404 |
+| Other sites | Every change needs the header `X-Angkor: account`, the same origin and a session |
+| What is accepted | JPG, PNG, WebP. The first bytes, the stated type and the decoder must agree. SVG, GIF, HTML and programs are refused |
+| Size | 5 MB, counted while it arrives; sides 64 to 10,000 pixels, at most 50 megapixels, checked before decoding |
+| What is stored | Never the file itself: it is decoded and written again as 256 x 256 WebP. EXIF, GPS and anything behind the picture are gone |
+| Where | In the row of the person in the database: no file name, no path, one photo at most, replaced in one step |
+| How often | 60 changes and 20 photos in 10 minutes for each person (in memory, a restart clears it) |
+| Showing it | `image/webp`, `nosniff`, a closed CSP, `private, no-cache`: after signing out it does not open any more |
+
+All of these are tested (`tests/account.test.mjs`, `tests/avatars.unit.test.ts`).
+
 ## Separation between members
 
 Every account, history and job is looked up with the signed-in member's id from the session, never from the request. Another

@@ -54,7 +54,9 @@ The audit used Node 24.16.0 and Python 3.13.17.
 | `/api/lessons`, `/api/lessons/progress`, `/api/uploads`, `/api/uploads/[id]`, `/api/media/[key]` | Lessons, categories and progress, resumable upload, playback |
 | `/api/broker/[action]`, `/api/broker/mt5/[route]` | Broker connection and MT5 data |
 | `/api/mt5/[action]`, `/api/mt5-relay` | Self-hosted MT5, connector relay |
-| `/account/...` | Website accounts: register, sign in, profile, password, email links (server-rendered) |
+| `/account` | My account, a page of the app like the others (`components/MyAccount.tsx`). Without a session it leads to `/account/login` |
+| `/account/...` | Website accounts: register, sign in, sign out, reset, email links (server-rendered) |
+| `/api/account`, `/api/account/avatar` | The signed-in person: profile, name, website password; profile picture |
 | `/admin/login`, `/admin/*` | Admin sign-in, and eight sections: overview, users, MT5 accounts, VPS and workers, market data, errors, academy and news, security (`lib/server/admin.ts`; admin only, server-rendered) |
 | `/signin-with-chatgpt` | Local test sign-in, access code, or redirect to `/account/login` |
 
@@ -63,11 +65,11 @@ SameSite=Lax cookie: a random token stored as a hash for accounts, HMAC-signed d
 
 ## Server code and data
 
-- `lib/server/db.ts` opens SQLite in WAL mode and runs additive migrations tracked by `PRAGMA user_version` (now 8).
+- `lib/server/db.ts` opens SQLite in WAL mode and runs additive migrations tracked by `PRAGMA user_version` (now 9).
 - Tables: `meta`, `entries`, `brokers`, `lessons`, `uploads`, `lesson_progress`, `econ_events`, `econ_sync`, `econ_obs`,
   `broker_connections`, `broker_deals`, `broker_sync`, `pilot_users`; since version 5 also `users`, `user_sessions`,
   `user_tokens`, `broker_registry`, `broker_servers`, `daily_pnl`, `account_snapshots`, `sync_jobs`, `sync_history`,
-  `worker_leases`, `audit_events`; since version 8 `lesson_categories`.
+  `worker_leases`, `audit_events`; since version 8 `lesson_categories`; since version 9 `user_avatars` (the profile picture, photo included).
 - Hybrid sync (`lib/server/sync.ts`, `store.ts`, `mt5host.ts`): see `HYBRID_SYNC_ARCHITECTURE.md`.
 - Money uses BigInt micro-units (`lib/decimal.ts`). Days follow Cambodia time, UTC+7 (`lib/time.ts`).
 - `data/` is ignored by git. Recent data can be only in `angkor.db-wal`, so do not copy `angkor.db` by hand.
