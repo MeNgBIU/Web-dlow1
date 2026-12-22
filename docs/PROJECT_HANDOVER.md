@@ -25,6 +25,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | MT5 accounts page redesign | On 3010 since 2026-12-22 17:33, committed, not pushed | `MT5_ACCOUNTS_REDESIGN_REPORT.md`, 2026-12-22. SIMULATED accounts only |
 | Connected MT5 accounts page | On 3010 since 2026-12-22 18:55, committed, not pushed | `MT5_CONNECTED_PAGE_REPORT.md`, 2026-12-22. SIMULATED accounts only |
 | Academy redesign | On 3010 since 2026-12-22 19:45, committed, not pushed | `ACADEMY_REDESIGN_REPORT.md`, 2026-12-22. Migration 8 |
+| Brokers page redesign | On 3010 since 2026-12-22 21:39, committed, not pushed | `BROKERS_REDESIGN_REPORT.md`, 2026-12-22 |
 | Simple News, Economic Calendar, P&L screens | Complete, on all three sites | Browser checks on SIMULATED accounts. With a real account: NOT TESTED |
 | Native real-time chart | Code complete, real history PASS | Real Lirunex demo history (`XAUUSD.std`) reaches 3010. All 21 timeframes: PASS with real history. Live ticks: PENDING. Guests may watch on 3010 (private network only). `NATIVE_CHART_ARCHITECTURE.md` |
 | ICT indicator: BSL, SSL, FVG | On 3010, not committed | `ICT_INDICATOR_PROGRESS.md`. FIXTURE tests PASS; real history seen as a guest |

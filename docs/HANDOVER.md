@@ -3,6 +3,23 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-22 20:45: Brokers page redesign (owner's reference picture)
+
+**ON 3010 since 2026-12-22 21:39 (owner: "ដាក់លើ 3010"). Committed 2026-12-22 (owner asked), not pushed.** Branch `ict-liquidity-fvg` on top of `2ce5102`; the uncommitted ICT and P&L work was kept.
+Backup `backups/angkor-backup-2026-12-22_213731-181` of the PILOT database checked undamaged, equal to the live tables; only the 3010 window stopped (24 seconds away, 3020 kept running, no MT5 session was open);
+build PASS from the same files as the tested copy; mode PILOT; database version 8 and all table counts unchanged. Seen there as a guest: Brokers on desktop, Khmer midnight, tablet and phone size, exact referral
+link, writing as a guest refused (401); nine other pages without page errors. The build also holds the Academy class rename of `77e632f`.
+Details: `BROKERS_REDESIGN_REPORT.md`.
+- New: one large Lirunex card with a laptop picture, three cards "Getting started", bar with the broker's website; "Manage broker" (now a dialog) and "View as visitor"
+  only for administrators. API, permission, database and referral link unchanged. "Owner sign-in" at the bottom of the page is gone for guests.
+- "Visit broker website" opens `https://client.lirunextrd.com/` (from the saved link). `lirunex.com` did not answer from this network. The owner may name another address.
+- Files: `components/Brokers.tsx`, `app/brokers.css`, `lib/brokers.ts`, `public/art/broker-laptop*.webp`, `tools/broker-laptop/`, `tests/brokers-ui.test.mjs` (new),
+  `tests/{unit.test.ts,ui.test.mjs}`, `package.json`, docs, `docs/screenshots/brokers-redesign/`. `ui.test.mjs` and `package.json` also hold earlier uncommitted work.
+- Tests: table in the report. No linter. NOT TESTED: physical phones, Safari, Firefox, a credited registration, signed in on 3010.
+- Codex review prompt: review the commit "Brokers page redesign" against `AGENTS.md` and `docs/BROKERS_REDESIGN_REPORT.md`. Look for: an administrator's control or a draft
+  shown to a visitor; a referral link that differs from `LIRUNEX_URL` or opens without `noopener`; a dialog that loses an edit; focus lost after closing;
+  CSS that reaches other pages; missing Khmer; contrast.
+
 ## 2026-12-22 19:45: Academy redesign (owner's reference picture)
 
 **ON 3010 since 2026-12-22 19:45 (owner: "ដាក់លើ 3010"), committed on `ict-liquidity-fvg` (owner: "commit Academy ថ្មី"), not pushed.** Backup `backups/angkor-backup-2026-12-22_194339-339` of the PILOT database checked undamaged, equal to the live

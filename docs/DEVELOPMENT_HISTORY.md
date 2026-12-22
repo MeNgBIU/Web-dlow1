@@ -59,3 +59,4 @@ handover log and file dates.
 | 2026-12-22 18:55 | Pilot site rebuilt and restarted with the connected MT5 accounts page |
 | 2026-12-22 19:45 | Academy redesign after the owner's picture: featured lesson, own progress, search and categories, a page for each lesson, administration; migration 8 |
 | 2026-12-22 19:45 | Pilot site rebuilt and restarted with the Academy redesign; pilot database now version 8 |
+| 2026-12-22 20:45 | Brokers page redesign after the owner's picture: large Lirunex card with a laptop picture made for it, three first steps, administration in a dialog; API and link unchanged; on 3010 since 21:39; committed 2026-12-22 |

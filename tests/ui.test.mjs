@@ -471,8 +471,8 @@ test("a lesson plays, and the search narrows the list", { skip }, async () => {
 
 test("the broker page keeps the exact referral link", { skip }, async () => {
   const p = await browser.page(BASE, { hash: "brokers" });
-  await p.until(`!!document.querySelector('a[href*="lirunex"]')`);
-  assert.equal(await p.ev(`document.querySelector('a[href*="lirunex"]').href`), "https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020");
+  await p.until(`!!document.querySelector('.br-buttons a[href*="lirunex"]')`);
+  assert.equal(await p.ev(`document.querySelector('.br-buttons a[href*="lirunex"]').href`), "https://client.lirunextrd.com/auth/signup?partnerId=376601&affiliateId=82020");
   await p.close();
 });
 

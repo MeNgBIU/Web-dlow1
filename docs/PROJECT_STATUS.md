@@ -23,7 +23,7 @@ pilot site for MT5 demo accounts runs on the owner's PC (port 3010, Tailscale on
 | ICT indicator "Dlow ICT Liquidity & FVG" (BSL, SSL, FVG) | ON 3010, NOT COMMITTED | 2026-12-21 15:10. Tests on a copy PASS (FIXTURE); seen on 3010 with real history as a guest. Hand comparison with real candles NOT TESTED. `ICT_INDICATOR_TEST_REPORT.md` |
 | Demo chart | COMPLETE AND VERIFIED | Renders and is labelled "Demo · practice". Each drawing tool: NOT TESTED in the audit |
 | Manual P&L calendar | COMPLETE AND VERIFIED | Record added in the browser, totals correct |
-| Broker page and owner editing | COMPLETE AND VERIFIED | Lirunex only since 2026-12-20; another broker is refused by the API |
+| Broker page and owner editing | REDESIGNED, VERIFIED on a copy, seen on 3010 as a guest (since 21:39); committed, not pushed | 2026-12-22: `BROKERS_REDESIGN_REPORT.md`, `test:brokers-ui` 12/12. Lirunex only; another broker is refused by the API. Physical phones NOT TESTED |
 | Academy: library, lesson page, own progress, administration | REDESIGNED, VERIFIED on copies; ON 3010 since 2026-12-22 19:45, committed, not pushed | 2026-12-22: `ACADEMY_REDESIGN_REPORT.md`. `test:academy-ui` 12/12, upload through the browser included. One lesson exists ("How to read a candlestick"). Physical phones, real YouTube video: NOT TESTED |
 | Market news | REDESIGNED, VERIFIED on a copy, NOT COMMITTED | 2026-12-21 23:20: two-column layout after the owner's picture (`NEWS_REDESIGN.md`), real Fed/ECB items, events and TradingView. Not on 3010. Physical phones NOT TESTED |
 | Coloured cards for the P&L figures | VERIFIED on a copy, SIMULATED | 2026-12-20 19:42. In `main`, on 3010 since 2026-12-20 19:46. With the real account: NOT TESTED |

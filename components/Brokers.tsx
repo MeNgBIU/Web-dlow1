@@ -1,107 +1,93 @@
 "use client";
-import { Building2, Check, Clock3, Copy, Earth, Eye, EyeOff, Info, Link2, LockKeyhole, MousePointerClick, BookUser, Plus, RefreshCw, SquarePen, Trash2, UserRoundPlus } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Building2, ChartNoAxesColumnIncreasing, Check, Copy, Earth, ExternalLink, Eye, EyeOff, Info, Landmark, Link, Link2, LockKeyhole, Plus, RefreshCw, Settings, SquarePen, Trash2, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
-import { ACCENTS, blankBroker, brokerLogo, httpsHost, initials, LIRUNEX_URL, PLATFORMS, type Broker } from "@/lib/brokers";
-import BrokerArt from "./BrokerArt";
+import { ACCENTS, blankBroker, brokerLogo, brokerSite, httpsHost, initials, LIRUNEX_URL, PLATFORMS, type Broker } from "@/lib/brokers";
 import { Modal, Spinner, type T } from "./ui";
 
 type Listing = { brokers: Broker[]; canManage: boolean; hasPersonalLinks: boolean; signIn?: string };
 
-function BrokerCard({ item, t, preview = false, children }: { item: Broker; t: T; preview?: boolean; children?: ReactNode }) {
+/** The referral link of a published listing: a new tab that gets no handle on this page. */
+function signupLink(item?: Broker) {
+  if (!item?.published || !httpsHost(item.url)) return null;
+  return { href: item.url, target: "_blank", rel: "noopener noreferrer nofollow sponsored" };
+}
+const NewTab = ({ t }: { t: T }) => <span className="br-hidden"> ({t("បើកក្នុងផ្ទាំងថ្មី", "opens in a new tab")})</span>;
+
+/** Logo, name and text of a listing: in the large card, and in the editor as a preview. `children`: its buttons. */
+function Profile({ item, t, draft, children }: { item: Broker; t: T; draft?: boolean; children?: ReactNode }) {
   const name = item.name.trim();
-  const host = httpsHost(item.url);
-  const label = t("បង្កើតគណនី", "Create account");
-  const logo = brokerLogo(name, host);
-  const img = logo && <img src={logo} alt={name} width={308} height={60} />;
-  const link =
-    host && !preview && item.published
-      ? {
-          href: item.url,
-          target: "_blank",
-          rel: "noopener noreferrer nofollow sponsored",
-          "aria-label": label + " · " + name + " " + t("បើកក្នុងផ្ទាំងថ្មី", "(opens in a new tab)"),
-        }
-      : null;
-  const domain = host && (
-    <span className="br-domain">
-      <Earth size={14} />
-      {host}
-    </span>
-  );
+  const logo = brokerLogo(name, httpsHost(item.url));
   return (
-    <article className="br-card" data-accent={item.accent}>
-      <div className="br-card-body">
-        {img ? (
-          <div className="br-wordmark">
-            <h3>{link ? <a {...link}>{img}</a> : img}</h3>
-            {domain}
-          </div>
-        ) : (
-          <div className="br-id">
-            <div aria-hidden="true" className="br-monogram">
-              {initials(name) || <Building2 />}
-            </div>
-            <div>
-              <h3>{name || t("ឈ្មោះ Broker", "Broker name")}</h3>
-              {domain}
-            </div>
-          </div>
-        )}
-        {item.description && <p>{item.description}</p>}
-        {item.platform && <span className="br-platform">{item.platform}</span>}
-      </div>
-      <div className="br-cta">
-        {link ? (
-          <a {...link} className="primary">
-            <UserRoundPlus size={19} />
-            {label}
-          </a>
-        ) : preview ? (
-          <div className="primary br-sample">
-            <UserRoundPlus size={19} />
-            {label}
-          </div>
-        ) : null}
-      </div>
-      {children}
-    </article>
+    <div className="br-profile">
+      {logo ? (
+        <img className="br-logo" src={logo} alt="" width={308} height={60} />
+      ) : (
+        <div aria-hidden="true" className="br-monogram" data-accent={item.accent}>
+          {initials(name) || <Building2 />}
+        </div>
+      )}
+      <h2>
+        {name || t("ឈ្មោះ Broker", "Broker name")}
+        {draft && <small className="br-draft">{t("ព្រាង", "Draft")}</small>}
+      </h2>
+      <p className="br-kind">
+        {t("Broker ដែលគាំទ្រ", "Supported broker")} <i>·</i> {!item.platform || item.platform === "MT5" ? "MetaTrader 5" : item.platform}
+      </p>
+      <p className="br-about">
+        {item.description || t("ភ្ជាប់គណនី MT5 របស់ Lirunex ដើម្បីតាមដានប្រវត្តិជួញដូរ និង P&L របស់អ្នក។", "Connect your Lirunex MT5 account to track your trade history and P&L.")}
+      </p>
+      <div className="br-buttons">{children}</div>
+    </div>
   );
 }
 
-function Steps({ t }: { t: T }) {
-  const steps: [typeof Building2, string, string][] = [
-    [
-      Building2,
-      t("ពិនិត្យ Lirunex", "Review Lirunex"),
-      t("ពិនិត្យអាជ្ញាបណ្ណ ថ្លៃសេវា និងលក្ខខណ្ឌរបស់ Lirunex។", "Review Lirunex’s license, fees and account terms."),
-    ],
-    [
-      MousePointerClick,
-      t("ចុច «បង្កើតគណនី»", "Select “Create account”"),
-      t("តំណណែនាំនឹងបើកគេហទំព័ររបស់ Lirunex ក្នុងផ្ទាំងថ្មី។", "The referral link opens the Lirunex website in a new tab."),
-    ],
-    [
-      BookUser,
-      t("បំពេញព័ត៌មាន", "Complete registration"),
-      t("បំពេញបែបបទ និងផ្ទៀងផ្ទាត់អត្តសញ្ញាណនៅលើគេហទំព័ររបស់ Lirunex។", "Complete the form and verify your identity on the Lirunex website."),
-    ],
+function GettingStarted({ item, ready, t }: { item?: Broker; ready: boolean; t: T }) {
+  const link = signupLink(item);
+  const steps: { color: string; Icon: LucideIcon; title: string; text: string; to: AnchorHTMLAttributes<HTMLAnchorElement> | null }[] = [
+    {
+      color: "blue",
+      Icon: Landmark,
+      title: t("បើកគណនី", "Open an account"),
+      text: ready && !link ? t("តំណចុះឈ្មោះនឹងមាននៅទីនេះឆាប់ៗនេះ។", "The registration link will be available here soon.") : t("ចុះឈ្មោះនៅលើគេហទំព័ររបស់ Lirunex។", "Register on the Lirunex website."),
+      to: link,
+    },
+    { color: "teal", Icon: Link, title: t("ភ្ជាប់ MT5", "Connect MT5"), text: t("ប្រើគណនី Real ឬ Demo ដែលអ្នកមានស្រាប់។", "Use your existing Real or Demo account."), to: { href: "#accounts" } },
+    {
+      color: "purple",
+      Icon: ChartNoAxesColumnIncreasing,
+      title: t("តាមដាន P&L របស់អ្នក", "Track your P&L"),
+      text: t("មើលប្រវត្តិជួញដូរដែលបានធ្វើសមកាលកម្ម និងលទ្ធផលប្រចាំថ្ងៃនៅក្នុង " + BRAND + "។", "View your synced trade history and daily results in " + BRAND + "."),
+      to: { href: "#calendar" },
+    },
   ];
   return (
-    <section className="br-steps">
-      <h2>{t("របៀបបង្កើតគណនី", "How to open an account")}</h2>
-      <div className="br-instructions">
-        {steps.map(([Icon, title, text]) => (
-          <div key={title}>
-            <span>
-              <Icon size={23} />
-            </span>
-            <div>
-              <h3>{title}</h3>
-              <p>{text}</p>
+    <section aria-labelledby="br-start">
+      <h2 id="br-start">{t("ចាប់ផ្ដើម", "Getting started")}</h2>
+      <div className="br-steps">
+        {steps.map(({ color, Icon, title, text, to }) => {
+          const inside = (
+            <>
+              <span className="br-tile">
+                <Icon />
+              </span>
+              <span>
+                <b>{title}</b>
+                <span>{text}</span>
+                {to?.target && <NewTab t={t} />}
+              </span>
+            </>
+          );
+          return to ? (
+            <a key={color} className="br-step" data-color={color} {...to}>
+              {inside}
+            </a>
+          ) : (
+            <div key={color} className="br-step" data-color={color}>
+              {inside}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -114,6 +100,7 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
   const [reload, setReload] = useState(0);
   const [personal, setPersonal] = useState(false);
   const [visitorView, setVisitorView] = useState(false);
+  const [managing, setManaging] = useState(false);
   const [editing, setEditing] = useState<Broker | null>(null);
   const [confirm, setConfirm] = useState<{ item: Broker; action: "hide" | "remove" } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -122,7 +109,12 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
   const [notice, setNotice] = useState("");
   const manage = !!data?.canManage && !visitorView;
   const cards = (data?.brokers || []).filter((b) => manage || b.published);
-  const anyPublished = cards.some((b) => b.published);
+  // What everyone sees is the published listing; an administrator without one sees the newest draft.
+  const main = cards.find((b) => b.published) ?? cards[0];
+  const link = signupLink(main);
+  const site = brokerSite(main?.url || LIRUNEX_URL);
+  const manageButton = useRef<HTMLButtonElement>(null);
+  /** Closes the editor or a question: the list of listings is behind it. */
   const close = () => {
     if (busy) return;
     setEditing(null);
@@ -135,6 +127,12 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
     setFailed(false);
     setReload((n) => n + 1);
   };
+
+  function closeList() {
+    setManaging(false);
+    setNotice("");
+    manageButton.current?.focus({ preventScroll: true });
+  }
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -230,8 +228,9 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
   }
   function controls(item: Broker) {
     return (
-      <footer className="br-controls">
-        <span className={item.published ? "pos" : ""}>{item.published ? t("បានផ្សាយ", "Published") : t("ព្រាង", "Draft")}</span>
+      <li key={item.id} className="br-controls">
+        <b>{item.name}</b>
+        <span className={item.published ? "pos" : ""}>{!item.published ? t("ព្រាង", "Draft") : item === main ? t("បានផ្សាយ", "Published") : t("បានផ្សាយ · ទំព័របង្ហាញកាតថ្មីជាង", "Published · the page shows a newer one")}</span>
         <div className="grow" />
         <button type="button" className="br-text" onClick={() => setEditing(item)}>
           <SquarePen size={16} />
@@ -262,7 +261,7 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
         <button className="ic br-delete" title={t("លុបកាត", "Delete card")} onClick={() => setConfirm({ item, action: "remove" })}>
           <Trash2 />
         </button>
-      </footer>
+      </li>
     );
   }
 
@@ -289,108 +288,82 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
   return (
     <div className="scrollpage">
       <div className="brokers">
-        <header className="br-banner">
-          <div className="br-intro">
-            <h2>{t("Lirunex — Broker របស់យើង", "Lirunex — our broker")}</h2>
-            {anyPublished ? (
-              <p>
-                {t(
-                  "ចុច «បង្កើតគណនី» ដើម្បីចុះឈ្មោះជាមួយ Lirunex តាមតំណណែនាំរបស់យើង។ គណនី MT5 របស់ Lirunex អាចភ្ជាប់មើល P&L នៅគេហទំព័រនេះបាន។",
-                  "Select “Create account” to register with Lirunex through our referral link. Lirunex MT5 accounts are the ones this website can show P&L for.",
-                )}
-              </p>
-            ) : manage ? (
-              <p>
-                {t(
-                  "បន្ថែម Lirunex និងតំណចុះឈ្មោះរបស់អ្នក។ អ្នកអាចរក្សាទុកជាព្រាង រួចផ្សាយនៅពេលរួចរាល់។",
-                  "Add Lirunex and your registration link. Save a draft or publish it when you’re ready.",
-                )}
-              </p>
-            ) : !failed && data ? (
-              <div className="br-soon">
-                <Clock3 size={19} />
-                {t("តំណចុះឈ្មោះនឹងមាននៅទីនេះឆាប់ៗនេះ។", "Registration links will be available here soon.")}
-              </div>
-            ) : null}
-          </div>
-          <BrokerArt />
-        </header>
-        {data?.canManage && (
-          <div className="br-actions">
-            <h2>{manage ? t("គ្រប់គ្រង Broker", "Manage brokers") : t("ទិដ្ឋភាពអ្នកចូលមើល", "Visitor preview")}</h2>
-            <div className="grow" />
-            <button
-              className="outline"
-              onClick={() => {
-                setVisitorView(!visitorView);
-                setNotice("");
-              }}
-            >
-              {visitorView ? <SquarePen size={17} /> : <Eye size={18} />}
-              {visitorView ? t("ត្រឡប់ទៅកែប្រែ", "Back to editor") : t("មើលជាភ្ញៀវ", "View as visitor")}
-            </button>
-            {manage && !!data && !cards.length && (
-              <button className="primary" onClick={() => setEditing({ ...blankBroker(), name: "Lirunex", url: LIRUNEX_URL })}>
-                <Plus size={19} />
-                {addLabel}
-              </button>
-            )}
-          </div>
-        )}
-        {failed ? (
-          <div className="br-message" role="alert">
-            {t("មិនអាចផ្ទុកបញ្ជី Broker បានទេ។", "Unable to load brokers.")}
-            <button className="outline" onClick={retry}>
-              <RefreshCw size={16} />
-              {t("សាកម្តងទៀត", "Retry")}
-            </button>
-          </div>
-        ) : data ? null : (
-          <div className="br-message" role="status">
-            {t("កំពុងផ្ទុក…", "Loading…")}
-          </div>
-        )}
-        {manage && notice && (
-          <div className="br-saved" role="status">
-            <Check size={17} />
-            {notice}
-          </div>
-        )}
-        {cards.length > 0 && (
-          <div className={"br-grid" + (cards.length === 1 ? " single" : "")}>
-            {cards.map((b) => (
-              <BrokerCard key={b.id} item={b} t={t}>
-                {manage ? controls(b) : null}
-              </BrokerCard>
-            ))}
-          </div>
-        )}
-        {anyPublished && (
-          <div className="br-referral">
-            <Link2 size={18} />
-            {t(
-              BRAND + " អាចទទួលបានកម្រៃ ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណណែនាំនេះ។",
-              BRAND + " may receive a commission if you register through this link.",
-            )}
-          </div>
-        )}
-        <Steps t={t} />
-        <div className="br-bottom">
-          <div className="br-disclosure">
-            <Info size={18} />
-            <span>
-              {t(
-                "ការជួញដូរ Forex និង CFD មានហានិភ័យខាតបង់។ សូមពិនិត្យលក្ខខណ្ឌរបស់ Lirunex មុនបង្កើតគណនី។",
-                "Forex and CFD trading involves risk of loss. Check Lirunex’s terms before opening an account.",
+        <div className="br-page">
+          {data?.canManage && (
+            <div className="br-admin" role="group" aria-label={t("សម្រាប់អ្នកគ្រប់គ្រង", "For administrators")}>
+              {manage && (
+                <button ref={manageButton} aria-haspopup="dialog" onClick={() => setManaging(true)}>
+                  <Settings size={21} />
+                  {t("គ្រប់គ្រង Broker", "Manage broker")}
+                </button>
               )}
-            </span>
-          </div>
-          {data?.signIn && (
-            <a className="br-owner" target="_top" href={data.signIn}>
-              <LockKeyhole size={15} />
-              {t("ម្ចាស់គេហទំព័រ", "Owner sign-in")}
-            </a>
+              <button
+                onClick={() => {
+                  setVisitorView(!visitorView);
+                  setManaging(false);
+                }}
+              >
+                {visitorView ? <SquarePen size={20} /> : <Eye size={21} />}
+                {visitorView ? t("ត្រឡប់ទៅទិដ្ឋភាពអ្នកគ្រប់គ្រង", "Back to admin view") : t("មើលជាភ្ញៀវ", "View as visitor")}
+              </button>
+            </div>
           )}
+          <article className="br-hero">
+            <div className="br-top">
+              <Profile item={main ?? { ...blankBroker(), name: "Lirunex", url: LIRUNEX_URL }} t={t} draft={manage && !!main && !main.published}>
+                {link ? (
+                  <a {...link} className="primary">
+                    {t("បង្កើតគណនី", "Create account")}
+                    <ExternalLink size={21} />
+                    <NewTab t={t} />
+                  </a>
+                ) : data || failed ? null : (
+                  <span className="primary br-wait" role="status" aria-label={t("កំពុងផ្ទុក…", "Loading…")}>
+                    {t("បង្កើតគណនី", "Create account")}
+                    <ExternalLink size={21} />
+                  </span>
+                )}
+                <a className="outline" href="#accounts">
+                  <Link2 size={23} />
+                  {t("ភ្ជាប់ MT5", "Connect MT5")}
+                </a>
+              </Profile>
+              <img className="br-art" src="/art/broker-laptop.webp" srcSet="/art/broker-laptop-small.webp 640w, /art/broker-laptop.webp 1096w" sizes="(max-width: 760px) 90vw, 550px" alt="" width={1096} height={593} />
+            </div>
+            {failed ? (
+              <div className="br-note" role="alert">
+                <Info size={21} />
+                <span>{t("មិនអាចផ្ទុកតំណចុះឈ្មោះបានទេ។", "Unable to load the registration link.")}</span>
+                <button className="outline" onClick={retry}>
+                  <RefreshCw size={16} />
+                  {t("សាកម្តងទៀត", "Retry")}
+                </button>
+              </div>
+            ) : (
+              <p className="br-note">
+                <Info size={21} />
+                <span>
+                  {data && !link
+                    ? t("តំណចុះឈ្មោះនឹងមាននៅទីនេះឆាប់ៗនេះ។", "The registration link will be available here soon.")
+                    : t(BRAND + " អាចទទួលបានកម្រៃជើងសា ប្រសិនបើអ្នកចុះឈ្មោះតាមតំណនេះ។", BRAND + " may receive a commission if you register through this link.")}
+                </span>
+              </p>
+            )}
+          </article>
+          <GettingStarted item={main} ready={!!data} t={t} />
+          <div className="br-bar">
+            <p>
+              <Info size={22} />
+              {t("សូមពិនិត្យលក្ខខណ្ឌ ថ្លៃសេវា និងហានិភ័យរបស់ Broker មុនពេលចុះឈ្មោះ។", "Review the broker’s terms, fees and risks before registering.")}
+            </p>
+            {site && (
+              <a href={site} target="_blank" rel="noopener noreferrer nofollow">
+                <ExternalLink size={21} />
+                {t("ចូលមើលគេហទំព័រ Broker", "Visit broker website")}
+                <NewTab t={t} />
+              </a>
+            )}
+          </div>
           {data?.hasPersonalLinks && !visitorView && (
             <button className="br-owner" onClick={() => setPersonal(true)}>
               <LockKeyhole size={15} />
@@ -398,6 +371,27 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
             </button>
           )}
         </div>
+        {manage && managing && !editing && !confirm && (
+          <Modal title={t("គ្រប់គ្រង Broker", "Manage broker")} close={closeList}>
+            {cards.length ? (
+              <ul className="br-list">{cards.map(controls)}</ul>
+            ) : (
+              <p>{t("បន្ថែម Lirunex និងតំណចុះឈ្មោះរបស់អ្នក។ អ្នកអាចរក្សាទុកជាព្រាង រួចផ្សាយនៅពេលរួចរាល់។", "Add Lirunex and your registration link. Save a draft or publish it when you’re ready.")}</p>
+            )}
+            {notice && (
+              <div className="br-saved" role="status">
+                <Check size={17} />
+                {notice}
+              </div>
+            )}
+            {!cards.length && (
+              <button className="primary" onClick={() => setEditing({ ...blankBroker(), name: "Lirunex", url: LIRUNEX_URL })}>
+                <Plus size={19} />
+                {addLabel}
+              </button>
+            )}
+          </Modal>
+        )}
         {manage && editing && (
           <Modal title={editing.id ? t("កែព័ត៌មាន Broker", "Edit broker") : addLabel} close={close} wide>
             <form
@@ -452,7 +446,14 @@ export default function Brokers({ t, children }: { t: T; children: ReactNode }) 
                 </div>
                 <div className="br-preview">
                   <h3>{t("មើលកាតជាមុន", "Card preview")}</h3>
-                  <BrokerCard item={editing} t={t} preview />
+                  <div className="br-sample">
+                    <Profile item={editing} t={t}>
+                      <span className="primary">
+                        {t("បង្កើតគណនី", "Create account")}
+                        <ExternalLink size={18} />
+                      </span>
+                    </Profile>
+                  </div>
                   <small>
                     {t(
                       "ពេលផ្សាយ អ្នកចូលមើលទាំងអស់អាចចុចតំណនេះ។ សូមពិនិត្យឈ្មោះគេហទំព័រ និងលេខកូដណែនាំជាមុន។",

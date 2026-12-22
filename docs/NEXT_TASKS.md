@@ -2,6 +2,14 @@
 
 The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bottom.
 
+## Brokers page redesign (2026-12-22, on 3010 since 21:39, committed, not pushed)
+
+1. Done: page, laptop picture, tests, pictures, docs (`BROKERS_REDESIGN_REPORT.md`).
+2. On 3010 since 21:39 (owner asked). **Owner:** sign in there, look at "Manage broker".
+3. **Owner:** say whether "Visit broker website" should open another address than the client portal `https://client.lirunextrd.com/`.
+4. **Owner:** look on a real iPhone, iPad and Android.
+5. `components/BrokerArt.tsx` is no longer used. Delete it if the owner agrees.
+
 ## Academy redesign (2026-12-22, on 3010 since 19:45, committed, not pushed)
 
 1. Done: page, lesson page, administration, migration 8, tests, pictures, docs (`ACADEMY_REDESIGN_REPORT.md`).

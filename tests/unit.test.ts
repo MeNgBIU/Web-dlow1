@@ -1,7 +1,7 @@
 // Unit tests for shared logic. Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brokerLogo, httpsHost, initials, LIRUNEX_URL } from "../lib/brokers.ts";
+import { brokerLogo, brokerSite, httpsHost, initials, LIRUNEX_URL } from "../lib/brokers.ts";
 import { dailyTotals, demoBars, demoQuotes, fmt, khDate, signed, youtubeId } from "../lib/data.ts";
 import { parseFeed } from "../lib/server/news.ts";
 
@@ -87,6 +87,11 @@ test("broker links: exact Lirunex URL accepted; unsafe links rejected; logo only
   assert.equal(brokerLogo("Lirunex", "lirunex.evil.com"), null);
   assert.equal(brokerLogo("Other", "client.lirunextrd.com"), null);
   assert.equal(initials("Angkor broker"), "AB");
+});
+
+test("the broker's website: the saved link without path and referral code, nothing for an unsafe link", () => {
+  assert.equal(brokerSite(LIRUNEX_URL), "https://client.lirunextrd.com/");
+  for (const bad of ["", "http://client.lirunextrd.com/", "javascript:alert(1)", "https://user:pw@x.com/"]) assert.equal(brokerSite(bad), "", bad);
 });
 
 test("RSS parser keeps only https links on the expected host", () => {

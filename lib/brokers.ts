@@ -42,6 +42,12 @@ export function httpsHost(raw: string): string {
   }
 }
 
+/** The website a saved link belongs to, without its path and its referral code. "" when the link is not acceptable. */
+export function brokerSite(url: string) {
+  const host = httpsHost(url);
+  return host && "https://" + host + "/";
+}
+
 /** The original Lirunex wordmark only for the real Lirunex name and domain. */
 export function brokerLogo(name: string, host: string) {
   return name.trim().toLowerCase() === "lirunex" && host === "client.lirunextrd.com" ? "/brokers/lirunex.webp" : null;

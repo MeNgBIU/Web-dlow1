@@ -30,3 +30,5 @@
   (`accountLook`, `linkSteps`). A green check only for what is true now; stored history is not a live MT5 session. Remove deletes the imported history: keep its warning and tick.
 - Academy: `docs/ACADEMY_REDESIGN_REPORT.md`. Rules in `lib/academy.ts`, looks in `app/academy.css`, browser test `npm run test:academy-ui` (FIXTURE lessons).
   Never publish a lesson, duration or view count that is not real. Progress belongs to one website account and never needs MT5.
+- Brokers: `docs/BROKERS_REDESIGN_REPORT.md`. Looks in `app/brokers.css` (names start with `br-`), browser test `npm run test:brokers-ui`. The referral link only from
+  `lib/brokers.ts`, both parameters. The laptop picture is made by `tools/broker-laptop/render.mjs`; its candles are decoration.
