@@ -39,6 +39,23 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
   appears on another symbol; a workspace read or written for another person; an endless loop between the symbol of the website and of the chart; streams, timers or canvases left behind; an old
   browser with the new market server, and the other way round; more than 8 streams or too many messages from one viewer.
 
+## 2026-12-23 00:32: labels of Long and Short Positions beside the right edge (owner's layout)
+
+**On 3010 since 2026-12-23 00:30 (owner asked to see it there) and committed later that day (owner asked). NOT pushed.** On top of `4362972`.
+- TP, Entry, R/R (below Entry) and SL are four small white labels 8 px to the right of the position, at their lines; the large boxes in the middle are gone. Click to show or hide
+  is as before. Rules: `CHART_DRAWING_ENGINE.md`, "Labels of a Long or Short Position". Prices, R/R, coordinates and saving unchanged.
+- **Percent and points are no longer written on the chart**: the owner's layout names only the four labels. Without room on the right (phones) the labels go inside the edge.
+- Built from the owner's written layout; no picture of the AFTER design was in the project.
+- Files: `lib/draw/{parts,canvas}.ts` (one comment in `hands.ts`); tests `draw.unit`, `chart-engine`, `market-ui`; two chart documents; pictures `screenshots/position-labels/`.
+- Tests on a copy (FIXTURE): build with its type check PASS; `npm test` 239/239 before the last placement fix, `draw.unit` 22/22 after it; `test:chart` 30/30; the two position tests of `test:market-ui` 2/2.
+  The whole `test:market-ui`, `test:ui`, api, mt5 and the other suites were NOT run again (owner: no repeated full tests).
+- Tested again before the commit, without the logo and the indicator work (FIXTURE): tsc and build PASS; unit 265/265, `test:chart` 32/32, whole `test:market-ui` 45/45 (in three parts), `test:desk-ui` 16/16. NOT RUN on it: ui, api, mt5 and the page suites.
+- 3010: build `LBwDMJpJfWByngGBmcxF0`, away 5 s, 3020 kept running. Backup `backups/angkor-backup-2026-12-23_003026-624` undamaged and equal to the live tables; counts unchanged, database 9, PILOT.
+  Seen as a guest with real prices: desktop light and dark, phone 390 px; click, reload, moving and zooming; no page error.
+- NOT TESTED: physical phones, Safari, Firefox, a signed-in member on 3010.
+- Codex review prompt: review the commit "Labels of a position beside its right edge" (`lib/draw/parts.ts`, `canvas.ts`). Look for: labels over each other or cut off for thin, narrow or half visible positions; a
+  handle under a label; a click on a label that misses; another drawing whose words changed (`wordBox`); a label at another price than its line; colours on dark themes.
+
 ## 2026-12-23 00:20: Long and Short Position labels on 3010 (owner asked)
 
 3010 has the whole folder now: this change, My account, P&L, ICT, Brokers. Build `AuYue_N7E8dXTvjxOwpz1`, made outside the folder from the same files, then put in place of `.next`.

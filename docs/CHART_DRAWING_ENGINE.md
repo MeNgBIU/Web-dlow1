@@ -40,11 +40,15 @@ text?, style?, label?, levels?, name?, group?, z?, locked?, hidden?, off?: [time
 
 ## Labels of a Long or Short Position
 
-- A click or tap on a position shows or hides its three labels (target, entry with R/R, stop). The zones, lines and handles always stay. Each
+- Four small labels stand 8 px beside the right edge: `TP`, `Entry`, `R/R` directly below it, and `SL`, each at the height of its line (`aside` in
+  `lib/draw/parts.ts`). White box, thin border, 12 px, radius 4; green, blue and red are fixed, also when the zones have other colours. None covers
+  another one or is cut off: near the top or bottom they give way, and without room on the right they go inside the edge, clear of the handles. A label
+  whose line is off the screen is not shown. Percent and points are still calculated (`riskOf`) but no longer written.
+- A click or tap on a position shows or hides its labels. The zones, lines and handles always stay. Each
   position has its own state, kept in the drawing as `tags: false`; without the field the labels are shown, so older records look as before.
 - The click that selects a position counts too. A press that moves (4 px with a mouse, 8 with a finger) is a drag and never counts; nor does a press on
   a visible handle, Ctrl+Click, a long press, the right button or a second finger. Two quick clicks open the settings and leave the labels as they were.
-- A label can lie beside the zones. A second click at the same place brings it back; after a click elsewhere that place is only the chart again.
+- The labels lie beside the zones. A second click at the same place brings it back; after a click elsewhere that place is only the chart again.
 - The drawing menu has "Hide labels" or "Show labels" (both when several chosen positions differ). A locked position answers too. While "Lock
   all drawings" is on, no drawing can be clicked.
 - It is saved like any change (browser and account), but it is **no step of undo**: a click neither adds a step nor empties redo, and undo and redo

@@ -377,7 +377,7 @@ export function hands({ el, geo, key, store, accent, partsFor, request, onTools,
     const mine = picked.length === 1 && byId(picked[0]);
     const first = mine && hit(p, more, [mine]);
     if (first && first.h >= 0) return first;
-    // A label can lie beside the zones. A click there hides it, so a second click at the same place still belongs to it and brings it back.
+    // The labels lie beside the zones. A click there hides it, so a second click at the same place still belongs to it and brings it back.
     const bare = spot && dist(spot, p) <= FINGER ? byId(spot.id) : undefined;
     if (bare?.tags === false && visible(bare) && partsFor({ ...bare, id: "spot", tags: undefined }).some((x) => x.k === "word" && hitPart(p, x, 0, geo.env()))) return { d: bare, h: -1 };
     return hit(p, more, kept.list.filter((d) => visible(d) || picked.includes(d.id)));

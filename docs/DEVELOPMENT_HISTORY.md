@@ -65,5 +65,6 @@ handover log and file dates.
 | 2026-12-22 20:45 | Brokers page redesign after the owner's picture: large Lirunex card with a laptop picture made for it, three first steps, administration in a dialog; API and link unchanged; on 3010 since 21:39; committed 2026-12-22 |
 | 2026-12-22 23:05 | My account redesign after the owner's picture, as a page of the app; profile pictures (16 ready ones, own photo with crop) stored in the database, migration 9; on 3010 since 23:48, committed 2026-12-23 |
 | 2026-12-23 00:16 | Labels of Long and Short Positions shown and hidden by a click or tap, each position on its own, saved, also in the menu; look and calculations unchanged; on 3010 since 00:20, committed `b5e60e3`, not pushed |
+| 2026-12-23 00:32 | Labels of Long and Short Positions moved beside the right edge as four small labels (TP, Entry, R/R, SL); on 3010 since 00:30; committed |
 | 2026-12-23 01:50 | Bar Replay (candle by candle, no later candle on the chart) and up to six charts beside each other on one connection, workspace saved for each person; on 3010 since 01:57 |
 | 2026-12-23 02:47 | Text that was too large made a little smaller on eight pages (`TYPOGRAPHY.md`); only font sizes; on 3010 since 02:52; committed |

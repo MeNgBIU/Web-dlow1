@@ -28,7 +28,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Drawings on every timeframe | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 20:37. FIXTURE, and real history |
 | Settings of drawings, candles and chart look | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 21:52. FIXTURE, and real history |
 | Drawings in steps of 45 degrees; ellipse, circle, channel | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 22:30. FIXTURE, and real history |
-| Labels of Long and Short Positions by click | On 3010 since 2026-12-23 00:20, committed `b5e60e3`, not pushed | `CHART_DRAWING_ENGINE.md`, `HANDOVER.md`, 2026-12-23 00:16. FIXTURE |
+| Labels of Long and Short Positions by click | On 3010 since 2026-12-23 00:20, committed `b5e60e3`, not pushed | `CHART_DRAWING_ENGINE.md`, `HANDOVER.md`, 2026-12-23 00:16. FIXTURE. Since 00:30 beside the right edge, on 3010, committed, not pushed |
 | Smaller headings and figures | On 3010 since 2026-12-23 02:52, committed, not pushed | `TYPOGRAPHY.md`, 2026-12-23 |
 | Bar Replay and several charts | On 3010, committed, not pushed | `BAR_REPLAY_MULTI_CHART.md`, 2026-12-23. FIXTURE tests, and a look with real prices |
 | Motion and small interactions | Complete, on 3000 and 3010 | `MOTION_AUDIT.md`, `MOTION_SYSTEM.md`, 2026-12-21. SIMULATED and FIXTURE |

@@ -15,8 +15,8 @@ export type Part =
   | ({ k: "path"; pts: XY[]; shut?: boolean; fill?: string; line?: boolean; quiet?: true } & Stroke)
   | ({ k: "box"; a: XY; b: XY; fill?: string; line?: boolean; quiet?: true } & Stroke)
   | ({ k: "oval"; o: Oval; fill?: string; ring?: true } & Stroke)
-  /** Words of the program. `x`, `y`: the left end of the first base line, or the middle when `mid` is set. With `bg` they have a box. */
-  | { k: "word"; text: string; x: number; y: number; color?: string; bg?: string; mid?: true; size?: number; bold?: true; alpha?: number }
+  /** Words of the program. `x`, `y`: the left end of the first base line, or the middle when `mid` is set. With `bg` they have a box, with `edge` a small one with a thin border. */
+  | { k: "word"; text: string; x: number; y: number; color?: string; bg?: string; edge?: string; mid?: true; size?: number; bold?: true; alpha?: number }
   /** The person's own words. */
   | { k: "label"; at: XY & { angle: number }; w: number; h: number; lines: string[]; size: number; font: string; color: string; side: "left" | "center" | "right"; gap: boolean; bg?: string; alpha: number };
 type Word = Extract<Part, { k: "word" }>;
@@ -292,6 +292,24 @@ const measured: Shape = (d, [a, z], e, ink) => {
   out.push({ k: "word", text, x: x + 6, y: Math.max(26, Math.min(a.y, z.y) - 6) - 6, bg: ink, color: onInk(ink) });
   return out;
 };
+/** The labels of a position stand beside its right edge: this far from it, from each other, and from the edge of the chart. */
+const TAG = { away: 8, gap: 2, rim: 2, size: 12, bg: "#ffffff", gain: "#0b7a4b", loss: "#c62828", entry: "#1d4ed8" };
+/** Each label at the height of its line, moved only as far as needed: none covers another one and none is cut off by the chart. */
+function aside(tags: { text: string; y: number; at: number; color: string }[], left: number, right: number, e: Env): Part[] {
+  const seen = left > e.w || right < 0 ? [] : tags.filter((x) => x.at >= 0 && x.at <= e.h); // no label without its line
+  const words = seen.map((x): Word => ({ k: "word", text: x.text, x: 0, y: x.y, mid: true, bg: TAG.bg, edge: x.color, color: x.color, size: TAG.size }));
+  if (!words.length) return [];
+  const boxes = words.map((x) => wordBox(x, e));
+  const [high, step] = [boxes[0].h, boxes[0].h + TAG.gap];
+  // Without room beside the edge they go inside it, clear of the round handles on both sides; a position too narrow for that only gives way.
+  const wide = Math.max(...boxes.map((b) => b.w));
+  const [last, inner] = [e.w - TAG.rim - wide, right - TAG.away - wide];
+  const start = right + TAG.away <= last ? right + TAG.away : Math.max(TAG.rim, inner >= left + TAG.away ? Math.min(inner, last) : last);
+  words.forEach((x, i) => (x.x = start + boxes[i].w / 2));
+  for (let i = words.length - 1, max = e.h - TAG.rim - high / 2; i >= 0; i--, max = words[i + 1].y - step) words[i].y = Math.min(words[i].y, max);
+  for (let i = 0, min = TAG.rim + high / 2; i < words.length; min = words[i].y + step, i++) words[i].y = Math.max(words[i].y, min);
+  return words;
+}
 /** Where an imagined trade would begin, win and lose. An analysis only: nothing is sent to a broker, and no money is calculated. */
 const position: Shape = (d, s, e, ink) => {
   const [entry, target, stop] = d.points.map((q) => q.p);
@@ -300,16 +318,23 @@ const position: Shape = (d, s, e, ink) => {
   const r = riskOf(entry, target, stop, e.point);
   const zone = (p: number, color: string): Part => ({ k: "box", a: { x: left, y }, b: { x: right, y: e.y(p) }, fill: alpha(color, d.style?.fillOpacity ?? 0.16) });
   const edge = (p: number, color?: string) => line({ x: left, y: e.y(p) }, { x: right, y: e.y(p) }, { color });
-  const tag = (text: string, at: number, color: string): Part => ({ k: "word", text, x: (left + right) / 2, y: at, mid: true, bg: color, color: inkOn(color), size: 12 });
-  const row = (p: number, way: number, pct: number, points: number) => `${fmt(p, e.digits)} · ${fmt(way, e.digits)} (${fmt(pct)}%) · ${fmt(points, 0)} points`;
-  const up = target >= entry ? -15 : 15;
   const shape = [zone(target, gain), zone(stop, loss), edge(target, gain), edge(stop, loss), edge(entry)];
   if (d.tags === false) return shape; // a click on it hides the labels; the zones and the lines always stay
+  const high = TAG.size * 1.3 + 4 + TAG.gap;
+  const outer = [{ text: `TP ${fmt(target, e.digits)}`, at: e.y(target), color: TAG.gain }, { text: `SL ${fmt(stop, e.digits)}`, at: e.y(stop), color: TAG.loss }].sort((a, b) => a.at - b.at);
   return [
     ...shape,
-    tag(row(target, r.reward, r.rewardPct, r.rewardPoints), e.y(target) + up, gain),
-    tag(row(stop, r.risk, r.riskPct, r.riskPoints), e.y(stop) - up, loss),
-    tag(`R/R ${r.ratio === null ? "—" : fmt(r.ratio)} · ${fmt(entry, e.digits)}`, y, hex(ink) ?? "#808080"),
+    ...aside(
+      [
+        { ...outer[0], y: Math.min(outer[0].at, y - high) },
+        { text: `Entry ${fmt(entry, e.digits)}`, y, at: y, color: TAG.entry },
+        { text: `R/R ${r.ratio === null ? "—" : fmt(r.ratio)}`, y: y + high, at: y, color: TAG.entry },
+        { ...outer[1], y: Math.max(outer[1].at, y + 2 * high) },
+      ],
+      left,
+      right,
+      e,
+    ),
   ];
 };
 const project: Shape = (d, s, e, ink) => {
@@ -451,8 +476,9 @@ function inside(p: XY, pts: XY[]) {
 export function wordBox(p: Word, e: Env) {
   const lines = p.text.split("\n");
   const size = p.size ?? 13;
-  const [w, h] = [Math.max(...lines.map((x) => e.measure(x, fontAt(size, p.bold)))) + 12, lines.length * size * 1.3 + 6];
-  return { lines, size, w, h, ...(p.mid ? { x: p.x - w / 2, y: p.y - h / 2 } : { x: p.x - 6, y: p.y - size * 0.95 - 4 }) };
+  const [px, py] = p.edge ? [5, 2] : [6, 3];
+  const [w, h] = [Math.max(...lines.map((x) => e.measure(x, fontAt(size, p.bold)))) + 2 * px, lines.length * size * 1.3 + 2 * py];
+  return { lines, size, w, h, px, py, ...(p.mid ? { x: p.x - w / 2, y: p.y - h / 2 } : { x: p.x - 6, y: p.y - size * 0.95 - 4 }) };
 }
 
 /** Whether a part is at the pointer. `near`: how many pixels away still count, more for a finger than for a mouse. */

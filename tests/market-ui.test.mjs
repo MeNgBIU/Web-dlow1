@@ -1830,7 +1830,7 @@ test("several drawings at once: Ctrl+Click with a mouse, Select several with a f
 
 /** Writes down the labels of positions that are really painted, and their zones as [colour, x, y, width, height]. */
 const LABELS = `(() => { const c = CanvasRenderingContext2D.prototype, text = c.fillText, rect = c.fillRect; window.trade = { words: new Set(), zones: [] };
-  c.fillText = function (s) { if (/^R\\/R |points$/.test(s)) trade.words.add(s); return text.apply(this, arguments) };
+  c.fillText = function (s) { if (/^(TP|SL|Entry|R\\/R) /.test(s)) trade.words.add(s); return text.apply(this, arguments) };
   c.fillRect = function (...a) { if (/^rgba\\(.*0\\.16\\d*\\)$/.test(this.fillStyle)) trade.zones.push([this.fillStyle, ...a]); return rect.apply(this, a) }; })()`;
 /** What is on the chart from now on. Zones and labels are painted together, so once the zones are there the labels are too, if there are any. */
 const trades = async (p, count) => {
@@ -1861,13 +1861,13 @@ test("Long and Short Position: a click hides and shows the labels, each for itse
   await p.until(`${KEPT()}.length === 2`);
   await p.key("Escape");
   const all = await trades(p, 2);
-  assert.equal(all.words.length, 6, all.words.join());
+  assert.equal(all.words.length, 7, all.words.join()); // both say R/R 2.00
   await shot(p, "p1-labels-shown");
   const points = JSON.stringify((await drawings(p)).map((d) => d.points));
   await press(p, await inside(p, 260, 2));
   await p.until(`JSON.stringify(${TAGS}) === "[false,true]"`);
   const one = await trades(p, 2);
-  assert.equal(one.words.length, 3);
+  assert.equal(one.words.length, 4);
   assert.ok(one.words.every((w) => all.words.includes(w)), "the other one keeps its own words");
   await press(p, [900, 60]); // beside both
   assert.deepEqual(await p.ev(TAGS), [false, true]);
@@ -1893,12 +1893,12 @@ test("Long and Short Position: a click hides and shows the labels, each for itse
   for (const tf of ["M5", "H1", "M30", "M15"]) {
     await on(p, tf);
     assert.deepEqual(await p.ev(TAGS), [true, false], tf);
-    if (tf !== "M5") assert.equal((await trades(p, 2)).words.length, 3, tf);
+    if (tf !== "M5") assert.equal((await trades(p, 2)).words.length, 4, tf);
   }
   await p.open("/?again#chart");
   await p.until(`!!document.querySelector(".native .ohlc") && !document.querySelector(".native .loading")`);
   assert.deepEqual(await p.ev(TAGS), [true, false], "after a reload");
-  assert.equal((await trades(p, 2)).words.length, 3);
+  assert.equal((await trades(p, 2)).words.length, 4);
   assert.equal(JSON.stringify((await drawings(p)).map((d) => d.points)), points);
   await sleep(1800); // the change goes to the account about a second later
   const q = await open(); // its own private browser, so only the account can bring the drawings
@@ -1925,7 +1925,7 @@ test("the labels of a position on a phone: a tap hides and shows them, a long pr
     await pick(p, name);
     await tap([70, 220]);
     await p.until(`${KEPT()}.length === 1`);
-    assert.equal((await trades(p, 1)).words.length, 3);
+    assert.equal((await trades(p, 1)).words.length, 4);
     await shot(p, `p4-phone-${width}-shown`);
     await tap(await inside(p, 70, 1));
     assert.deepEqual(await p.ev(TAGS), [false]);

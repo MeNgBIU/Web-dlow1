@@ -32,6 +32,12 @@ emulated screens and touch.
 Run: `ATC_SHOTS=<folder> node --test --test-name-pattern="object manager|tool library|templates of a tool|Fibonacci levels|several drawings|dark theme on phone" tests/market-ui.test.mjs`
 on the copy. Pictures: `e1` … `e7` in that folder.
 
+## Labels of a position beside the right edge (2026-12-23 00:32)
+
+FIXTURE prices, on a copy. Build and its type check PASS; `draw.unit` 22/22 (2 new: the layout, and about 2,000 places and sizes where no label may be cut off or cover another);
+`test:chart` 30/30 (3 new: moving, resizing, scrolling and zooming, Long and Short, and the edge of the chart); the two position tests of `test:market-ui` 2/2.
+Whole `test:market-ui` and the other suites NOT RUN again. Seen on 3010 with real prices as a guest. The table below is of the step before.
+
 ## Labels of a position (2026-12-22 and 23)
 
 FIXTURE prices and SIMULATED accounts, on a copy built with `ATC_MARKET_PORT=3122`.

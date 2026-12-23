@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanLook, DEFAULT_LOOK } from "../lib/chartLook.ts";
+import { contrast } from "../lib/color.ts";
 import { type Bar } from "../lib/data.ts";
 import { cleanLevels, extensionPrice, LEVEL_SETS, levelPrice, levelsOf, regression, riskOf, thin, vwap } from "../lib/draw/levels.ts";
-import { DRAWN, gripsOf, hitPart, partsOf, type Env } from "../lib/draw/parts.ts";
+import { DRAWN, gripsOf, hitPart, partsOf, wordBox, type Env } from "../lib/draw/parts.ts";
 import { GROUPS, least, TOOLS, TYPES } from "../lib/draw/tools.ts";
 import { cleanLooks } from "../lib/drawingStyle.ts";
 import { Drawings, received, usable, type Drawing, type Scope } from "../lib/drawings.ts";
@@ -82,7 +83,7 @@ test("risk and reward: distance in price, percent and points, and their relation
   near(riskOf(1.1, 1.09, 1.105, 0.00001).ratio!, 2, "short", 1e-9);
   assert.equal(riskOf(5, 6, 5, 0.01).ratio, null);
   const text = place(make("long")).flatMap((x) => (x.k === "word" ? [x.text] : []));
-  assert.deepEqual(text, ["60.00 · 10.00 (20.00%) · 1,000 points", "45.00 · 5.00 (10.00%) · 500 points", "R/R 2.00 · 50.00"]);
+  assert.deepEqual(text, ["TP 60.00", "Entry 50.00", "R/R 2.00", "SL 45.00"]);
   assert.ok(!/\$|USD|lot/i.test(text.join()), "no money: the feed has no contract data");
 });
 
@@ -226,17 +227,68 @@ test("the look of the scales: only what differs is kept, and nothing can break t
 const words = (d: Drawing) => place(d).filter((x) => x.k === "word");
 const isWord = (x: { k: string }) => x.k === "word";
 
-test("positions: labels away means only the three labels are away; zones, lines, handles and prices stay exactly", () => {
+test("positions: labels away means only the four labels are away; zones, lines, handles and prices stay exactly", () => {
   for (const type of ["long", "short"]) {
     const d = make(type);
     const bare = cleanLooks({ ...d, tags: false });
-    assert.equal(words(d).length, 3, type);
+    assert.equal(words(d).length, 4, type);
     assert.equal(words(bare).length, 0, type);
     assert.deepEqual(place(bare), place(d).filter((x) => !isWord(x)), type + ": zones and lines");
     assert.deepEqual(gripsOf(bare, anchors(bare), env), gripsOf(d, anchors(d), env), type);
     assert.deepEqual(bare.points, d.points);
     assert.deepEqual(place(cleanLooks({ ...bare, tags: true })), place(d), type + ": the same labels again");
   }
+});
+
+/** The labels as [text, left, top, right, bottom], for this drawing on a chart with other settings. */
+const boxes = (d: Drawing, more: Partial<Env> = {}) => {
+  const e = { ...env, ...more };
+  return partsOf(d, d.points.map((q) => ({ x: e.x(q.t), y: e.y(q.p) })), e).flatMap((x) => {
+    if (x.k !== "word") return [];
+    const b = wordBox(x, e);
+    return [{ text: x.text, x: b.x, y: b.y, right: b.x + b.w, bottom: b.y + b.h, mid: b.y + b.h / 2, part: x }];
+  });
+};
+
+test("position labels: 8 px beside the right edge, each at its line, R/R below the entry, small with a thin border in its colour", () => {
+  for (const [type, texts, lines] of [["long", ["TP 60.00", "Entry 50.00", "R/R 2.00", "SL 45.00"], [400, 500, 0, 550]], ["short", ["SL 55.00", "Entry 50.00", "R/R 2.00", "TP 40.00"], [450, 500, 0, 600]]] as const) {
+    const all = boxes(make(type));
+    assert.deepEqual(all.map((b) => b.text), texts);
+    all.forEach((b, i) => {
+      assert.ok(Math.abs(b.x - 508) < 1e-6, `${b.text}: ${b.x}`);
+      if (lines[i]) assert.ok(Math.abs(b.mid - lines[i]) < 1e-6, `${b.text} at its line: ${b.mid}`);
+      assert.deepEqual([b.part.size, b.part.bg, b.part.edge], [12, "#ffffff", b.part.color]);
+      assert.equal(b.part.color, b.text.startsWith("TP") ? "#0b7a4b" : b.text.startsWith("SL") ? "#c62828" : "#1d4ed8");
+      assert.ok(contrast(b.part.color!, "#ffffff") >= 4.5, b.text);
+      assert.ok(b.bottom - b.y < 20, "compact");
+    });
+    const [entry, ratio] = [all[1], all[2]];
+    assert.ok(ratio.y > entry.bottom && ratio.y - entry.bottom < 4, "directly below");
+  }
+});
+
+test("position labels: never cut off and never one over another, wherever the position is and however small it gets", () => {
+  let seen = 0;
+  for (const type of ["long", "short"])
+    for (const [w, h] of [[1000, 1000], [300, 260]])
+      for (const zoom of [0.05, 0.5, 1, 4, 30])
+        for (let shift = -40; shift <= 40; shift += 2.5)
+          for (const wide of [0.002, 0.05, 0.4]) {
+            const e = { w, h, x: (t: number) => (t - 600) * wide + w / 2 + shift * 20, y: (p: number) => h / 2 - (p - 50) * zoom * 10 + shift * 12 };
+            const d = make(type);
+            const all = boxes(d, e);
+            const [left, right, lines] = [e.x(600), e.x(3000), d.points.map((q) => e.y(q.p))];
+            if (right < 0 || left > w) assert.equal(all.length, 0, "a position that cannot be seen has no labels");
+            else assert.equal(all.length, lines.filter((y) => y >= 0 && y <= h).length + (lines[0] >= 0 && lines[0] <= h ? 1 : 0));
+            all.forEach((b, i) => {
+              assert.ok(b.x >= 0 && b.y >= 0 && b.right <= w && b.bottom <= h, `${b.text} inside: ${JSON.stringify(b)}`);
+              if (i) assert.ok(b.y >= all[i - 1].bottom, `${b.text} below ${all[i - 1].text}`);
+              if (right + 8 + 100 < w) assert.ok(Math.abs(b.x - right - 8) < 1e-6, "beside the edge");
+              else if (right + 8 + Math.max(...all.map((x) => x.right - x.x)) > w && right - left > 120) assert.ok(b.right <= right - 8 + 1e-6, "no room: inside, clear of the handle");
+              seen++;
+            });
+          }
+  assert.ok(seen > 1000, String(seen));
 });
 
 test("an older record without the field shows its labels; the field is kept, received and never false by mistake", () => {

@@ -102,11 +102,18 @@ export function paintParts(ctx: CanvasRenderingContext2D, d: Drawing, parts: Par
         if (b && p.bg) {
           ctx.fillStyle = p.bg;
           ctx.beginPath();
-          ctx.roundRect(b.x, b.y, b.w, b.h, 4);
+          if (p.edge) ctx.roundRect(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5, Math.round(b.w), Math.round(b.h), 4); // so a thin border is sharp
+          else ctx.roundRect(b.x, b.y, b.w, b.h, 4);
           ctx.fill();
+          if (p.edge) {
+            ctx.setLineDash([]);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = p.edge;
+            ctx.stroke();
+          }
         }
         ctx.fillStyle = p.color ?? ink;
-        if (b) b.lines.forEach((x, i) => ctx.fillText(x, b.x + 6, b.y + 3 + b.size * (1.02 + i * 1.3)));
+        if (b) b.lines.forEach((x, i) => ctx.fillText(x, b.x + b.px, b.y + b.py + b.size * (1.02 + i * 1.3)));
         else ctx.fillText(p.text, p.x, p.y);
         break;
       }

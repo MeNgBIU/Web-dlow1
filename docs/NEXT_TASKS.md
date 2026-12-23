@@ -29,7 +29,7 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 ## Labels of Long and Short Positions by click (2026-12-23, on 3010 since 00:20, committed, not pushed)
 
 1. Done: click and tap, menu, saving, tests, pictures, docs (`CHART_DRAWING_ENGINE.md`, "Labels of a Long or Short Position").
-2. **Owner:** look at `docs/screenshots/position-labels/` and confirm the look of the labels (no separate "AFTER" picture was found; the look is unchanged).
+2. Done: labels beside the right edge after the owner's layout, on 3010 since 2026-12-23 00:30, committed, not pushed. **Owner:** look at it, and say whether percent and points should come back.
 3. On 3010 since 2026-12-23 00:20 (owner asked). **Owner:** try it signed in and on a phone.
 4. **Owner:** try it on a real iPhone, iPad and Android.
 5. Done with the My account commit: `test:ui` "register, see the profile, sign out" waits for the address `/` after "Sign out".

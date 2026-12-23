@@ -458,10 +458,10 @@ test("two fingers while a tool is chosen zoom the chart and draw nothing", async
 /** What is really written on the chart now: the lines of labels, and the filled zones. The whole chart is painted again for it. */
 const written = () =>
   p.ev(`new Promise((done) => { const c = CanvasRenderingContext2D.prototype; c.text0 ??= c.fillText; c.rect0 ??= c.fillRect; const words = new Map(), zones = new Set(); // one frame can paint twice
-    c.fillText = function (s, ...a) { if (/R\\/R|points/.test(s)) words.set(s + a, s); return c.text0.call(this, s, ...a); };
+    c.fillText = function (s, ...a) { if (/^(TP|SL|Entry|R\\/R) /.test(s)) words.set(s + a, s); return c.text0.call(this, s, ...a); };
     c.fillRect = function (...a) { if (/^rgba\\(.*0\\.16\\d*\\)$/.test(this.fillStyle)) zones.add(String(a)); return c.rect0.apply(this, a); };
     engine.action("paint"); requestAnimationFrame(() => requestAnimationFrame(() => { c.fillText = c.text0; c.fillRect = c.rect0; done({ words: [...words.values()], zones: zones.size }); })); })`);
-const shows = async (n, zones, what) => assert.deepEqual(await written().then((w) => [w.words.length, w.zones]), [3 * n, 2 * zones], what);
+const shows = async (n, zones, what) => assert.deepEqual(await written().then((w) => [w.words.length, w.zones]), [4 * n, 2 * zones], what);
 const tags = async () => (await list()).map((d) => d.tags !== false);
 const plain = (l) => l.map(({ tags, edited, ...d }) => d);
 /** Puts a position down and gives a place in it that is on no label and on no handle: between the entry and the target. */
@@ -592,7 +592,7 @@ test("labels: undo and redo go on with the real edits only; copies keep the stat
 
 test("labels: a click on a label beside the zone hides it, and a second one at the same place brings it back", async () => {
   const { g } = await position("long", [400, 350]);
-  const label = [(g[0][0] + g[3][0]) / 2, g[1][1] - 20]; // above the target line, outside the zone
+  const label = [g[3][0] + 30, g[1][1]]; // at the end of the target line, beside the zone
   await click(label);
   assert.deepEqual(await tags(), [false]);
   await slow();
@@ -603,6 +603,64 @@ test("labels: a click on a label beside the zone hides it, and a second one at t
   await click([900, 700]);
   await click(label);
   assert.deepEqual([await ids(), await tags()], [[], [false]], "after a click elsewhere the empty place is only the chart");
+  noErrors();
+});
+
+/** The boxes of the labels as they are painted, and the right edge and the lines of the one position on the chart. */
+const boxes = () =>
+  p.ev(`new Promise((done) => { const c = CanvasRenderingContext2D.prototype; c.text0 ??= c.fillText; c.rect0 ??= c.fillRect; c.round0 ??= c.roundRect; let box, right = -1e9; const all = new Map(), ys = new Set();
+    c.roundRect = function (...a) { box = a.slice(0, 4); return c.round0.apply(this, a); };
+    c.fillText = function (s, ...a) { if (/^(TP|SL|Entry|R\\/R) /.test(s)) all.set(s.split(" ")[0], { box, font: this.font, color: this.fillStyle, edge: this.strokeStyle }); return c.text0.call(this, s, ...a); };
+    c.fillRect = function (...a) { if (/^rgba\\(.*0\\.16\\d*\\)$/.test(this.fillStyle)) right = Math.max(right, a[0], a[0] + a[2]), ys.add(a[1]), ys.add(a[1] + a[3]); return c.rect0.apply(this, a); };
+    engine.action("paint"); requestAnimationFrame(() => requestAnimationFrame(() => { c.fillText = c.text0; c.fillRect = c.rect0; c.roundRect = c.round0; done({ right, ys: [...ys].sort((a, b) => a - b), all: Object.fromEntries(all) }); })); })`);
+
+for (const type of ["long", "short"])
+  test(`a ${type} position: its labels stay 8 px beside the right edge while it is moved, resized, scrolled and zoomed`, async () => {
+    const { g } = await position(type, [400, 350]);
+    const beside = async (what) => {
+      const { right, ys, all } = await boxes();
+      const [top, mid, low] = type === "long" ? ["TP", "Entry", "SL"] : ["SL", "Entry", "TP"];
+      assert.deepEqual(Object.keys(all).sort(), ["Entry", "R/R", "SL", "TP"], what);
+      for (const [name, x] of Object.entries(all)) assert.ok(Math.abs(x.box[0] - right - 8) <= 1.1, `${what}: ${name} at ${x.box[0]}, edge at ${right}`);
+      [top, mid, low].forEach((name, i) => assert.ok(Math.abs(all[name].box[1] + all[name].box[3] / 2 - ys[i]) <= 1.6, `${what}: ${name} at its line`));
+      const gap = all["R/R"].box[1] - all.Entry.box[1] - all.Entry.box[3];
+      assert.ok(gap >= 0 && gap < 5, `${what}: R/R directly below the entry, ${gap}`);
+      return { right, ys, all };
+    };
+    const a = await beside("drawn");
+    for (const [name, x] of Object.entries(a.all)) assert.deepEqual([/12px/.test(x.font), x.color, x.edge], [true, ...Array(2).fill({ TP: "#0b7a4b", SL: "#c62828" }[name] ?? "#1d4ed8")], name);
+    const body = [g[0][0] + 0.5 * (g[3][0] - g[0][0]), (g[0][1] + g[1][1]) / 2];
+    await drag(body, [body[0] + 90, body[1] + 30]);
+    const b = await beside("moved");
+    assert.ok(b.right > a.right + 60);
+    const h = (await grips()).map(xy);
+    await drag(h[3], [h[3][0] + 70, h[3][1]]);
+    const c = await beside("wider");
+    assert.ok(c.right > b.right + 40);
+    await drag(h[1], [h[1][0], h[1][1] + (type === "long" ? -40 : 40)]);
+    await beside("another target");
+    await p.key("Escape");
+    await drag([900, 700], [820, 700]);
+    const d = await beside("scrolled");
+    assert.ok(d.right < c.right - 40);
+    const r = await p.ev(`(() => { const r = document.querySelector("canvas").getBoundingClientRect(); return [r.x, r.y] })()`);
+    const view = await range();
+    await p.s("Input.dispatchMouseEvent", { type: "mouseWheel", x: r[0] + 500, y: r[1] + 300, deltaX: 0, deltaY: -240 });
+    await sleep(250);
+    assert.notEqual(await range(), view, "zoomed");
+    await beside("zoomed");
+    noErrors();
+  });
+
+test("labels of a position at the edge of the chart go inwards and stay whole", async () => {
+  await position("long", [400, 350]);
+  const { w, h } = await p.ev("engine.view()?.w ? engine.view() : (() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { w: c.width, h: c.height } })()");
+  const g = (await grips()).map(xy);
+  await drag(g[3], [w - 30, g[3][1]]);
+  const { right, all } = await boxes();
+  assert.ok(right > w - 60, "the edge is near the end of the chart");
+  for (const [name, { box }] of Object.entries(all)) assert.ok(box[0] >= 0 && box[1] >= 0 && box[0] + box[2] <= w && box[1] + box[3] <= h, `${name} whole: ${box} in ${w} x ${h}`);
+  assert.equal(new Set(Object.values(all).map((x) => x.box[0])).size, 1, "in one column");
   noErrors();
 });
 
