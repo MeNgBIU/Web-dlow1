@@ -67,4 +67,5 @@ handover log and file dates.
 | 2026-12-23 00:16 | Labels of Long and Short Positions shown and hidden by a click or tap, each position on its own, saved, also in the menu; look and calculations unchanged; on 3010 since 00:20, committed `b5e60e3`, not pushed |
 | 2026-12-23 00:32 | Labels of Long and Short Positions moved beside the right edge as four small labels (TP, Entry, R/R, SL); on 3010 since 00:30; committed |
 | 2026-12-23 01:50 | Bar Replay (candle by candle, no later candle on the chart) and up to six charts beside each other on one connection, workspace saved for each person; on 3010 since 01:57 |
+| 2026-12-23 02:27 | Official round logo and two-coloured name Dlowfinancial (Outfit) in sidebar, phone header, sign-in and admin pages; browser icon; on 3010 since 02:29; committed |
 | 2026-12-23 02:47 | Text that was too large made a little smaller on eight pages (`TYPOGRAPHY.md`); only font sizes; on 3010 since 02:52; committed |

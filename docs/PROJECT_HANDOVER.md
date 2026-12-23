@@ -1,6 +1,6 @@
 # Project handover: the whole project on one page
 
-Public name since 2026-12-20: **Dlowfinancial** (`lib/brand.ts`), shown as text. There is no logo picture yet. Lirunex referral link: `LIRUNEX_URL` in `lib/brokers.ts`.
+Public name since 2026-12-20: **Dlowfinancial** (`lib/brand.ts`), shown with the owner's round logo (`BRANDING.md`). Lirunex referral link: `LIRUNEX_URL` in `lib/brokers.ts`.
 
 State on 2026-12-20 17:51 (Cambodia time). `HANDOVER.md` is the dated log, newest entry first. `NEXT_TASKS.md` is the open work.
 Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. **NOT TESTED** and **BLOCKED** mean what they say.
@@ -30,6 +30,7 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 | Drawings in steps of 45 degrees; ellipse, circle, channel | Complete, on 3000 and 3010 | `HANDOVER.md`, 2026-12-20 22:30. FIXTURE, and real history |
 | Labels of Long and Short Positions by click | On 3010 since 2026-12-23 00:20, committed `b5e60e3`, not pushed | `CHART_DRAWING_ENGINE.md`, `HANDOVER.md`, 2026-12-23 00:16. FIXTURE. Since 00:30 beside the right edge, on 3010, committed, not pushed |
 | Smaller headings and figures | On 3010 since 2026-12-23 02:52, committed, not pushed | `TYPOGRAPHY.md`, 2026-12-23 |
+| Official logo and two-coloured name | On 3010 since 2026-12-23 02:29, committed, not pushed | `BRANDING.md`, 2026-12-23. Tested on a copy, seen on 3010 as a guest |
 | Bar Replay and several charts | On 3010, committed, not pushed | `BAR_REPLAY_MULTI_CHART.md`, 2026-12-23. FIXTURE tests, and a look with real prices |
 | Motion and small interactions | Complete, on 3000 and 3010 | `MOTION_AUDIT.md`, `MOTION_SYSTEM.md`, 2026-12-21. SIMULATED and FIXTURE |
 | Dashboard redesign V5 | Complete, on 3000, 3010 and 3105 | `HANDOVER.md`, 2026-12-20 12:15 |

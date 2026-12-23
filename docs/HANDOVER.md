@@ -20,6 +20,23 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 - Codex review prompt: review the commit "Smaller headings and figures" against `AGENTS.md` and `TYPOGRAPHY.md`. Look for: a rule for small screens that is now larger than the one for desktop; an amount that is cut off with
   very large numbers; Khmer headings that touch or lose their marks; a text on the "leave alone" list of `TYPOGRAPHY.md` that changed; anything other than a font size in the difference.
 
+## 2026-12-23 02:27: official logo and two-coloured name (owner's brief)
+
+**On 3010 since 2026-12-23 02:29 and committed later that day (owner asked). NOT pushed.** On top of the commit of the label layout of 00:32. Everything in one document: `BRANDING.md`.
+- The owner's round logo and the name in two colours in the sidebar, on the phone start page, the connected MT5 accounts page, sign-in, register, password and admin pages; new browser icon.
+- Files: new `components/Brand.tsx`, `public/brand/`, `public/fonts/outfit-latin-700.woff2` with licence, `docs/brand/`, `docs/BRANDING.md`, `docs/screenshots/branding/`; changed `lib/brand.ts`, `lib/server/html.ts`,
+  `components/App.tsx` (the link only), `app/{layout.tsx,shell.css,motion.css,mt5.css}`, tests `brand.unit`, `ui`. No new package, no change of data, API, sign-in or MT5.
+- Tests on a copy (SIMULATED, FIXTURE): tsc and build PASS; `test:ui` 29/29 (one new); `test:accounts-ui` 15/15; `test:account-ui` 20/20; `accounts` and `account` API tests 23/23; `brand.unit` and `avatars.unit` 14/14.
+  A first run found the account pushed out of the bar at 360 px on the MT5 accounts page; corrected, then all of them again. NOT RUN: the other suites (owner: targeted tests only).
+- Tested again before the commit, with the labels and without the indicator work (SIMULATED, FIXTURE): tsc and build PASS; unit 266/266, `test:ui` 29/29, `test:accounts-ui` 15/15, `test:account-ui` 20/20, `test:api` 50/50, `test:mt5` 29 + 27. `tests/api.test.mjs` still looked for the name in one colour and for no icon; corrected.
+- 3010: build `4vV-baLL2AH3_cJqkqiTL`, made outside the folder from the tested files. Only 3010 restarted (away 6.6 s), 3020 kept running, no MT5 session was open. Backup `backups/angkor-backup-2026-12-23_022814-359`
+  undamaged and equal to the live tables; all 28 table counts unchanged, database 9, PILOT. Seen as a guest: menu open and folded, tablet, phones 390, 360 and 320, light and both dark themes, Khmer, sign-in, register,
+  admin sign-in, browser icon files, 11 pages without a page error.
+- Way back: stop the 3010 window, put `backups/build-before-branding-m7BROGLL9MAn-v1kzpTMW` in place of `.next`, run the task "Dlowfinancial pilot". The data needs no change. NOT TESTED.
+- NOT TESTED: a signed-in person on 3010 (own photo beside the logo: tested on the copy), physical phones, Safari, Firefox.
+- Codex review prompt: review the commit "Official logo and two-coloured name" against `AGENTS.md` and `docs/BRANDING.md`. Look for: a header that is cut off or moves at any width, language or theme; the name missing for screen readers
+  when only the logo shows; a button beside the name that got smaller; another text that changed its font; the logo used as a person's picture; a page without the browser icon; anything the wider Content-Security-Policy allows beyond own pictures.
+
 ## 2026-12-23 01:57: Bar Replay and several charts (owner's brief)
 
 **On 3010 since 01:57 and committed after it (owner asked). NOT pushed.** On top of `3013eb5`. 3010 also has the label layout of 00:32, which is work of its own and not in this commit. Everything in one document: `BAR_REPLAY_MULTI_CHART.md`.

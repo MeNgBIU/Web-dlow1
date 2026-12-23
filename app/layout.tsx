@@ -17,7 +17,7 @@ import "./drawing.css";
 import "./desk.css";
 import "./motion.css";
 import type { Metadata, Viewport } from "next";
-import { BRAND } from "@/lib/brand";
+import { BRAND, ICONS } from "@/lib/brand";
 
 const title = BRAND + " | Charts & Academy";
 const description = "វិភាគក្រាហ្វ Forex និងមាស រៀនតាមវីដេអូ និងតាមដានចំណេញខាតប្រចាំថ្ងៃ។";
@@ -26,7 +26,13 @@ export const metadata: Metadata = {
   description,
   applicationName: BRAND,
   openGraph: { title, description, siteName: BRAND, type: "website" },
-  icons: { icon: "data:," }, // no picture until there is a new logo; also stops browsers asking for /favicon.ico
+  icons: {
+    icon: [
+      { url: ICONS.small, type: "image/png", sizes: "32x32" },
+      { url: ICONS.large, type: "image/png", sizes: "192x192" },
+    ],
+    apple: ICONS.apple,
+  },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

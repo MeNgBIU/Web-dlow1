@@ -67,8 +67,10 @@ test("public pages carry the website name Dlowfinancial and not the old one", as
   assert.match(home, /<title>Dlowfinancial \| /);
   assert.match(home, /<meta name="application-name" content="Dlowfinancial"/);
   assert.match(home, /<meta property="og:site_name" content="Dlowfinancial"/);
-  assert.match(home, /<b>Dlowfinancial<\/b>/, "text wordmark in the header");
-  assert.doesNotMatch(home, /favicon\.svg|og:image|twitter:image|rel="manifest"|apple-touch-icon/);
+  assert.match(home, /src="\/brand\/logo\.webp"[^>]*\/><b translate="no">Dlow<span>financial<\/span><\/b>/, "logo and name in two colours in the header");
+  assert.match(home, /<link rel="icon" href="\/brand\/icon-32\.png"/);
+  assert.match(home, /<link rel="apple-touch-icon" href="\/brand\/apple-touch-icon\.png"/);
+  assert.doesNotMatch(home, /favicon\.svg|og:image|twitter:image|rel="manifest"/);
   assert.equal((await fetch(BASE + "/favicon.svg")).status, 404);
   const signIn = await (await fetch(BASE + "/signin-with-chatgpt")).text();
   assert.match(signIn, /· Dlowfinancial<\/title>/);

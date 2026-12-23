@@ -1,4 +1,4 @@
-/* The frame of every page: wordmark, top bar, side menu (computer), tab bar (phone), page area. */
+/* The frame of every page: logo and name, top bar, side menu (computer), tab bar (phone), page area. */
 .app {
   --nav: 236px;
   --height: 64px;
@@ -12,24 +12,46 @@
   position: relative;
   overflow: hidden;
 }
+/* The name of the website only; every other text keeps its font. */
+@font-face {
+  font-family: "Outfit";
+  src: url("/fonts/outfit-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 .brand {
+  --dlow: #0f172a;
+  --financial: #00877f;
   background: var(--panel);
   border-right: 1px solid var(--line);
-  color: var(--text);
   align-items: center;
+  gap: 10px;
   min-width: 0;
-  padding: 0 24px;
+  padding: 0 16px;
   display: flex;
+  overflow: hidden;
 }
-.brand b {
-  letter-spacing: -0.03em;
+.app:not([data-theme="light"]) .brand {
+  --dlow: #f8fafc;
+  --financial: #2dd4bf;
+}
+.brand img {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.brand b,
+.kh .brand b {
+  color: var(--dlow);
+  letter-spacing: -0.5px;
   white-space: nowrap;
-  font-size: var(--t22);
+  font-family: "Outfit", var(--font);
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
 }
-.kh .brand b {
-  letter-spacing: -0.03em;
+.brand b span {
+  color: var(--financial);
 }
 .brand:focus-visible {
   outline-offset: -6px;
@@ -176,10 +198,6 @@
 .fold.app {
   --nav: 68px;
 }
-.fold .brand {
-  justify-content: center;
-  padding: 0;
-}
 /* A small round button on the edge of the menu folds it. */
 .collapse {
   background: var(--panel);
@@ -214,15 +232,8 @@
 .full .collapse {
   display: none;
 }
-/* Folded: the name does not fit, so its first letter stands for it. The full name stays for screen readers. */
-.fold .brand b {
-  font-size: 0;
-}
-.fold .brand b:first-letter {
-  font-size: 1.6rem;
-}
-/* The icons stay exactly where they are; the names beside them are covered and fade. */
-.fold .sidebar span {
+/* The logo and the icons stay exactly where they are; the names beside them are covered and fade. */
+.fold :is(.brand b, .sidebar span) {
   opacity: 0;
 }
 .fold .sidebar small {
@@ -272,15 +283,8 @@
   .fold.app {
     --nav: 68px;
   }
-  .brand {
-    justify-content: center;
-    padding: 0;
-  }
   .brand b {
-    font-size: 0;
-  }
-  .brand b:first-letter {
-    font-size: 1.6rem;
+    opacity: 0;
   }
   .sidebar span {
     clip-path: inset(50%);
@@ -325,8 +329,12 @@
     border-bottom: 1px solid var(--line);
     padding: 0 0 0 16px;
   }
-  .brand b {
-    font-size: 1.25rem;
+  .brand img {
+    width: 32px;
+    height: 32px;
+  }
+  .fold .brand b {
+    opacity: 1;
   }
   /* The start page shows the name. The other pages show where you are, like an app. */
   .app:not(.home) .brand {
@@ -349,7 +357,10 @@
   .topbar .wide {
     display: none;
   }
-  /* The dashboard has room for search and the profile, as on a computer. */
+  /* The dashboard has room for search and the profile, as on a computer. The logo and name need the room before them. */
+  .home .topbar {
+    padding-left: 4px;
+  }
   .home .topbar :is(.searchbox, .wide) {
     background: none;
     justify-content: center;
@@ -419,11 +430,25 @@
   .topbar {
     padding-left: 12px;
   }
+  .home .topbar {
+    gap: 2px;
+    padding-left: 0;
+  }
   .brand {
     padding-left: 12px;
   }
   .inner {
     --edge: 12px;
+  }
+}
+/* The smallest phones: the name gets smaller, so the buttons beside it keep their size. */
+@media (max-width: 345px) {
+  .brand {
+    gap: 6px;
+  }
+  .brand b,
+  .kh .brand b {
+    font-size: 16px;
   }
 }
 @media (max-height: 520px) and (max-width: 950px) {

@@ -106,6 +106,56 @@ test("the sidebar folds, stays folded, and its links keep a name", { skip }, asy
   await p.close();
 });
 
+test("the logo and the two-coloured name: menu open and folded, tablet, phones, dark, and the account pages", { skip }, async () => {
+  const LOOK = `(() => { const box = (e) => { const r = e?.getClientRects()[0]; return r ? { l: r.left, r: r.right, w: Math.round(r.width), h: Math.round(r.height), y: r.top + r.height / 2 } : null; };
+    const link = document.querySelector(".brand, .name"), img = link.querySelector("img"), name = link.querySelector("b, span"), c = getComputedStyle(name);
+    return { logo: box(img), name: box(name), loaded: img.naturalWidth > 0, text: name.textContent, shown: c.opacity === "1", size: c.fontSize, weight: c.fontWeight, space: c.letterSpacing, outfit: c.fontFamily.startsWith("Outfit"),
+      colours: [c.color, getComputedStyle(name.firstElementChild).color], fold: box(document.querySelector(".collapse")),
+      next: box([...document.querySelectorAll(".topbar button, .top button")].find((e) => e.getClientRects().length)),
+      small: [...document.querySelectorAll(".topbar button, .topbar a")].map(box).filter((b) => b && b.w < 42).length, icon: document.querySelector('link[rel="icon"]').getAttribute("href") }; })()`;
+  const LIGHT = ["rgb(15, 23, 42)", "rgb(0, 135, 127)"];
+  const DARK = ["rgb(248, 250, 252)", "rgb(45, 212, 191)"];
+  const look = async (p) => {
+    await p.until("document.fonts.ready.then(() => document.fonts.check('700 22px Outfit')) && document.querySelector('.brand img, .name img').complete");
+    const v = await p.ev(LOOK);
+    assert.ok(v.loaded && v.outfit, "the logo and the font are there");
+    assert.equal(v.text, "Dlowfinancial");
+    assert.ok(Math.abs(v.logo.y - v.name.y) < 1, "on one line");
+    assert.equal(v.icon, "/brand/icon-32.png");
+    return v;
+  };
+  const p = await browser.page(BASE);
+  const open = await look(p);
+  assert.deepEqual([open.logo.w, open.logo.h, open.size, open.weight, open.space, open.colours], [36, 36, "22px", "700", "-0.5px", LIGHT]);
+  assert.equal(Math.round(open.name.l - open.logo.r), 10);
+  assert.ok(open.name.r + 8 < open.fold.l, "clear of the fold button");
+  await p.click(".collapse");
+  await p.still(".brand");
+  const folded = await look(p);
+  assert.deepEqual([folded.shown, folded.logo], [false, open.logo], "only the logo, in its place");
+  await p.close();
+  for (const [width, lang, theme] of [[900, "en", "light"], [390, "km", "light"], [360, "en", "midnight"], [360, "km", "emerald"], [320, "en", "light"], [320, "km", "light"]]) {
+    const q = await browser.page(BASE, { width, lang, theme });
+    await q.until(`document.querySelector(".app").dataset.theme === "${theme}"`);
+    const v = await look(q);
+    const at = [width, lang, theme].join(" ");
+    assert.equal(v.shown, width < 761, at);
+    assert.deepEqual(v.colours, theme === "light" ? LIGHT : DARK, at);
+    assert.equal(v.logo.w, width < 761 ? 32 : 36, at);
+    if (width < 761) assert.ok(v.name.r <= v.next.l && v.small === 0, at + ": the buttons beside the name keep their size");
+    if (width >= 360 && width < 761) assert.equal(v.size, "22px", at);
+    await q.close();
+  }
+  for (const [url, theme, width] of [["/account/login", "light", 1440], ["/account/register", "midnight", 1440], ["/admin/login", "emerald", 360]]) {
+    const q = await browser.page(BASE, { width, hash: null, cookie: "atc_theme=" + theme });
+    await q.open(url);
+    const v = await look(q);
+    assert.deepEqual([v.colours, v.logo.w, v.size], [theme === "light" ? LIGHT : DARK, width < 641 ? 32 : 36, "22px"], url);
+    assert.ok(v.name.r <= v.next.l, url);
+    await q.close();
+  }
+});
+
 test("register, see the profile, sign out, sign in again", { skip }, async () => {
   const p = await browser.page(BASE, { hash: null });
   const email = "ui-member@example.test";

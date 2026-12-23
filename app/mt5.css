@@ -986,3 +986,24 @@
     padding: 14px;
   }
 }
+/* Here the logo and name share the top bar with the account. On most phones the name gets smaller, on the smallest ones the logo stands alone. */
+@media (max-width: 404px) {
+  .app:has(.mt5linked) .brand {
+    gap: 6px;
+  }
+  .app:has(.mt5linked) .brand b {
+    font-size: 16px;
+  }
+  .app:has(.mt5linked) .topbar {
+    gap: 2px;
+    padding-left: 0;
+  }
+}
+@media (max-width: 345px) {
+  .app:has(.mt5linked) .brand {
+    width: 52px;
+  }
+  .app:has(.mt5linked) .brand b {
+    opacity: 0;
+  }
+}

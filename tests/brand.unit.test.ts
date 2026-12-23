@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { BRAND } from "../lib/brand.ts";
+import sharp from "sharp";
+import { BRAND, BRAND_PARTS, ICONS, LOGO } from "../lib/brand.ts";
 import { httpsHost, LIRUNEX_URL, OLD_LIRUNEX_URLS } from "../lib/brokers.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -30,9 +31,27 @@ test("the link and the public name are written in one file each", () => {
 test("the old temple logo is gone from the pages and the public folder", () => {
   const TEMPLE = /favicon\.svg|M27\.9 7 30 13|m28 7 2 6h-1/; // the two drawings of the old logo and its file
   const pictures = readdirSync(path.join(root, "public"), { recursive: true, encoding: "utf8" });
-  assert.deepEqual(pictures.filter((f) => /favicon|apple|manifest|og[-.]|logo\./i.test(f)), []);
+  // The only pictures of this kind are the owner's official logo.
+  assert.deepEqual(pictures.filter((f) => /favicon|apple|manifest|og[-.]|logo\./i.test(f)).map((f) => "/" + f.replaceAll("\\", "/")).sort(), [ICONS.apple, LOGO].sort());
   const drawn = pictures.filter((f) => f.endsWith(".svg")).map((f) => ["public/" + f, readFileSync(path.join(root, "public", f), "utf8")] as const);
   assert.deepEqual([...sources, ...drawn].filter(([, s]) => TEMPLE.test(s)).map(([f]) => f), []);
+});
+
+test("the official logo is small, square and round, and every page shows it with the name in the approved colours", async () => {
+  for (const [file, format, size] of [[LOGO, "webp", 144], [ICONS.small, "png", 32], [ICONS.large, "png", 192], [ICONS.apple, "png", 180]] as const) {
+    const bytes = readFileSync(path.join(root, "public", file));
+    const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([(await sharp(bytes).metadata()).format, info.width, info.height], [format, size, size], file);
+    assert.ok(bytes.length < 20_000, file + " is small");
+    assert.equal(data[3], 0, file + ": nothing in the corner outside the circle");
+    assert.ok(data[(size * (size / 2) + size / 2) * 4 + 3] > 240, file + ": the circle is filled");
+  }
+  assert.deepEqual(BRAND_PARTS, ["Dlow", "financial"]);
+  const css = readFileSync(path.join(root, "app/shell.css"), "utf8");
+  const server = readFileSync(path.join(root, "lib/server/html.ts"), "utf8");
+  for (const text of [css, server]) for (const colour of ["#0f172a", "#00877f", "#f8fafc", "#2dd4bf"]) assert.ok(text.includes(colour), colour);
+  // A person's picture never falls back to the logo, and the logo is never a choice for a person.
+  assert.deepEqual(sources.filter(([, s]) => /\bLOGO\b|\/brand\//.test(s)).map(([f]) => f), ["components/Brand.tsx", "lib/brand.ts", "lib/server/html.ts"]);
 });
 
 test("a stored listing with the earlier Lirunex link gets the current one; other links stay", async () => {

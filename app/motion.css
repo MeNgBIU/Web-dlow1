@@ -90,7 +90,6 @@ input:user-invalid:not([type="password"]) {
   }
   .brand {
     z-index: 2;
-    overflow: hidden;
   }
   /* Width and left are layout, but of these three boxes only: the page beside them has its final size from the first frame. */
   .moved :is(.sidebar, .brand) {
@@ -103,7 +102,7 @@ input:user-invalid:not([type="password"]) {
       color var(--motion-normal),
       scale var(--motion-fast);
   }
-  .moved .sidebar span {
+  .moved :is(.brand b, .sidebar span) {
     transition: opacity var(--motion-normal) var(--ease-out);
   }
   .moved .sidebar small {
@@ -117,22 +116,6 @@ input:user-invalid:not([type="password"]) {
   /* The header continues under the growing menu, or a gap would show beside it. */
   .moved .topbar {
     box-shadow: -170px 0 0 var(--panel);
-  }
-  .moved .brand b {
-    animation: atc-name var(--motion-sidebar) var(--ease-out);
-  }
-  .moved.fold .brand b {
-    animation-name: atc-letter;
-  }
-}
-@keyframes atc-name {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes atc-letter {
-  from {
-    opacity: 0;
   }
 }
 

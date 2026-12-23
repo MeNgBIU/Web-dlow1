@@ -17,6 +17,13 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 2. Done 02:52: on 3010 (owner asked), measured there as a guest. **Owner:** look at it signed in and on a real phone.
 3. Done: committed on its own (owner asked), without the logo and the label layout of the same folder.
 
+## Official logo and two-coloured name (2026-12-23, on 3010, committed, not pushed)
+
+1. Done: brand part, browser icon, light and dark, all sizes, tests, pictures (`BRANDING.md`).
+2. Done 02:29: on 3010 (owner asked), checked there as a guest. **Owner:** look at it signed in, with your own profile picture.
+3. Done: committed on its own (owner asked). `test:api` now looks for the logo and the name in two colours.
+4. **Owner:** look at it on a real iPhone, iPad and Android.
+
 ## Bar Replay and several charts (2026-12-23, on 3010, committed, not pushed)
 
 1. Done: replay, layouts, shared connection, saved workspace, tests, measurements, pictures (`BAR_REPLAY_MULTI_CHART.md`).
@@ -222,7 +229,7 @@ Later: Liquidity Matrix Pro in the chart (`STUDIES` in `lib/indicators.ts`), dra
 - [ ] Decide on photographs for the news: they need a source that allows their use.
 - [ ] Look at the redesign V2 on a real phone, and sign in to the demo account in it.
 - [ ] Check in the Lirunex partner area that a registration through the new link is credited.
-- [ ] Provide a new logo when ready (header, browser icon, sharing picture).
+- [x] New logo in header and browser icon (2026-12-23, `BRANDING.md`). A sharing picture for social media does not exist yet.
 - [ ] Look at the new screens on a real phone.
 - [x] Local commit of the work since `222ace1` (2026-12-20, branch `dlowfinancial-v2`)
 - [x] `dlowfinancial-v2` merged into `main` (2026-12-20)

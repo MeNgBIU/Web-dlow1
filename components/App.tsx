@@ -25,6 +25,7 @@ import {
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
+import { Brand } from "./Brand";
 import { DEFAULT_WATCHLIST, hasCharts, INTERVALS, load, routeOf, save, sessionOf, SYMBOLS, type Route, type Person, type Session, type Source } from "@/lib/data";
 import { THEMES, themeId, type ThemeId } from "@/lib/themes";
 import { TypeBadge } from "./BrokerParts";
@@ -322,7 +323,7 @@ export default function App() {
     >
       {drawer && <button aria-label={t("បិទបញ្ជី", "Close list")} className="veil" onClick={() => setDrawer(false)} />}
       <a className="brand" href="#dashboard">
-        <b>{BRAND}</b>
+        <Brand />
       </a>
       <button
         className="collapse"
