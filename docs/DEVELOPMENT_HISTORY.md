@@ -76,3 +76,4 @@ handover log and file dates.
 | 2026-12-25 22:17 | Phone header of the sign-in and register pages: a round arrow before the logo in place of the line "Back to the website"; desktop as before; tested on a copy; on 3010 since 22:24; committed |
 | 2026-12-25 23:15 | Create an account on phones: 24 to 32 px between header and card in place of 8, at least as much below; sign-in page and desktop as before; tested on a copy; not on 3010; committed |
 | 2026-12-25 23:20 | Sign-in on phones: the card in the middle between header and bottom of the visible screen, scrolling where there is little room; register page and desktop as before; tested on a copy; not on 3010; committed |
+| 2026-12-25 23:31 | Create an account on phones: the card in the middle like sign-in, 24 to 32 px as its least space; desktop as before; tested on a copy; not on 3010; committed |

@@ -89,8 +89,9 @@ Owner's brief "Mobile Login Form, Responsive Vertical Alignment". The approved m
 - Up to 760 px the card of the sign-in page stands in the middle of the space between the header and the bottom of the visible screen. "Connect your Google account" follows the same rule.
 - How: the second row of the grid of `main` is `1fr` inside `min-height:100dvh`, and the card is centred in it. No place or height of a screen is written down. `--gap` (8 px) is the least space above and below; the parts of the screen that belong to the phone come on top.
 - Without enough room the row grows with the card: it starts right below the header and the page scrolls. The space below the card at the end of the page is 8 px now (before 24), so signing in fits a window of 390 x 664 (an iPhone with the bars of Safari) without scrolling.
-- The register page keeps its own rule (section below: 24 to 32 px, not centred), now written with the same `--gap`. **Open, owner's decision:** this brief wants "the same layout principles" there, the other brief 24 to 32 px. They differ only on tall phones
-  (430 x 932: 32 px now, 95 px centred). Picture: `docs/screenshots/auth-centering/register-430-choice.jpg`. To centre it: remove `.new .room{align-self:start}`, give `.new` the same space below as above, and change the upper limits in the test "create an account on a phone".
+- **The register card stands in the middle too** (owner, 2026-12-25 23:22: "put it in the middle", from two pictures, `docs/screenshots/auth-centering/register-430-choice.jpg`; until then it stood at most 32 px below the header). Its least space above and below is the one of the section below, 24 to 32 px on ordinary phones,
+  21 at 320 x 568, 16 with the phone on its side; there it starts below the header and the page scrolls. Above and below, English: 40 at 390 x 844, 44 at 393 x 852, 95 at 430 x 932; Khmer 42, 46, 86. **State of this step (23:31): committed, not on 3010.**
+  Tests of this step on a copy of `5e64025` plus the two program files (SIMULATED): tsc, build PASS; unit 288/288, auth-ui 17/17, google-ui 9/9 (alone, three times; 8/9 once beside four other suites, because one test has only 900 ms to look at the page before it moves on), google 16/16, ui 29/29, api 50/50, account-ui 20/20, mt5 29 + 27; beside the other open work of the folder: unit 294/294, api 58/58 and the others with the same numbers. 96 desktop and tablet pictures identical, 144 phone views and 120 fields with a lower window without a fault. NOT TESTED: Safari, physical phones, a real phone keyboard.
 - The candles behind the page cannot be taller than the page any more (`max-height:100%`): with a phone on its side they made it about 10 px longer than the form.
 
 | Window | Above the card, before | Above and below, now (English; Khmer) |
@@ -117,10 +118,12 @@ Pictures before and after: `docs/screenshots/auth-centering/` (Google's button t
 
 ## Phones: the space around Create an account (2026-12-25 23:15)
 
+**Since 23:31 these numbers are the least space: with more room the card stands in the middle (section above).**
+
 Owner's brief "Mobile Create Account, Responsive Layout Refinement". The approved picture named in it did not arrive; the numbers come from its text. **State: committed, not on 3010.**
 
 - Register page only, up to 760 px. Before, the card began 8 px below the header. Now `clamp(16px, 3.7svh, 32px)`: 24.7 at 375 x 667, 31.2 at 390 x 844, 31.5 at 393 x 852, 32 at 430 x 932 and 440 x 956, 21 at 320 x 568, 16 in a low window (phone on its side).
-- Below the card there is never less than that, at least 24, and the line at the bottom of an iPhone comes on top. On tall screens the rest of the height stays below the card: the brief limits the space above to about 32 and wants no forced centring.
+- Below the card there is never less than that, at least 24, and the line at the bottom of an iPhone comes on top. Until 23:31 the rest of the height of tall screens stayed below the card; now it is shared equally above and below. At the end of a page that scrolls, the space below is the same least space (21 at 320 x 568, 16 with the phone on its side).
 - `svh` is the height with the bars of the browser in view, so nothing moves when they slide away. A browser without it gets 24.
 - The header, the size of the card, fields, button and texts are as before. The sign-in page and "Connect your Google account" kept 8 px at that time (now centred, section above), so the card stands 13 to 24 px lower on the register page.
 - `main` has the class `new` on the register page; it has rules only in the phone block.
@@ -137,7 +140,7 @@ Owner's brief "Mobile Create Account, Responsive Layout Refinement". The approve
 | accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market | NOT RUN (nothing they cover was changed) |
 
 The 144 pictures, the 140 windows and the keyboard were checked with the page's code served by a small helper, not by the production build.
-Pictures before and after: `docs/screenshots/auth-spacing/` (Google's button there is a labelled stand-in).
+Pictures before and after: `docs/screenshots/auth-spacing/` (Google's button there is a labelled stand-in). The four sheets show the state of 23:15; on tall phones the card stands lower now, see `docs/screenshots/auth-centering/register-light.jpg` and `register-dark-khmer.jpg`.
 
 ## Sizes (px)
 

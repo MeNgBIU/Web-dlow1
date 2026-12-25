@@ -14,13 +14,13 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
 ## Sign-in card in the middle on phones (2026-12-25 23:20, committed, not on 3010)
 
 1. Done: centring, tests, pictures before and after (`AUTH_REDESIGN_REPORT.md`, "Phones: the sign-in card in the middle").
-2. **Owner:** the register card on tall phones: 32 px below the header (now) or in the middle like sign-in (`docs/screenshots/auth-centering/register-430-choice.jpg`).
+2. Done 23:31: the register card in the middle too (owner's choice), committed.
 3. **Owner:** decide about 3010 (together with the space below). Build it from the commit, not from the folder, as long as the folder has other open work. Afterwards look at it on the iPhone, also with the keyboard open.
 
 ## Space around Create an account on phones (2026-12-25 23:15, committed, not on 3010)
 
 1. Done: spacing, tests, pictures before and after (`AUTH_REDESIGN_REPORT.md`, "Phones: the space around Create an account").
-2. **Owner:** look at `docs/screenshots/auth-spacing/`; the approved picture did not arrive with the brief.
+2. Done: the owner chose the middle from two pictures (above); `auth-spacing/` shows the state before.
 3. **Owner:** decide about 3010, together with the card above.
 4. Done: the sign-in page (above).
 

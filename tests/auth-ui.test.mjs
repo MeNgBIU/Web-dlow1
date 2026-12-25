@@ -297,7 +297,7 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       check(lang.l - name.r >= 8, "name and language apart: " + (lang.l - name.r));
       check(lang.h === 44, "the language is 44 high");
       const over = room.t - home.b;
-      check(location.pathname === "/account/register" ? over >= 24 && over <= 32 : over >= 8, "the space between the header and the form: " + over);
+      check(over >= (location.pathname === "/account/register" ? 24 : 8), "the space between the header and the form: " + over);
       check(document.documentElement.scrollWidth <= innerWidth, "the page moves sideways");
       const hit = document.elementFromPoint(home.r - 1, home.m), first = document.elementFromPoint(logo.l + 1, logo.m);
       check(!!hit.closest(".home") && !!first.closest(".name"), "nothing lies on top of another");
@@ -317,7 +317,7 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
     assert.deepEqual(bad, []);
   });
 
-  test("create an account on a phone: 24 to 32 px between header and card, never less below it, the header and the card as they were", async () => {
+  test("create an account on a phone: at least 24 to 32 px between header and card, as much below it, the header and the card as they were", async () => {
     const SEEN = `(() => {
       const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
       scrollTo(0, 0);
@@ -325,7 +325,7 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       scrollTo(0, 1e6);
       const under = innerHeight - box(".room").b, link = box(".other a");
       scrollTo(0, 0);
-      return { top: home.t, over: room.t - home.b, under, side, l: room.l, w: room.w, end: link.b <= innerHeight, name: box(".name").t, field: box("#name").w,
+      return { top: home.t, over: room.t - home.b, tall: D.scrollHeight > innerHeight, under, side, l: room.l, w: room.w, end: link.b <= innerHeight, name: box(".name").t, field: box("#name").w,
         sizes: [...document.querySelectorAll(".field input, .go")].map((e) => e.offsetHeight).join() };
     })()`;
     const bad = [];
@@ -338,8 +338,8 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
         await p.size(w, h);
         await p.until(`innerWidth === ${w} && innerHeight === ${h}`);
         const v = await p.ev(SEEN), at = [lang, theme, w + "x" + h].join(" ");
-        check(v.over >= least && v.over <= most, at + ": over the card " + v.over);
-        check(v.under >= Math.max(24, v.over) - 1, at + ": below the card " + v.under); // a page scrolls by whole pixels
+        check(v.over >= least && (!v.tall || v.over <= most), at + ": over the card " + v.over);
+        check(Math.abs(v.under - v.over) <= 1.1, at + ": below the card " + v.under + ", above " + v.over); // a page scrolls by whole pixels
         check(v.top === 12 && v.name === 12, at + ": the header stays where it is, was " + v.top);
         check(v.w === Math.min(w - 32, 440) && Math.abs(v.l - (w - v.w) / 2) < 0.6 && v.field === v.w - 42, at + ": the card is as wide as before, was " + v.w);
         check(v.sizes === "48,48,48,48,48", at + ": fields and button 48 high, was " + v.sizes);
@@ -351,14 +351,14 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       await p.s("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34, left: 0, right: 0 } });
       await p.until(`document.querySelector(".home").getBoundingClientRect().top === 59`);
       const v = await p.ev(SEEN);
-      check(v.over === 32 && v.under >= 32 + 34 - 1, [lang, theme].join(" ") + ": with a notch " + JSON.stringify(v));
+      check(v.over >= 32 && Math.abs(v.under - 34 - v.over) <= 1.1, [lang, theme].join(" ") + ": with a notch " + JSON.stringify(v));
       assert.deepEqual(p.errors, []);
       await p.close();
     })));
     assert.deepEqual(bad, []);
   });
 
-  test("the sign-in card of a phone stands in the middle of the space below the header; without that space it starts there and the page scrolls", async () => {
+  test("the card of a phone stands in the middle of the space below the header; without that space it starts there and the page scrolls", async () => {
     // --gap is the least space above and below the card, `safe` the part of the screen that belongs to the phone (its home bar).
     const SPACE = `(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect(), main = document.querySelector("main"), css = getComputedStyle(main), head = box(".home"), card = box(".room"), last = [...document.querySelectorAll(".other a")].at(-1).getBoundingClientRect();
@@ -376,7 +376,7 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       check(v.last < v.end && v.end <= v.tall, "the end of the card can be reached");
       return { ...v, above };
     };
-    await Promise.all(["login"].flatMap((view) => [["en", "light"], ["km", "midnight"], ["en", "emerald"]].map(async ([lang, theme]) => {
+    await Promise.all(["login", "register"].flatMap((view) => [["en", "light"], ["km", "midnight"], ["en", "emerald"]].map(async ([lang, theme]) => {
       const p = await visit("/account/" + view, { lang, theme, width: 390, height: 844 });
       await p.ev("document.activeElement.blur()");
       const seen = {};
@@ -387,7 +387,7 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
         seen[w + "x" + h] = await look(p, at);
         if ([[320, 568], [375, 667], [390, 844], [393, 852], [430, 932]].some(([a, b]) => a === w && b === h)) await shot(p, "space-" + [view, lang, w].join("-"));
       }
-      if (seen["430x932"].above <= seen["390x844"].above || seen["320x568"].above !== 8 || seen["390x664"].tall > 664) bad.push(view + " " + lang + ": more room, more space; little room, the content first");
+      if (seen["430x932"].above <= seen["390x844"].above || seen["320x568"].above > 24 || (view === "login" && (seen["320x568"].above !== 8 || seen["390x664"].tall > 664))) bad.push(view + " " + lang + ": more room, more space; little room, the content first");
       // Every message at once: the card grows, and stays clear of the header.
       await p.size(390, 844);
       await p.until("innerHeight === 844");

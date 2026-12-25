@@ -3,9 +3,17 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-25 23:31: The register card in the middle too (owner: "put it in the middle")
+
+**Committed with this entry, not on 3010.** On top of `5e64025`. Run once more on exactly these files before the push: tsc, build PASS; unit 288/288, auth-ui 17/17, google-ui 9/9, google 16/16. Details: `AUTH_REDESIGN_REPORT.md`, "Phones: the sign-in card in the middle".
+- Up to 760 px the card of Create an account stands in the middle like the sign-in card; 24 to 32 px (less on low windows) is now its least space above and below. Desktop and tablet: 96 of 96 pictures identical.
+- Files: `lib/server/authPages.ts` (one CSS rule shorter, its comment), `tests/auth-ui.test.mjs` (limits of the register test; the test of the middle covers both pages), pictures in `docs/screenshots/auth-centering/`, notes.
+- Tests on a copy of `5e64025` plus these two files (SIMULATED): tsc, build PASS; unit 288/288, auth-ui 17/17, google-ui 9/9 (alone, three times; 8/9 once beside four other suites, because one test has only 900 ms to look at the page before it moves on), google 16/16, ui 29/29, api 50/50, account-ui 20/20, mt5 29 + 27. Beside the other open work: unit 294/294, api 58/58 and the others with the same numbers. In the folder: tsc PASS, unit 294/294. NOT RUN: accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market. NOT TESTED: Safari, physical phones, a real phone keyboard.
+- Codex review prompt: review this step (the two files against `5e64025`) with `AGENTS.md`. Look for: a phone window up to 760 px where a card is under the header, the spaces differ although there is room, or the end cannot be reached; any change from 761 px. Report findings with file and line; do not edit.
+
 ## 2026-12-25 23:25: Arrow, sign-in card and space around Create an account committed, branch pushed (owner asked)
 
-- One commit for the three parts below (22:17, 23:15, 23:20), because they are the same lines of `lib/server/authPages.ts`. The branch `ict-liquidity-fvg` goes to GitHub with it, so "not pushed" in older lines about this branch is out of date.
+- One commit (`5e64025`) for the three parts below (22:17, 23:15, 23:20), because they are the same lines of `lib/server/authPages.ts`. The branch `ict-liquidity-fvg` goes to GitHub together with the entry above, so "not pushed" in older lines about this branch is out of date.
 - Tested without other open work, on a copy of `fd624a2` plus the two program files (SIMULATED): tsc, build PASS; unit 288/288, auth-ui 17/17, google-ui 9/9, google 16/16, ui 29/29, api 50/50, account-ui 20/20, mt5 29 + 27. The numbers 294 and 58 below were counted with other open work in the copy.
 - On 3010 is only the arrow. The two others wait for the owner.
 
@@ -16,7 +24,7 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 - Files: `lib/server/authPages.ts` (CSS of the phone block only), `tests/auth-ui.test.mjs` (one new test, one changed line), `docs/screenshots/auth-centering/`, notes. Accounts, Google, sessions, database, API and MT5: no line changed.
 - Tests on a copy (SIMULATED): tsc, build PASS; unit 294/294, auth-ui 17/17 (one new), google-ui 9/9, google 16/16 (see the note), ui 29/29, api 58/58, account-ui 20/20, mt5 29 + 27. Note: `test:google` lost one connection (`ECONNRESET`) in its first run beside three other suites; alone it passed twice. In the folder: tsc PASS, unit 294/294. NOT RUN: accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market.
 - NOT TESTED: Safari, physical phones, a real phone keyboard. The mockup named in the brief did not arrive.
-- **Open, owner:** the register card on tall phones, 32 px below the header (now) or in the middle like sign-in (`docs/screenshots/auth-centering/register-430-choice.jpg`).
+- Decided by the owner: the register card in the middle too (entry of 23:31).
 - For 3010: build from the commit, not from the folder, as long as the folder has other open work.
 - Codex review prompt: review the centring of the sign-in card (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones: the sign-in card in the middle". Look for: a phone window where the card is under the header, the spaces differ although there is room,
   or the end of the page cannot be reached; a jump of the card while the bars of the browser come and go; any change on the register page's 24 to 32 px or from 761 px. Report findings with file and line; do not edit.
@@ -28,8 +36,8 @@ The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`
 - Files: `lib/server/authPages.ts` (a class on `main`, one CSS rule), `tests/auth-ui.test.mjs` (one new test, one changed line), `docs/screenshots/auth-spacing/`, notes. Accounts, Google, API, database and MT5: no line changed.
 - Tests on a copy (SIMULATED): build, tsc PASS; unit 294/294, auth-ui 16/16, google-ui 9/9, google 16/16, ui 29/29, api 58/58, account-ui 20/20, mt5 29 + 27. In the folder: tsc PASS, unit 294/294. NOT RUN: accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market.
 - NOT TESTED: Safari, physical phones, a real phone keyboard. The approved picture named in the brief did not arrive.
-- The **sign-in** card is in the middle since 23:20 (above). That rule leaves out `main.new`, or the register card would leave its 24 to 32 px (at 430 x 932 it would stand about 95 px below the header).
-- Codex review prompt: review the space around the card of the register page (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones: the space around Create an account". Look for: a phone size where the space is outside 24 to 32 px or the end of the page cannot be reached; any change on the sign-in page, on "Connect your Google account" or from 761 px.
+- The sign-in card is in the middle since 23:20, this card since 23:31 (above); the 24 to 32 px are its least space now.
+- Codex review prompt: review the space around the card of the register page (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones: the space around Create an account". Look for: a phone size where the space is less than 24 px (21 at 320 x 568, 16 on its side) or the end of the page cannot be reached; any change on the sign-in page, on "Connect your Google account" or from 761 px.
 
 ## 2026-12-25 22:24: The arrow in the phone header is on 3010 (owner asked)
 
