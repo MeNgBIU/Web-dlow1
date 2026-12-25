@@ -30,12 +30,12 @@ The artwork is redrawn as vectors from the positions measured in the reference, 
 
 After the owner's written brief. The reference pictures it names did not arrive with it, so colours and sizes come from its text. **State: on 3010 since 2026-12-25 21:48 (owner asked), seen there as a guest; committed, not pushed.**
 
-- Up to 760 px width: brand and language, the way back, then a card of frosted glass with candles and a soft teal light behind it. Order inside: heading, fields, main button, "or", Google, other links. From 761 px the two parts beside each other stay as they were.
+- Up to 760 px width: one row with the arrow back, brand and language (since 22:17, below; before, the way back was a line of words of its own), then a card of frosted glass with candles and a soft teal light behind it. Order inside: heading, fields, main button, "or", Google, other links. From 761 px the two parts beside each other stay as they were.
 - Themes: the page reads the website's own choice (cookie `atc_theme`) on the server and writes it as `data-theme` on `<html>`, so the first picture is right already. The phone block in `authPages.ts` only gives other values to the variables that exist (`--panel`, `--text`, `--accent`, ...).
   Light and Midnight Blue have the colours of the brief, Emerald keeps its green in the same layout. The website has no choice "System"; without a choice it is light, as on the website.
 - Google's button is white in every theme, also on desktop in the dark ones (before: black there). It is Google's own button: 40 px high, corners 4 px; that cannot be changed.
 - Candles: `public/art/auth-candles.svg` (2 KB, made by `tools/auth-art.mjs`) is a mask, each theme gives it its colour.
-- Phone sizes: brand 22 (20 up to 345 px), logo 36 (32), heading 26 (Khmer 24; 21 up to 345 px), text below it 14, labels 14, fields and buttons 16 and 48 high, small text 13, card 20 inside and round 20, page 16 at the sides. Screen edges and the notch are respected (`viewport-fit=cover` and `env(safe-area-inset-*)`).
+- Phone sizes: brand 22 (20 up to 359 px), logo 36 (32), heading 26 (Khmer 24; 21 up to 345 px), text below it 14, labels 14, fields and buttons 16 and 48 high, small text 13, card 20 inside and round 20, page 16 at the sides. Screen edges and the notch are respected (`viewport-fit=cover` and `env(safe-area-inset-*)`).
 - Contrast, measured from the pixels at 320, 390, 430 and 760 px: all texts at least 4.5 to 1; the green part of the name 3.5 to 1 in light (large bold text needs 3).
   The border of the fields has the colour of the brief: 1.4 to 1 in light, 2.3 to 1 in Midnight Blue, under the 3 to 1 of WCAG 1.4.11. With "more contrast" on the device it is stronger. Owner may choose a darker one.
 - Movement: the card fades in within 180 ms; nothing with "reduce motion". A page transition of the browser (`@view-transition`) was tried and taken out: it left an error in the console on the way to the website, which does not take part in it.
@@ -55,6 +55,89 @@ After the owner's written brief. The reference pictures it names did not arrive 
 
 Seen on the way, not changed: the **website itself** shows one light picture before a dark theme when it is loaded (`App.tsx` starts with "light"). One comes there after signing out.
 Pictures: `docs/screenshots/auth-phone/` (Google's real button, nobody signed in).
+
+## Phones: the arrow in the header (2026-12-25 22:17)
+
+Owner's brief "Mobile Authentication Header Refinement". The reference picture named in it did not arrive; sizes and colours come from its text. **State: on 3010 since 2026-12-25 22:24 (owner asked), seen there as a guest; committed.**
+
+- The line "Back to the website" is gone up to 760 px. In its place an arrow before the logo: [arrow] [logo] [Dlowfinancial] [language], all in one row and centred. The form begins 44 px higher.
+- Circle 36 px, target for the thumb 44 x 44, icon 20. The circle begins at the edge of the form; the space from circle to logo is the same as from logo to name (10, narrow phones 8).
+- It is a normal link to the same address as before (`return_to`, checked by the server), never a step back in the browser. Without scripts it works too. Its name for screen readers is "Back to the website" / "ត្រឡប់ទៅគេហទំព័រ".
+- Colours from the variables of the theme: light `--accent` 14 % on the page with `--text` (11.3 to 1), Midnight Blue `--soft` with white (11.9 to 1), Emerald `--soft` (13.5 to 1).
+- The link is written twice in the page, once for phones (`.home`) and once for wider screens (`.back`); only one is ever displayed. So the order for the keyboard and a screen reader is right in both.
+- The row needs 382 px at full size. Below that the language button gives way, not the brand: up to 381 px it stands closer together with a globe of 16 px; up to 359 px the brand has its small size (20, logo 32; before: up to 345 px); up to 339 px the globe is left out, the word and the small arrow stay.
+- "Connect your Google account" has the same frame, so it has the arrow too. From 761 px nothing changed. A phone on its side is wider than 760 px and keeps the words.
+
+| Check (production build of a copy; SIMULATED Google, invented people) | Result |
+|---|---|
+| `test:auth-ui` (two new tests: every width from 320 to 440 in both languages; touch, keyboard and destination of the arrow) | 15/15 |
+| `test:google-ui`, `test:google`, `test:ui`, `test:api`, `test:account-ui`, `test:mt5` | 9/9, 16/16, 29/29, 50/50, 20/20, 29 + 27 |
+| tsc, unit tests | PASS, 288/288 |
+| 156 phone views (both pages, both languages, three themes, 13 widths from 320 to 760) | one row, nothing cut off or too wide |
+| 96 desktop and tablet pictures before and after (761 px and more), pixel by pixel | 96 identical |
+| Fonts that never arrive, 320 to 440 px | nothing overlaps, no sideways movement |
+| Firefox, headless, sign-in page at 500 px | header right (seen) |
+| Safari on iPhone and iPad, Chrome on an Android phone, a screen reader | NOT TESTED (Android: only Chrome on the PC with a phone's size and touch) |
+| accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market | NOT RUN (nothing they cover was changed) |
+
+Pictures before and after: `docs/screenshots/auth-header/` (Google's button there is a labelled stand-in). The pictures in `auth-phone/` show the header before this change.
+
+## Phones: the sign-in card in the middle (2026-12-25 23:20)
+
+Owner's brief "Mobile Login Form, Responsive Vertical Alignment". The approved mockup named in it did not arrive; the position comes from its text. **State: committed, not on 3010.**
+
+- Up to 760 px the card of the sign-in page stands in the middle of the space between the header and the bottom of the visible screen. "Connect your Google account" follows the same rule.
+- How: the second row of the grid of `main` is `1fr` inside `min-height:100dvh`, and the card is centred in it. No place or height of a screen is written down. `--gap` (8 px) is the least space above and below; the parts of the screen that belong to the phone come on top.
+- Without enough room the row grows with the card: it starts right below the header and the page scrolls. The space below the card at the end of the page is 8 px now (before 24), so signing in fits a window of 390 x 664 (an iPhone with the bars of Safari) without scrolling.
+- The register page keeps its own rule (section below: 24 to 32 px, not centred), now written with the same `--gap`. **Open, owner's decision:** this brief wants "the same layout principles" there, the other brief 24 to 32 px. They differ only on tall phones
+  (430 x 932: 32 px now, 95 px centred). Picture: `docs/screenshots/auth-centering/register-430-choice.jpg`. To centre it: remove `.new .room{align-self:start}`, give `.new` the same space below as above, and change the upper limits in the test "create an account on a phone".
+- The candles behind the page cannot be taller than the page any more (`max-height:100%`): with a phone on its side they made it about 10 px longer than the form.
+
+| Window | Above the card, before | Above and below, now (English; Khmer) |
+|---|---|---|
+| 320 x 568 | 8, scrolls 110 | 8, scrolls 94 (Khmer 155) |
+| 375 x 667 | 8, scrolls 11 | 10.5; 12 |
+| 390 x 844 | 8, below 190 | 99; 100.5 |
+| 393 x 852 | 8, below 198 | 103; 104.5 |
+| 430 x 932 | 8, below 299 | 153.5; 144.5 |
+
+| Check (SIMULATED Google, invented people) | Result |
+|---|---|
+| `test:auth-ui` on a production build of a copy; new test: ten windows, English light, Khmer Midnight Blue, English Emerald, with messages, with a notch | 17/17 |
+| `test:google-ui`, `test:ui`, `test:api`, `test:account-ui`, `test:mt5` | 9/9, 29/29, 58/58, 20/20, 29 + 27 |
+| `test:google` | first run, beside three other suites: 15/16, one connection of the test was cut (`ECONNRESET`) in "an admin never comes in through Google"; then alone, twice: 16/16 |
+| tsc, unit tests, copy and project folder | PASS, 294/294 |
+| 96 pictures of both pages from 761 px (eight sizes, both languages, three themes), before and after | 96 identical |
+| 144 phone views: header in its place, card and texts as big as before, nothing sideways | 144 of 144 |
+| Every field with the window made lower by about a keyboard's height, the five phones, both pages and languages, light and Midnight Blue | 120 of 120 in view; every button and link can be reached; the card is back in the middle afterwards |
+| Safari on an iPhone and iPad, a real keyboard on a phone, Chrome on an Android phone | NOT TESTED |
+| accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market | NOT RUN (nothing they cover was changed) |
+
+Pictures before and after: `docs/screenshots/auth-centering/` (Google's button there is a labelled stand-in; "Before" is what 3010 shows).
+
+## Phones: the space around Create an account (2026-12-25 23:15)
+
+Owner's brief "Mobile Create Account, Responsive Layout Refinement". The approved picture named in it did not arrive; the numbers come from its text. **State: committed, not on 3010.**
+
+- Register page only, up to 760 px. Before, the card began 8 px below the header. Now `clamp(16px, 3.7svh, 32px)`: 24.7 at 375 x 667, 31.2 at 390 x 844, 31.5 at 393 x 852, 32 at 430 x 932 and 440 x 956, 21 at 320 x 568, 16 in a low window (phone on its side).
+- Below the card there is never less than that, at least 24, and the line at the bottom of an iPhone comes on top. On tall screens the rest of the height stays below the card: the brief limits the space above to about 32 and wants no forced centring.
+- `svh` is the height with the bars of the browser in view, so nothing moves when they slide away. A browser without it gets 24.
+- The header, the size of the card, fields, button and texts are as before. The sign-in page and "Connect your Google account" kept 8 px at that time (now centred, section above), so the card stands 13 to 24 px lower on the register page.
+- `main` has the class `new` on the register page; it has rules only in the phone block.
+
+| Check (SIMULATED Google, invented people) | Result |
+|---|---|
+| `test:auth-ui` on a production build of a copy (one new test: 12 windows, both languages, light and Midnight Blue, a notch) | 16/16 |
+| `test:google-ui`, `test:google`, `test:ui`, `test:api`, `test:account-ui`, `test:mt5` | 9/9, 16/16, 29/29, 58/58, 20/20, 29 + 27 |
+| tsc, unit tests, copy and project folder | PASS, 294/294 |
+| 144 pictures before and after: both pages at ten sizes from 761 px, sign-in on four phone sizes; both languages, three themes | 144 identical |
+| 140 windows from 320 to 760 px wide and 320 to 844 high | nothing sideways, the end can be reached |
+| Every field with the window made lower by about a keyboard's height, six phones, both languages | name, field and message in view |
+| Safari on an iPhone and iPad, a real keyboard on a phone, Chrome on an Android phone | NOT TESTED |
+| accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market | NOT RUN (nothing they cover was changed) |
+
+The 144 pictures, the 140 windows and the keyboard were checked with the page's code served by a small helper, not by the production build.
+Pictures before and after: `docs/screenshots/auth-spacing/` (Google's button there is a labelled stand-in).
 
 ## Sizes (px)
 

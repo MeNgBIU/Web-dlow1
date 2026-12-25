@@ -39,7 +39,10 @@ const EYE = icon("shut", '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 
 const EYE_OFF = icon("open", '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>');
 const GLOBE = icon("globe", '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>');
 const DOWN = icon("down", '<path d="m6 9 6 6 6-6"/>');
+const LEFT = icon("left", '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>');
 const CHECK = icon("tick", '<path d="M20 6 9 17l-5-5"/>');
+
+const BACK: Text = ["ត្រឡប់ទៅគេហទំព័រ", "Back to the website"];
 
 type Field = { name: string; label: Text; hint: Text; rest: string; empty: Text; says?: string[]; help?: Text; value?: string };
 /** One field with its message below it. `code` is what the server found wrong with it, or null. */
@@ -105,14 +108,17 @@ function screen(kind: Kind, req: Request, back: string, wrong: Problem | null, {
   const at = wrong && (wrong.code === "bad-name" ? NAME : fields.find((f) => f.says?.includes(wrong.code))); // the field the message belongs to
   const shown = (f: Field) => (wrong && f === at ? (f === NAME ? "empty" : wrong.code) : null);
   const first = at || (wrong?.code === "bad-login" ? OLD : null);
-  const inside = (lang: string) => html`<main${nonce && !login && html` class="more"`}>
+  // The way back is written twice: `home` is the arrow before the logo on phones, `back` the words beside the language on wider screens.
+  // Only one of them is ever displayed, so each layout has it in the right place for the keyboard and a screen reader too.
+  const inside = (lang: string) => html`<main${kind === "register" && html` class="new${nonce && " more"}"`}>
+<a class="home" href="${back}">${LEFT}<span class="sr">${say(...BACK)}</span></a>
 <aside>${brandLink(44)}<div class="pitch"><p class="lead">${say(html`ដំណើរជួញដូររបស់អ្នក<br>ចាប់ផ្ដើមនៅទីនេះ។`, "Your trading journey starts here.")}</p>
 <p>${say("មើលក្រាហ្វតម្លៃផ្ទាល់ វិភាគចលនាតម្លៃ និងតាមដាន P&L របស់អ្នកនៅកន្លែងតែមួយ។", "Access real-time charts, analyse price movements, and track your P&L in one place.")}</p></div>
 <img class="art" src="/art/auth-chart.svg" alt="" width="1488" height="1452"></aside>
 <div class="side"><div class="tools">
 <details class="lang"><summary><span class="sr">${say("ភាសា៖ ", "Language: ")}</span>${GLOBE}${say("ភាសាខ្មែរ", "English")}${DOWN}</summary>
 <form method="post" action="/account/language">${(["en", "km"] as const).map((l) => html`<button name="lang" value="${l}" lang="${l}"${l === lang && html` aria-current="true"`}>${l === "en" ? "English" : "ភាសាខ្មែរ"}${CHECK}</button>`)}</form></details>
-<a class="back" href="${back}">${say("ត្រឡប់ទៅគេហទំព័រ", "Back to the website")}</a></div>
+<a class="back" href="${back}">${say(...BACK)}</a></div>
 <div class="room"><h1>${login ? say("សូមស្វាគមន៍ការត្រឡប់មកវិញ", "Welcome back") : asks ? say("ភ្ជាប់គណនី Google", "Connect your Google account") : say("បង្កើតគណនី", "Create an account")}</h1>
 ${asks && html`<p class="note ask">${say(html`<b>${owner}</b> មានគណនីនៅទីនេះរួចហើយ។ សូមបញ្ចូលលេខសម្ងាត់របស់គណនីនោះម្ដង ដើម្បីបញ្ជាក់ថាជារបស់អ្នក។`, html`<b>${owner}</b> already has an account here. Enter its password once, to show that it is yours.`)}</p>`}
 <p class="note">${say("ប្រើលេខសម្ងាត់គេហទំព័រ មិនមែនលេខសម្ងាត់ MT5 ទេ។", "Use your website password, not your MT5 password.")}</p>
@@ -140,7 +146,7 @@ export const linkPage = (req: Request, back: string, owner: string, wrong: Probl
 
 /** The page behind the card on a phone, for each theme of the website. */
 const BARS = { light: "#e9f2fa", midnight: "#061827", emerald: "#0a1112" };
-// Desktop and tablet: two parts beside each other. Up to 760 px ("Style 03" of the owner): one column, the brand and the language above a
+// Desktop and tablet: two parts beside each other. Up to 760 px ("Style 03" of the owner): one column, an arrow back, the brand and the language above a
 // card of frosted glass, candles and a teal light behind it. The themes have the same sizes there; only colours and shadows differ.
 const CSS = `:root{--edge:color-mix(in srgb,var(--muted) 32%,var(--line));--back:var(--shell)}
 body{font:15px/1.5 "Inter Variable","Noto Sans Khmer Variable",system-ui,sans-serif;background:var(--back);color:var(--text);min-height:100dvh;margin:0;display:grid;padding:24px}
@@ -149,7 +155,7 @@ a{color:var(--focus);text-decoration:none}@media(hover:hover){a:hover{text-decor
 :is(a,button,input,summary){transition:background-color .18s,border-color .18s,color .18s,box-shadow .18s,scale .1s}:is(a,button,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}a:focus-visible{border-radius:6px}
 main{width:100%;max-width:980px;min-width:0;margin:auto;background:var(--panel)}
 .name{display:inline-flex;align-items:center;gap:12px;color:var(--dlow);font:700 22px/1.2 "Outfit","Inter Variable",sans-serif;letter-spacing:-.5px;white-space:nowrap}.name img{flex:none;width:44px;height:44px}.name span span{color:var(--financial)}
-.tools{display:flex;align-items:center;justify-content:flex-end;font-size:14px;font-weight:500}.back{display:inline-flex;align-items:center;min-height:40px}
+.tools{display:flex;align-items:center;justify-content:flex-end;font-size:14px;font-weight:500}.back{display:inline-flex;align-items:center;min-height:40px}.home{display:none}
 .lang{position:relative}summary{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer;list-style:none;user-select:none}summary::-webkit-details-marker{display:none}.down{width:16px;height:16px;transition:rotate .18s}[open] .down{rotate:180deg}
 .lang form{position:absolute;z-index:2;top:calc(100% + 4px);right:0;min-width:164px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #11182724,0 2px 6px #1118270f;animation:in .18s ease-out}
 .lang button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}.lang button:not([aria-current]) .tick{display:none}.tick{width:16px;height:16px;color:var(--focus)}@media(hover:hover){.lang button:hover,summary:hover{background:var(--soft)}}
@@ -182,18 +188,29 @@ aside{--dlow:#f8fafc;--financial:#2dd4bf;--focus:#8ab4ff;position:relative;paddi
 /* Register with Google's button has the most in it: in a low window its rows move closer, so that the whole form stays in view. */
 @media(min-width:761px) and (max-height:820px){.more .side{gap:6px;padding-block:14px 18px}.more .sign{margin-top:14px}.more .field{margin-top:11px}.more input{height:44px}.more .google{margin-top:12px}.more .gbox{margin-top:8px}}
 @media(min-width:761px) and (max-height:730px){.more .side{gap:2px;padding-block:8px 12px}.more .sign{margin-top:8px}.more .field{margin-top:8px}.more label{margin-bottom:3px}.more input{height:40px}.more .go{min-height:42px;margin-top:12px}.more .google{margin-top:8px}.more .gbox{margin-top:6px}.more .other{margin-top:4px}}
-@media(max-width:760px){:root{--back:${BARS.light};--panel:#fafcff;--soft:#edf3f9;--text:#10243b;--muted:#64748b;--line:#dbe5ee;--focus:#0052ff;--accent:#0052ff;--field:#f8fafc;--edge:#cbd8e5;--glass:#fafcffeb;--rim:#ffffff;--ring:#c4d6e4b3;--drop:#1a42662e;--glow:#00a3a81f;--candle:#007d8340}
-:root[data-theme=midnight]{--back:${BARS.midnight};--panel:#102c42;--soft:#1a3a52;--text:#fff;--muted:#b0c0cf;--line:#2b4a61;--focus:#00d9d0;--accent:#0052ff;--field:#061827;--edge:#46647d;--glass:#102c42e0;--rim:#ffffff14;--ring:#00d9d01f;--drop:#00060d99;--glow:#00d9d01a;--candle:#00d9d038}
-:root[data-theme=emerald]{--back:${BARS.emerald};--panel:#13201f;--soft:#1b2b2a;--text:#ecf7f4;--muted:#a3b9b6;--line:#294140;--focus:#4fe0b8;--accent:#2bd4a6;--field:#0a1112;--edge:#46635f;--glass:#13201fe0;--rim:#ffffff12;--ring:#2bd4a61f;--drop:#00060599;--glow:#2bd4a617;--candle:#2bd4a633}
+@media(max-width:760px){:root{--back:${BARS.light};--panel:#fafcff;--soft:#edf3f9;--text:#10243b;--muted:#64748b;--line:#dbe5ee;--focus:#0052ff;--accent:#0052ff;--field:#f8fafc;--edge:#cbd8e5;--glass:#fafcffeb;--rim:#ffffff;--ring:#c4d6e4b3;--drop:#1a42662e;--glow:#00a3a81f;--candle:#007d8340;--chip:color-mix(in srgb,var(--accent) 14%,var(--back))}
+:root[data-theme=midnight]{--back:${BARS.midnight};--panel:#102c42;--soft:#1a3a52;--text:#fff;--muted:#b0c0cf;--line:#2b4a61;--focus:#00d9d0;--accent:#0052ff;--field:#061827;--edge:#46647d;--glass:#102c42e0;--rim:#ffffff14;--ring:#00d9d01f;--drop:#00060d99;--glow:#00d9d01a;--candle:#00d9d038;--chip:var(--soft)}
+:root[data-theme=emerald]{--back:${BARS.emerald};--panel:#13201f;--soft:#1b2b2a;--text:#ecf7f4;--muted:#a3b9b6;--line:#294140;--focus:#4fe0b8;--accent:#2bd4a6;--field:#0a1112;--edge:#46635f;--glass:#13201fe0;--rim:#ffffff12;--ring:#2bd4a61f;--drop:#00060599;--glow:#2bd4a617;--candle:#2bd4a633;--chip:var(--soft)}
 body{position:relative;isolation:isolate;padding:0;background:radial-gradient(420px 300px at 92% 40px,var(--glow),transparent),radial-gradient(460px 340px at 4% 100%,var(--glow),transparent),var(--back)}
-body:before,body:after{content:"";position:absolute;z-index:-1;inset-inline:0;aspect-ratio:1488/1250;-webkit-mask:url(/art/auth-candles.svg) 0 0/100% 100%;mask:url(/art/auth-candles.svg) 0 0/100% 100%}body:before{top:0;background:linear-gradient(transparent 24px,var(--candle) 110px)}body:after{bottom:0;background:var(--candle)}
-main{display:grid;grid-template:"name lang" auto "back back" auto "room room" auto/1fr auto;align-content:start;align-items:center;max-width:472px;min-height:100dvh;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:none}aside,.side,.tools{display:contents}.pitch,.art{display:none}
-.name{grid-area:name;justify-self:start;min-height:44px;gap:10px}.name img{width:36px;height:36px}.lang{grid-area:lang;font-size:14px;font-weight:500}.lang button,summary{min-height:44px}.back{grid-area:back;justify-self:start;min-height:44px;font-size:14px;font-weight:500}.room{grid-area:room;max-width:none;margin:8px 0 0;padding:20px;border:1px solid var(--rim);border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -20px var(--drop);animation:in .18s ease-out}
+body:before,body:after{content:"";position:absolute;z-index:-1;inset-inline:0;max-height:100%;aspect-ratio:1488/1250;-webkit-mask:url(/art/auth-candles.svg) 0 0/100% 100%;mask:url(/art/auth-candles.svg) 0 0/100% 100%}body:before{top:0;background:linear-gradient(transparent 24px,var(--candle) 110px)}body:after{bottom:0;background:var(--candle)}
+/* The header keeps its place, the card stands in the middle of what is left of the visible screen. --gap is the least space above and below it: with
+   less room than the card needs, it starts right below the header and the page scrolls. Signing in then still fits a window of 664 px (an iPhone with
+   the bars of Safari) without scrolling. */
+main{--gap:8px;display:grid;grid-template:"home name lang" auto "room room room" 1fr/auto 1fr auto;row-gap:var(--gap);align-items:center;max-width:472px;min-height:100dvh;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(var(--gap) + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:none}aside,.side,.tools{display:contents}.pitch,.art,.back{display:none}
+/* The arrow: a circle of 36 px in a target of 44, its edge in line with the card, as far from the logo as the logo is from the name. */
+a.home{grid-area:home;display:grid;place-items:center;width:44px;height:44px;margin:0 6px 0 -4px;padding:4px;border-radius:50%;background:var(--chip) content-box;color:var(--text)}a.home:focus-visible{outline-offset:-2px}@media(hover:hover){a.home:hover{background-color:color-mix(in srgb,var(--focus) 12%,var(--chip))}}a.home:active{background-color:color-mix(in srgb,var(--focus) 20%,var(--chip));scale:.94}
+.name{grid-area:name;justify-self:start;min-height:44px;gap:10px}.name img{width:36px;height:36px}.lang{grid-area:lang;font-size:14px;font-weight:500}.lang button,summary{min-height:44px}.room{grid-area:room;max-width:none;margin:0;padding:20px;border:1px solid var(--rim);border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -20px var(--drop);animation:in .18s ease-out}
 h1{font-size:26px}body.km h1{font-size:24px}.note{text-wrap:balance}.sign{margin-top:18px}.field{margin-top:14px}label{margin-bottom:6px}input,.go{height:48px;font-size:16px}input{background:var(--field);scroll-margin:88px 0 112px}.forgot a{min-height:44px}.go{box-shadow:0 10px 22px -12px var(--accent)}.other{margin-top:10px}.other a{padding-block:12px}.other+.other{margin-top:0}.room>:last-child{margin-bottom:-8px}
+/* Create an account: the card stands 24 to 32 px below the header on ordinary phones, less on low ones, and never closer to the end of the page than that.
+   svh is the height with the bars of the browser in view, so nothing moves when they slide away. The page is never centred: it scrolls from the top. */
+.new{--gap:24px;padding-bottom:calc(max(24px,var(--gap)) + env(safe-area-inset-bottom))}.new .room{align-self:start}@supports(height:1svh){.new{--gap:clamp(16px,3.7svh,32px)}}
 /* What the browser fills in by itself keeps the colours of the theme. */
 input:autofill,input:autofill:hover{-webkit-text-fill-color:var(--text);caret-color:var(--text);box-shadow:inset 0 0 0 48px var(--field)}input:autofill:focus{box-shadow:inset 0 0 0 48px var(--field),0 0 0 3px color-mix(in srgb,var(--focus) 18%,transparent)}}
 @media(max-width:760px) and (prefers-contrast:more){:root,:root[data-theme]{--edge:var(--muted);--glass:var(--panel);--candle:transparent}}
-@media(max-width:345px){body.km h1{font-size:21px}.name{font-size:20px;gap:8px}.name img{width:32px;height:32px}summary{gap:5px;padding:0 4px}}
+/* Arrow, brand and language in one row: with less room the language moves together first, then the brand gets smaller, last the globe goes. */
+@media(max-width:381px){summary{gap:4px;padding:0 0 0 4px}.globe{width:16px;height:16px}}
+@media(max-width:359px){.name{font-size:20px;gap:8px}.name img{width:32px;height:32px}a.home{margin-right:4px}}
+@media(max-width:345px){body.km h1{font-size:21px}}@media(max-width:339px){.globe{display:none}}
 @media(pointer:coarse){input{font-size:16px}}`;
 
 const GOOGLE_SCRIPT = "https://accounts.google.com/gsi/client";

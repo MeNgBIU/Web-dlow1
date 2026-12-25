@@ -11,12 +11,33 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Sign-in card in the middle on phones (2026-12-25 23:20, committed, not on 3010)
+
+1. Done: centring, tests, pictures before and after (`AUTH_REDESIGN_REPORT.md`, "Phones: the sign-in card in the middle").
+2. **Owner:** the register card on tall phones: 32 px below the header (now) or in the middle like sign-in (`docs/screenshots/auth-centering/register-430-choice.jpg`).
+3. **Owner:** decide about 3010 (together with the space below). Build it from the commit, not from the folder, as long as the folder has other open work. Afterwards look at it on the iPhone, also with the keyboard open.
+
+## Space around Create an account on phones (2026-12-25 23:15, committed, not on 3010)
+
+1. Done: spacing, tests, pictures before and after (`AUTH_REDESIGN_REPORT.md`, "Phones: the space around Create an account").
+2. **Owner:** look at `docs/screenshots/auth-spacing/`; the approved picture did not arrive with the brief.
+3. **Owner:** decide about 3010, together with the card above.
+4. Done: the sign-in page (above).
+
+## Arrow in the phone header of sign-in and register (2026-12-25 22:17, on 3010 since 22:24, committed)
+
+1. Done: arrow, tests, pictures before and after (`AUTH_REDESIGN_REPORT.md`, "Phones: the arrow in the header").
+2. **Owner:** look at `docs/screenshots/auth-header/`; the reference picture did not arrive with the brief.
+3. Done 22:24: on 3010 (owner asked). Looks of the arrow on the owner's iPhone: right (owner, 2026-12-25 22:30). Browser used, keyboard, saved password and signing in on the phone: not reported, NOT TESTED. The iPad: NOT TESTED.
+4. **Owner:** try the iPad.
+
 ## Sign-in and register on phones, "Style 03" (2026-12-25, on 3010 since 21:48, committed, not pushed)
 
 1. Done: light and dark design, Google's white button below the main button, tests, pictures (`AUTH_REDESIGN_REPORT.md`, "Phones").
 2. **Owner:** compare the pictures in `docs/screenshots/auth-phone/` with the approved reference; it did not arrive with the brief.
 3. Done 21:48: on 3010, then committed on its own (owner asked). **Owner:** decide about a push.
-4. **Owner:** try both pages on the iPhone and the iPad in Safari, with the keyboard and the password manager.
+4. Looks of the phone design of 21:48 (before the arrow) on the owner's iPhone: "They look right" (owner, about 21:55, reported by the session "Running 3010"). Browser used, keyboard, saved password and signing in on the phone: not reported, NOT TESTED.
+   **Owner:** still to try: the iPad, the keyboard, the password manager and signing in.
 5. **Owner:** keep the faint border of the fields (1.4 to 1 in light), or a darker one of at least 3 to 1.
 6. Found, not started: the website itself shows one light picture before a dark theme when it is loaded (`App.tsx` starts with "light").
 

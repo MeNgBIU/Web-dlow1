@@ -3,6 +3,55 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-25 23:25: Arrow, sign-in card and space around Create an account committed, branch pushed (owner asked)
+
+- One commit for the three parts below (22:17, 23:15, 23:20), because they are the same lines of `lib/server/authPages.ts`. The branch `ict-liquidity-fvg` goes to GitHub with it, so "not pushed" in older lines about this branch is out of date.
+- Tested without other open work, on a copy of `fd624a2` plus the two program files (SIMULATED): tsc, build PASS; unit 288/288, auth-ui 17/17, google-ui 9/9, google 16/16, ui 29/29, api 50/50, account-ui 20/20, mt5 29 + 27. The numbers 294 and 58 below were counted with other open work in the copy.
+- On 3010 is only the arrow. The two others wait for the owner.
+
+## 2026-12-25 23:20: Sign-in card in the middle on phones (owner's brief, "Start implementation now")
+
+**Not on 3010. Committed (above).** On top of the arrow and the space around Create an account. What, why, numbers and all results: `AUTH_REDESIGN_REPORT.md`, "Phones: the sign-in card in the middle".
+- Up to 760 px the sign-in card stands in the middle between header and bottom of the visible screen; with little room it starts below the header and the page scrolls. Register page: numbers of 23:15 kept. Desktop and tablet: 96 of 96 pictures identical.
+- Files: `lib/server/authPages.ts` (CSS of the phone block only), `tests/auth-ui.test.mjs` (one new test, one changed line), `docs/screenshots/auth-centering/`, notes. Accounts, Google, sessions, database, API and MT5: no line changed.
+- Tests on a copy (SIMULATED): tsc, build PASS; unit 294/294, auth-ui 17/17 (one new), google-ui 9/9, google 16/16 (see the note), ui 29/29, api 58/58, account-ui 20/20, mt5 29 + 27. Note: `test:google` lost one connection (`ECONNRESET`) in its first run beside three other suites; alone it passed twice. In the folder: tsc PASS, unit 294/294. NOT RUN: accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market.
+- NOT TESTED: Safari, physical phones, a real phone keyboard. The mockup named in the brief did not arrive.
+- **Open, owner:** the register card on tall phones, 32 px below the header (now) or in the middle like sign-in (`docs/screenshots/auth-centering/register-430-choice.jpg`).
+- For 3010: build from the commit, not from the folder, as long as the folder has other open work.
+- Codex review prompt: review the centring of the sign-in card (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones: the sign-in card in the middle". Look for: a phone window where the card is under the header, the spaces differ although there is room,
+  or the end of the page cannot be reached; a jump of the card while the bars of the browser come and go; any change on the register page's 24 to 32 px or from 761 px. Report findings with file and line; do not edit.
+
+## 2026-12-25 23:15: Space around Create an account on phones (owner's brief, "Start implementation now")
+
+**Not on 3010. Committed (above).** On top of the arrow below. What, why, numbers and all results: `AUTH_REDESIGN_REPORT.md`, "Phones: the space around Create an account".
+- Register page up to 760 px: 24 to 32 px between header and card on ordinary phones (before: 8), less on low windows, at least as much below the card. Sign-in page, desktop and tablet: 144 of 144 pictures identical.
+- Files: `lib/server/authPages.ts` (a class on `main`, one CSS rule), `tests/auth-ui.test.mjs` (one new test, one changed line), `docs/screenshots/auth-spacing/`, notes. Accounts, Google, API, database and MT5: no line changed.
+- Tests on a copy (SIMULATED): build, tsc PASS; unit 294/294, auth-ui 16/16, google-ui 9/9, google 16/16, ui 29/29, api 58/58, account-ui 20/20, mt5 29 + 27. In the folder: tsc PASS, unit 294/294. NOT RUN: accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market.
+- NOT TESTED: Safari, physical phones, a real phone keyboard. The approved picture named in the brief did not arrive.
+- The **sign-in** card is in the middle since 23:20 (above). That rule leaves out `main.new`, or the register card would leave its 24 to 32 px (at 430 x 932 it would stand about 95 px below the header).
+- Codex review prompt: review the space around the card of the register page (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones: the space around Create an account". Look for: a phone size where the space is outside 24 to 32 px or the end of the page cannot be reached; any change on the sign-in page, on "Connect your Google account" or from 761 px.
+
+## 2026-12-25 22:24: The arrow in the phone header is on 3010 (owner asked)
+
+- Build `Mwf_aNsfuvc1MNuYrYt_Y`, made outside the folder from the files of the folder, market data port 3020; `test:auth-ui` 15/15 on exactly this build. Browser files of all other pages are those of the build before.
+- Only 3010 restarted (away 6.7 s), 3020 kept running (same process), no MT5 session was open. Backup `backups/angkor-backup-2026-12-25_222405-732` checked, undamaged; counts of the 30 tables unchanged, database 10, PILOT.
+- Seen on 3010 as a guest, no form was sent: 72 pictures of both pages (320 to 1440 px, both languages, three themes) equal the tested build. Two of them first differed by at most 2 of 255 from the older reference pictures; against fresh pictures of the tested build they are equal too.
+  Google's real button below the main button in four views; the arrow by touch goes to the page the person came from; nine other pages without an error; chart with candles; the private phone address answers with the arrow in the page (200).
+- Way back: stop the 3010 window, put `backups/build-before-header-arrow-cXOo3III50-nDVqVWI47u` in place of `.next` (its `sharp` link already leads to this folder), run the task "Dlowfinancial pilot". The data needs no change. NOT TESTED.
+- Against the rule in `CLAUDE.md`: the test copies of 22:17 were built for port 3020, not `ATC_MARKET_PORT=3121`, so their pages could have read from the real price server. No sign of harm: same process, health ok. Next time build test copies with 3121.
+- NOT TESTED: signing in or registering on 3010 with this build, Safari, physical phones and tablets.
+
+## 2026-12-25 22:17: Arrow in the phone header of the sign-in and register pages (owner's brief, "Start implementation now")
+
+**On 3010 since 22:24 (above), committed (above).** On top of `fd624a2`. What, why, sizes and all results: `AUTH_REDESIGN_REPORT.md`, "Phones: the arrow in the header".
+- Up to 760 px the line "Back to the website" is replaced by a round arrow before the logo; same destination. The form begins 44 px higher. Desktop and tablet: 96 of 96 pictures identical. Accounts, sessions, words, script of the page and database: no line changed.
+- Files: `lib/server/authPages.ts`, `tests/auth-ui.test.mjs`, `docs/screenshots/auth-header/`, notes.
+- Tests on a copy (SIMULATED, FIXTURE): build, tsc PASS; unit 288/288, auth-ui 15/15, google-ui 9/9, google 16/16, ui 29/29, api 50/50, account-ui 20/20, mt5 29 + 27. NOT RUN: accounts-ui, pnl-ui, brokers-ui, academy-ui, market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market.
+- NOT TESTED: Safari, physical phones and tablets, a screen reader. The reference picture named in the brief did not arrive.
+- For a copy of the project: leave out only the top folder `data`; some packages in `node_modules` have a folder of that name too, and the build stops without it.
+- Codex review prompt: review the arrow in the phone header (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones: the arrow in the header". Look for: a width up to 760 px where arrow, name and language touch or wrap; a width where both ways back or none are displayed;
+  a destination that differs from the link before or can leave this website; anything from 761 px that changed.
+
 ## 2026-12-25 21:48: The phone design is on 3010 (owner asked: "Put it on 3010")
 
 - Committed afterwards, when the owner asked for it: the button language `df2bf80`, then the phone design on its own, with this entry. Not pushed. In the folder after both: tsc PASS, unit 288/288.

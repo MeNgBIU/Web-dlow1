@@ -283,22 +283,177 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
     await p.close();
   });
 
+  test("a phone's header: arrow, logo, name and language in one row at every width from 320 to 440, in both languages", async () => {
+    const ROW = `(() => {
+      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, m: (r.top + r.bottom) / 2, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+      const home = box(".home"), arrow = box(".home svg"), logo = box(".name img"), name = box(".name > span"), lang = box(".lang summary"), room = box(".room"), css = getComputedStyle(document.querySelector(".home"));
+      const bad = [], check = (ok, what) => ok || bad.push(what);
+      check(home.w === 44 && home.h === 44 && css.padding === "4px" && css.backgroundClip === "content-box" && css.borderRadius === "50%", "a circle of 36 in a target of 44");
+      check(arrow.w >= 18 && arrow.w <= 20 && Math.abs((arrow.l + arrow.r - home.l - home.r) / 2) < 0.6, "the arrow, 18 to 20, in the middle");
+      check([home, arrow, logo, name, lang].every((b) => Math.abs(b.m - home.m) < 0.6), "one row");
+      check(Math.abs(home.l + 4 - room.l) < 0.1 && Math.abs(lang.r - room.r) < 0.1, "from one edge of the form to the other");
+      const gaps = [logo.l - (home.r - 4), name.l - logo.r];
+      check(Math.abs(gaps[0] - gaps[1]) < 0.1 && gaps[0] >= 8, "the same space on both sides of the logo: " + gaps);
+      check(lang.l - name.r >= 8, "name and language apart: " + (lang.l - name.r));
+      check(lang.h === 44, "the language is 44 high");
+      const over = room.t - home.b;
+      check(location.pathname === "/account/register" ? over >= 24 && over <= 32 : over >= 8, "the space between the header and the form: " + over);
+      check(document.documentElement.scrollWidth <= innerWidth, "the page moves sideways");
+      const hit = document.elementFromPoint(home.r - 1, home.m), first = document.elementFromPoint(logo.l + 1, logo.m);
+      check(!!hit.closest(".home") && !!first.closest(".name"), "nothing lies on top of another");
+      return bad;
+    })()`;
+    const bad = [];
+    await Promise.all(["login", "register"].flatMap((view) => ["en", "km"].map(async (lang) => {
+      const p = await visit("/account/" + view, { lang, width: 390, height: 844 });
+      await p.still(".room"); // the form comes in from 4 px above its place
+      for (let w = 320; w <= 440; w++) {
+        await p.size(w, 844);
+        await p.until(`innerWidth === ${w}`);
+        for (const what of await p.ev(ROW)) bad.push([view, lang, w, what].join(" "));
+      }
+      await p.close();
+    })));
+    assert.deepEqual(bad, []);
+  });
+
+  test("create an account on a phone: 24 to 32 px between header and card, never less below it, the header and the card as they were", async () => {
+    const SEEN = `(() => {
+      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+      scrollTo(0, 0);
+      const home = box(".home"), room = box(".room"), D = document.documentElement, side = D.scrollWidth - innerWidth;
+      scrollTo(0, 1e6);
+      const under = innerHeight - box(".room").b, link = box(".other a");
+      scrollTo(0, 0);
+      return { top: home.t, over: room.t - home.b, under, side, l: room.l, w: room.w, end: link.b <= innerHeight, name: box(".name").t, field: box("#name").w,
+        sizes: [...document.querySelectorAll(".field input, .go")].map((e) => e.offsetHeight).join() };
+    })()`;
+    const bad = [];
+    const check = (ok, what) => ok || bad.push(what);
+    await Promise.all(["en", "km"].flatMap((lang) => ["light", "midnight"].map(async (theme) => {
+      const p = await visit("/account/register", { lang, theme, width: 390, height: 844 });
+      await p.still(".room");
+      // The phones of the brief, what Safari leaves of them with its bars in view (about), and three phones on their side.
+      for (const [w, h, least, most] of [[320, 568, 20, 24], [375, 667, 24, 32], [390, 844, 24, 32], [393, 852, 24, 32], [430, 932, 24, 32], [440, 956, 24, 32], [375, 553, 20, 24], [390, 664, 24, 32], [430, 746, 24, 32], [568, 320, 16, 16], [667, 375, 16, 16], [740, 360, 16, 16]]) {
+        await p.size(w, h);
+        await p.until(`innerWidth === ${w} && innerHeight === ${h}`);
+        const v = await p.ev(SEEN), at = [lang, theme, w + "x" + h].join(" ");
+        check(v.over >= least && v.over <= most, at + ": over the card " + v.over);
+        check(v.under >= Math.max(24, v.over) - 1, at + ": below the card " + v.under); // a page scrolls by whole pixels
+        check(v.top === 12 && v.name === 12, at + ": the header stays where it is, was " + v.top);
+        check(v.w === Math.min(w - 32, 440) && Math.abs(v.l - (w - v.w) / 2) < 0.6 && v.field === v.w - 42, at + ": the card is as wide as before, was " + v.w);
+        check(v.sizes === "48,48,48,48,48", at + ": fields and button 48 high, was " + v.sizes);
+        check(v.side <= 0 && v.end, at + ": nothing sideways, and the end can be reached");
+        if ([390, 430].includes(w) && h > 800) await shot(p, ["spacing", w, lang, theme].join("-"));
+      }
+      // A screen with a notch and the line at the bottom: both come on top of the space.
+      await p.size(430, 932);
+      await p.s("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34, left: 0, right: 0 } });
+      await p.until(`document.querySelector(".home").getBoundingClientRect().top === 59`);
+      const v = await p.ev(SEEN);
+      check(v.over === 32 && v.under >= 32 + 34 - 1, [lang, theme].join(" ") + ": with a notch " + JSON.stringify(v));
+      assert.deepEqual(p.errors, []);
+      await p.close();
+    })));
+    assert.deepEqual(bad, []);
+  });
+
+  test("the sign-in card of a phone stands in the middle of the space below the header; without that space it starts there and the page scrolls", async () => {
+    // --gap is the least space above and below the card, `safe` the part of the screen that belongs to the phone (its home bar).
+    const SPACE = `(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect(), main = document.querySelector("main"), css = getComputedStyle(main), head = box(".home"), card = box(".room"), last = [...document.querySelectorAll(".other a")].at(-1).getBoundingClientRect();
+      return { gap: parseFloat(css.rowGap), safe: parseFloat(css.paddingBottom) - parseFloat(css.rowGap), top: head.top + scrollY, head: head.bottom + scrollY, card: card.top + scrollY, end: card.bottom + scrollY, last: last.bottom + scrollY, w: card.width, tall: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight };
+    })()`;
+    const bad = [];
+    const look = async (p, at, { top = 12, safe = 0 } = {}) => {
+      await p.still(".room");
+      const v = await p.ev(SPACE), check = (ok, what) => ok || bad.push(at + ": " + what + " " + JSON.stringify(v)), w = await p.ev("innerWidth");
+      const above = v.card - v.head, below = v.tall - safe - v.end;
+      check(v.top === top && Math.abs(v.safe - safe) < 0.1, "the header keeps its place");
+      check(v.wide <= w && Math.abs(v.w - Math.min(440, w - 32)) < 0.1, "the card keeps its width, nothing moves sideways");
+      check(Math.abs(above - below) <= 1.1, "the same space above and below");
+      check(v.end - v.card + 2 * v.gap + v.head + safe <= v.h ? v.tall <= v.h : Math.abs(above - v.gap) < 0.6, "in the middle, or right below the header");
+      check(v.last < v.end && v.end <= v.tall, "the end of the card can be reached");
+      return { ...v, above };
+    };
+    await Promise.all(["login"].flatMap((view) => [["en", "light"], ["km", "midnight"], ["en", "emerald"]].map(async ([lang, theme]) => {
+      const p = await visit("/account/" + view, { lang, theme, width: 390, height: 844 });
+      await p.ev("document.activeElement.blur()");
+      const seen = {};
+      for (const [w, h] of [[320, 568], [360, 740], [375, 667], [390, 664], [390, 844], [393, 852], [430, 740], [430, 932], [440, 956], [667, 375]]) {
+        await p.size(w, h);
+        await p.until(`innerWidth === ${w} && innerHeight === ${h}`);
+        const at = [view, lang, w + "x" + h].join(" ");
+        seen[w + "x" + h] = await look(p, at);
+        if ([[320, 568], [375, 667], [390, 844], [393, 852], [430, 932]].some(([a, b]) => a === w && b === h)) await shot(p, "space-" + [view, lang, w].join("-"));
+      }
+      if (seen["430x932"].above <= seen["390x844"].above || seen["320x568"].above !== 8 || seen["390x664"].tall > 664) bad.push(view + " " + lang + ": more room, more space; little room, the content first");
+      // Every message at once: the card grows, and stays clear of the header.
+      await p.size(390, 844);
+      await p.until("innerHeight === 844");
+      await p.ev(`document.querySelector(".go").click()`);
+      await look(p, view + " " + lang + " with messages");
+      // A phone with a notch and a home bar.
+      await p.ev("document.activeElement.blur(); scrollTo(0, 0)");
+      await p.s("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34 } });
+      await p.until(`getComputedStyle(document.querySelector("main")).paddingTop === "59px"`);
+      await look(p, view + " " + lang + " with a notch", { top: 59, safe: 34 });
+      if (p.errors.length) bad.push(p.errors);
+      await p.close();
+    })));
+    assert.deepEqual(bad, []);
+  });
+
+  test("the arrow of a phone goes to the website's page the person came from, by touch and by keyboard, not to the page before", async () => {
+    for (const [view, lang, to, page, label] of [["login", "en", "/account/login?return_to=%2F%23brokers", "/#brokers", "Back to the website"], ["register", "km", "/account/register", "/", "ត្រឡប់ទៅគេហទំព័រ"]]) {
+      const p = await visit(to, { lang, width: 390, height: 844 });
+      await p.s("Emulation.setTouchEmulationEnabled", { enabled: true });
+      const home = `document.querySelector(".home")`;
+      assert.deepEqual(await p.ev(`[${home}.getAttribute("href"), ${home}.innerText.trim(), ${home}.querySelector("svg").getAttribute("aria-hidden")]`), [page, label, "true"]);
+      const { nodes } = await p.s("Accessibility.getFullAXTree");
+      assert.deepEqual(nodes.filter((n) => n.role?.value === "link" && n.name?.value === label).length, 1, "a screen reader finds it once");
+      // First with Tab, before the brand and the language; then with a finger, at the edge of the target, outside of the circle.
+      await p.ev("document.activeElement.blur()");
+      const order = [];
+      for (let i = 0; i < 3; i++) { await p.key("Tab"); order.push(await p.ev("document.activeElement.className || document.activeElement.tagName")); }
+      assert.deepEqual(order, ["home", "name", "SUMMARY"]);
+      await p.ev(`${home}.focus()`);
+      assert.equal(await p.ev(`getComputedStyle(${home}).outlineStyle`), "solid", "the keyboard sees where it is");
+      // Another page of the website lies before this one in the browser, and must not be where the arrow goes.
+      await p.open("/account/forgot");
+      await p.open(to);
+      const at = await p.ev(`(() => { const r = ${home}.getBoundingClientRect(); return { x: r.left + 2, y: r.top + r.height / 2 }; })()`);
+      const pages = await p.ev("history.length");
+      await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await p.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await p.until(`location.pathname + location.hash === ${JSON.stringify(page)} && !!document.querySelector(".app .content")`);
+      assert.ok((await p.ev("history.length")) > pages, "a new page, not a step back");
+      await p.open(to);
+      await p.ev(`${home}.focus()`);
+      await p.key("Enter");
+      await p.until(`location.pathname + location.hash === ${JSON.stringify(page)} && !!document.querySelector(".app .content")`);
+      assert.deepEqual(p.errors, []);
+      await p.close();
+    }
+  });
+
   test("only the page's own script may run, and the other account pages have none", async () => {
     const rule = async (url) => (await fetch(BASE + url)).headers.get("content-security-policy");
     for (const url of ["/account/login", "/account/register"]) assert.match(await rule(url), /^default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; img-src 'self';.*form-action 'self';.*frame-ancestors 'none'$/);
     for (const url of ["/account/forgot", "/account/reset?token=x", "/admin/login", "/signin-with-chatgpt?code=1"]) assert.doesNotMatch(await rule(url), /script-src|unsafe-eval/);
     const r = await fetch(BASE + "/account/login?return_to=" + encodeURIComponent("/\t/evil.example"));
-    assert.match(await r.text(), /class="back" href="\/"/, "the link back cannot leave this website");
+    const text = await r.text();
+    for (const name of ["back", "home"]) assert.match(text, RegExp(`class="${name}" href="/"`), "the way back cannot leave this website");
     assert.equal(r.headers.get("cache-control"), "no-store");
   });
 
   test("the design: 44 to 56, all in view on a desktop, one column on phones, nothing cut off, in both languages and all themes", async () => {
     const LOOK = `(() => {
-      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+      const box = (s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return { there: !!e.getClientRects().length, l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
       const size = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
       const seen = [...document.querySelectorAll("main *")].filter((e) => e.getClientRects().length && !e.closest(".sr, .art, svg, .lang form"));
       const m = box("main"), room = box(".room"), tools = box(".lang summary");
-      return { page: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight, main: m, room, name: box(".name"), tools, back: box(".back"), go: box(".go"),
+      return { page: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight, main: m, room, name: box(".name"), tools, back: box(".back"), home: box(".home"), go: box(".go"),
         art: !!document.querySelector(".art").getClientRects().length, aside: document.querySelector("aside").getBoundingClientRect().width / m.w,
         sizes: { brand: size(".name"), h1: size("h1"), lead: size(".lead"), label: size("label"), input: size("input"), go: size(".go"), help: document.querySelector("small") ? size("small") : 13 },
         cut: seen.filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || (e.matches("h1, p, label, a, button, summary, .lead") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"); }).map((e) => e.tagName + "." + e.className),
@@ -318,13 +473,14 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
           check(v.page <= 0, at + ": the page moves sideways");
           check(!v.cut.length, at + ": cut off " + v.cut);
           check(v.room.t >= v.tools.b - 1 && v.room.t >= v.back.b - 1, at + ": the heading touches the row above it");
+          check(v.home.there === w <= 760 && v.back.there === w > 760, at + ": one way back, the arrow on phones and the words on wider screens");
           if (w > 760) {
             check(Math.abs(v.aside - 0.44) < 0.005 && v.art, at + ": 44 to 56, was " + v.aside);
             check(v.tall <= 0 && v.main.t >= 0 && v.main.b <= h, at + ": the whole form is in view, was " + v.main.t + " to " + v.main.b);
             check(Math.abs((v.main.t + v.main.b) / 2 - h / 2) < 2, at + ": in the middle");
           } else {
             check(!v.art, at + ": no artwork");
-            check(v.name.b < v.room.t && v.name.r < v.tools.l, at + ": the brand stands above the form, clear of the language");
+            check(v.name.b < v.room.t && v.home.r <= v.name.l && v.name.r + 8 <= v.tools.l, at + ": arrow, brand and language beside each other above the form");
             check(s.input === 16 && s.go === 16 && s.label === 14 && s.brand >= 20 && s.brand <= 22 && s.help >= 12 && s.help <= 13 && s.h1 <= 26 && s.h1 >= (w < 346 ? 21 : 24), at + ": sizes " + JSON.stringify(s)); // under 16 an iPhone would zoom into the fields
             check(v.room.l >= 16 && v.room.r <= w - 16 && v.go.h === 48, at + ": the card keeps clear of the edges, and the button is 48 high");
             check(!v.small.length, at + ": too small for a thumb: " + v.small);
@@ -345,10 +501,10 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       const css = (s, k, part) => getComputedStyle(document.querySelector(s), part)[k];
       const places = [...document.querySelectorAll("main *")].filter((e) => e.getClientRects().length && !e.closest("svg")).map((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.tagName, r.x, r.y, r.width, r.height, s.fontSize, s.fontWeight, s.borderRadius].join(" "); });
       return { places, theme: document.documentElement.dataset.theme, scheme: css("html", "colorScheme"), bar: document.querySelector('meta[name="theme-color"]').content,
-        colors: { page: css("body", "backgroundColor"), text: css("h1", "color"), note: css(".note", "color"), field: css("#email", "backgroundColor"), edge: css("#email", "borderTopColor"), go: css(".go", "backgroundColor"), link: css(".other a", "color"), brand: css(".name span span", "color") } };
+        colors: { page: css("body", "backgroundColor"), text: css("h1", "color"), note: css(".note", "color"), field: css("#email", "backgroundColor"), edge: css("#email", "borderTopColor"), go: css(".go", "backgroundColor"), link: css(".other a", "color"), brand: css(".name span span", "color"), arrow: css(".home", "color"), circle: css(".home", "backgroundColor") } };
     })()`;
-    const LIGHT = { page: "rgb(233, 242, 250)", text: "rgb(16, 36, 59)", note: "rgb(100, 116, 139)", field: "rgb(248, 250, 252)", edge: "rgb(203, 216, 229)", go: "rgb(0, 82, 255)", link: "rgb(0, 82, 255)", brand: "rgb(0, 135, 127)" };
-    const DARK = { page: "rgb(6, 24, 39)", text: "rgb(255, 255, 255)", note: "rgb(176, 192, 207)", field: "rgb(6, 24, 39)", edge: "rgb(70, 100, 125)", go: "rgb(0, 82, 255)", link: "rgb(0, 217, 208)", brand: "rgb(45, 212, 191)" };
+    const LIGHT = { page: "rgb(233, 242, 250)", text: "rgb(16, 36, 59)", note: "rgb(100, 116, 139)", field: "rgb(248, 250, 252)", edge: "rgb(203, 216, 229)", go: "rgb(0, 82, 255)", link: "rgb(0, 82, 255)", brand: "rgb(0, 135, 127)", arrow: "rgb(16, 36, 59)", circle: "color(srgb 0.785804 0.861176 0.983137)" };
+    const DARK = { page: "rgb(6, 24, 39)", text: "rgb(255, 255, 255)", note: "rgb(176, 192, 207)", field: "rgb(6, 24, 39)", edge: "rgb(70, 100, 125)", go: "rgb(0, 82, 255)", link: "rgb(0, 217, 208)", brand: "rgb(45, 212, 191)", arrow: "rgb(255, 255, 255)", circle: "rgb(26, 58, 82)" };
     for (const view of ["login", "register"]) {
       const seen = {};
       for (const theme of ["light", "midnight", "emerald"]) {
