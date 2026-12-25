@@ -1,4 +1,5 @@
-// Draws public/art/auth-chart.svg, the picture on the sign-in and register pages. Run: node tools/auth-art.mjs
+// Draws public/art/auth-chart.svg, the picture on the sign-in and register pages, and public/art/auth-candles.svg, the same candles without
+// colour: on phones they are a mask, so each theme gives them its own. Run: node tools/auth-art.mjs
 // Traced from the owner's reference picture (2026-12-23). Decoration only: no prices, no names, no figures.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -48,3 +49,5 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1488 1452" fil
 </svg>
 `;
 writeFileSync(path.join(import.meta.dirname, "../public/art/auth-chart.svg"), svg);
+const mask = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1488 1250" fill="none">${CANDLES.map(candle).join("").replaceAll("/>", ' fill="#000"/>')}<path d="${MAIN}" stroke="#000" stroke-width="6" opacity=".7"/></svg>\n`;
+writeFileSync(path.join(import.meta.dirname, "../public/art/auth-candles.svg"), mask);

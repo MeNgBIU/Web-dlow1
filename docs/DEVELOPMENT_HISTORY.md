@@ -72,3 +72,4 @@ handover log and file dates.
 | 2026-12-23 03:21 | Any number of each indicator on a chart, each with its own settings, look, pane and name; one list for all kinds, older records are taken over; on 3010 since 08:13; committed 2026-12-25 |
 | 2026-12-23 11:15 | Sign-in and register pages after the owner's reference picture; password typed twice; a fault in the way back after sign-in closed; on 3010 since 11:16; not committed |
 | 2026-12-25 20:25 | Sign in with Google on the sign-in and register pages (official button, popup); existing accounts are connected only after their password, administrators never; migration 10; tested on a copy with a simulated Google; committed `ad080d4`, on 3010 since 20:45 |
+| 2026-12-25 21:25 | Phone design "Style 03" of the sign-in and register pages: glass card, candles, light and dark after the website's theme, Google's button white; desktop as before; tested on a copy; on 3010 since 21:48; committed |

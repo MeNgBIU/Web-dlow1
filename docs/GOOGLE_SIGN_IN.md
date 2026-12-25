@@ -3,6 +3,8 @@
 The button "Continue with Google" on `/account/login` and `/account/register`, with the official Google Identity Services in a popup window. It leads to the same accounts, sessions and roles as an email and a password.
 **State: built and tested on a copy with a SIMULATED Google. On 3010 since 2026-12-25 20:45 (owner asked), committed `ad080d4`, not pushed. A sign-in with a real Google account: PENDING (owner).**
 
+Since the phone design of 2026-12-25 (`AUTH_REDESIGN_REPORT.md`, "Phones"; on 3010 since 21:48) the button is white in every theme (`theme: "outline"`).
+
 ## What a person sees
 
 | Who | What happens |

@@ -60,7 +60,8 @@ form.row{display:inline}form.row button{min-height:36px;margin:0;padding:4px 12p
 export const brandLink = (size: number) =>
   html`<a class="name" href="/"><img src="${LOGO}" alt="" width="${size}" height="${size}"><span translate="no">${BRAND_PARTS[0]}<span>${BRAND_PARTS[1]}</span></span></a>`;
 
-type Options = { status?: number; refresh?: number; cookies?: string[]; script?: string; google?: boolean };
+/** `bars`: the page paints up to the edges of a phone's screen, and the bar of the browser gets this colour, for each theme. */
+type Options = { status?: number; refresh?: number; cookies?: string[]; script?: string; google?: boolean; bars?: Record<string, string> };
 /** What the button "Continue with Google" needs, in the words of Google's own list (docs/GOOGLE_SIGN_IN.md): its script, its frame, its
  *  requests and its style sheet, each only below accounts.google.com/gsi, and the logo that its script has as data. */
 const GSI = "https://accounts.google.com/gsi/";
@@ -68,7 +69,8 @@ const GSI = "https://accounts.google.com/gsi/";
 export async function respond(title: string, inside: (lang: "km" | "en") => Raw, css: string, options: Options = {}) {
   const kept = await cookies(); // the choices made on the website itself
   const lang = kept.get("atc_lang")?.value === "en" ? "en" : "km";
-  const theme = THEMES[kept.get("atc_theme")?.value || ""] || LIGHT;
+  const chosen = kept.get("atc_theme")?.value || "";
+  const theme = Object.hasOwn(THEMES, chosen) ? chosen : "light";
   const g = options.google && options.script;
   const headers = new Headers({
     "Content-Type": "text/html; charset=utf-8",
@@ -80,8 +82,8 @@ export async function respond(title: string, inside: (lang: "km" | "en") => Raw,
   });
   if (g) headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups"); // the window of Google may answer this page, nobody else's may reach it
   for (const c of options.cookies || []) headers.append("Set-Cookie", c);
-  const doc = html`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-${options.refresh ? html`<meta http-equiv="refresh" content="${options.refresh}">` : null}<title>${title} · ${BRAND}</title><link rel="icon" type="image/png" sizes="32x32" href="${ICONS.small}"><link rel="icon" type="image/png" sizes="192x192" href="${ICONS.large}"><link rel="apple-touch-icon" href="${ICONS.apple}"><style>:root{${new Raw(theme)}}${new Raw(BASE + css)}</style></head>
+  const doc = html`<!DOCTYPE html><html lang="${lang}" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1${options.bars && ",viewport-fit=cover"}">${options.bars && html`<meta name="theme-color" media="(max-width:760px)" content="${options.bars[theme]}">`}
+${options.refresh ? html`<meta http-equiv="refresh" content="${options.refresh}">` : null}<title>${title} · ${BRAND}</title><link rel="icon" type="image/png" sizes="32x32" href="${ICONS.small}"><link rel="icon" type="image/png" sizes="192x192" href="${ICONS.large}"><link rel="apple-touch-icon" href="${ICONS.apple}"><style>:root{${new Raw(THEMES[theme])}}${new Raw(BASE + css)}</style></head>
 <body class="${lang}">${inside(lang)}${options.script && html`<script>${new Raw(options.script)}</script>`}</body></html>`;
   return new Response(doc.text, { status: options.status || 200, headers });
 }

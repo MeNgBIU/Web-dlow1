@@ -278,7 +278,7 @@ describe("Continue with Google", { skip, concurrency: 4 }, () => {
         const [view, lang, theme] = job;
         const p = await visit("/account/" + view, { lang, theme });
         await p.until(`!!document.querySelector(".stand-in")`);
-        for (const [w, h] of theme === "light" ? [[1920, 1080], [1440, 900], [1440, 800], [1366, 650], [1024, 768], [820, 1180], [768, 1024], [430, 932], [390, 844], [360, 740], [320, 640]] : [[1440, 900], [390, 844]]) {
+        for (const [w, h] of theme === "light" ? [[1920, 1080], [1440, 900], [1440, 800], [1366, 650], [1024, 768], [820, 1180], [768, 1024], [440, 956], [430, 932], [414, 896], [393, 852], [390, 844], [375, 667], [360, 740], [320, 640]] : [[1440, 900], [390, 844], [320, 640]]) {
           await p.size(w, h);
           await p.until(`innerWidth === ${w} && Math.abs(document.querySelector(".stand-in").offsetWidth - Math.min(400, document.querySelector(".box").offsetWidth)) < 2`, 5000).catch(() => {});
           const v = await p.ev(LOOK), at = [view, lang, theme, w, h].join(" ");
@@ -286,7 +286,7 @@ describe("Continue with Google", { skip, concurrency: 4 }, () => {
           check(Math.abs(v.google.w - Math.min(400, v.field.w)) < 2, at + `: the button is ${v.google.w} wide, the fields ${v.field.w}`);
           check(v.go.b < v.or.t && v.or.b < v.google.t && v.google.b < v.other.t, at + ": the order is form, or, Google, the other page");
           check(v.inputs >= 40, at + ": the fields stay easy to press");
-          check(v.theme === (theme === "light" ? "outline" : "outline_dark"), at + ": " + v.theme);
+          check(v.theme === "outline", at + ": Google's button is white in every theme, was " + v.theme);
           if (w > 760) {
             check(v.tall <= 0 && v.main.t >= 0 && v.main.b <= h, at + `: the whole form is in view, was ${v.main.t} to ${v.main.b}`);
             check(Math.abs(v.aside - 0.44) < 0.005, at + ": 44 to 56");

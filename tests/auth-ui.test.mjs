@@ -311,7 +311,7 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       for (let job; (job = jobs.shift()); ) {
         const [view, lang, theme] = job;
         const p = await visit("/account/" + view, { lang, theme });
-        for (const [w, h] of theme === "light" ? [[1920, 1080], [1440, 900], [1366, 650], [1024, 768], [820, 1180], [768, 1024], [430, 932], [390, 844], [360, 740], [320, 640]] : [[1440, 900], [390, 844]]) {
+        for (const [w, h] of theme === "light" ? [[1920, 1080], [1440, 900], [1366, 650], [1024, 768], [820, 1180], [768, 1024], [440, 956], [430, 932], [414, 896], [393, 852], [390, 844], [375, 667], [360, 740], [320, 640]] : [[1440, 900], [390, 844], [320, 640]]) {
           await p.size(w, h);
           await p.until(`innerWidth === ${w}`);
           const v = await p.ev(LOOK), at = [view, lang, theme, w].join(" "), s = v.sizes;
@@ -325,7 +325,8 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
           } else {
             check(!v.art, at + ": no artwork");
             check(v.name.b < v.room.t && v.name.r < v.tools.l, at + ": the brand stands above the form, clear of the language");
-            check(s.input >= 16, at + ": an iPhone would zoom into smaller fields");
+            check(s.input === 16 && s.go === 16 && s.label === 14 && s.brand >= 20 && s.brand <= 22 && s.help >= 12 && s.help <= 13 && s.h1 <= 26 && s.h1 >= (w < 346 ? 21 : 24), at + ": sizes " + JSON.stringify(s)); // under 16 an iPhone would zoom into the fields
+            check(v.room.l >= 16 && v.room.r <= w - 16 && v.go.h === 48, at + ": the card keeps clear of the edges, and the button is 48 high");
             check(!v.small.length, at + ": too small for a thumb: " + v.small);
           }
           if (w >= 1024 && lang === "en") check(s.brand >= 20 && s.brand <= 23 && s.h1 >= 26 && s.h1 <= 28 && s.lead >= 28 && s.lead <= 32 && s.label === 14 && s.input >= 14 && s.input <= 16 && s.go >= 14 && s.go <= 16 && s.help >= 12 && s.help <= 13, at + ": sizes " + JSON.stringify(s));
@@ -335,6 +336,82 @@ describe("sign in and register", { skip, concurrency: 4 }, () => {
       }
     };
     await Promise.all([work(), work(), work()]);
+    assert.deepEqual(bad, []);
+  });
+
+  test("phones follow the theme of the website: the same places and sizes in each, other colours, kept after signing out and a refresh", async () => {
+    // Where everything is, and the colours that carry the design.
+    const SEEN = `(() => {
+      const css = (s, k, part) => getComputedStyle(document.querySelector(s), part)[k];
+      const places = [...document.querySelectorAll("main *")].filter((e) => e.getClientRects().length && !e.closest("svg")).map((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.tagName, r.x, r.y, r.width, r.height, s.fontSize, s.fontWeight, s.borderRadius].join(" "); });
+      return { places, theme: document.documentElement.dataset.theme, scheme: css("html", "colorScheme"), bar: document.querySelector('meta[name="theme-color"]').content,
+        colors: { page: css("body", "backgroundColor"), text: css("h1", "color"), note: css(".note", "color"), field: css("#email", "backgroundColor"), edge: css("#email", "borderTopColor"), go: css(".go", "backgroundColor"), link: css(".other a", "color"), brand: css(".name span span", "color") } };
+    })()`;
+    const LIGHT = { page: "rgb(233, 242, 250)", text: "rgb(16, 36, 59)", note: "rgb(100, 116, 139)", field: "rgb(248, 250, 252)", edge: "rgb(203, 216, 229)", go: "rgb(0, 82, 255)", link: "rgb(0, 82, 255)", brand: "rgb(0, 135, 127)" };
+    const DARK = { page: "rgb(6, 24, 39)", text: "rgb(255, 255, 255)", note: "rgb(176, 192, 207)", field: "rgb(6, 24, 39)", edge: "rgb(70, 100, 125)", go: "rgb(0, 82, 255)", link: "rgb(0, 217, 208)", brand: "rgb(45, 212, 191)" };
+    for (const view of ["login", "register"]) {
+      const seen = {};
+      for (const theme of ["light", "midnight", "emerald"]) {
+        const p = await visit("/account/" + view, { theme, width: 390, height: 844 });
+        await p.ev("document.activeElement.blur()");
+        await sleep(250);
+        seen[theme] = await p.ev(SEEN);
+        assert.equal(seen[theme].theme, theme);
+        await p.close();
+      }
+      assert.deepEqual([seen.light.colors, seen.light.scheme, seen.light.bar], [LIGHT, "light", "#e9f2fa"]);
+      assert.deepEqual([seen.midnight.colors, seen.midnight.scheme, seen.midnight.bar], [DARK, "dark", "#061827"]);
+      assert.equal(seen.emerald.scheme, "dark");
+      for (const theme of ["midnight", "emerald"]) assert.deepEqual(seen[theme].places, seen.light.places, view + ": nothing moves in " + theme);
+    }
+    // The theme is in the first bytes of the page, so there is nothing to correct after the first picture. No choice, or a strange one: light.
+    const first = async (theme) => /<html[^>]*data-theme="(\w+)"/.exec(await (await fetch(BASE + "/account/login", { headers: theme ? { Cookie: "atc_theme=" + theme } : {} })).text())[1];
+    assert.deepEqual([await first("midnight"), await first("emerald"), await first("light"), await first(""), await first("constructor")], ["midnight", "emerald", "light", "light", "light"]);
+    // Chosen on the website, by a person who signs out afterwards.
+    const email = await member("Theary");
+    const p = await visit("/account/login", { width: 390, height: 844 });
+    await p.type("#email", email);
+    await p.type("#password", PASS);
+    await p.key("Enter");
+    await p.until(`!!document.querySelector(".app .content")`);
+    const now = () => p.ev("document.documentElement.dataset.theme");
+    for (const [name, theme] of [["Midnight Blue", "midnight"], ["Light", "light"], ["Midnight Blue", "midnight"]]) {
+      await p.open("/#settings");
+      await p.click(".themeChoice", name);
+      await p.until(`document.cookie.includes("atc_theme=${theme}")`);
+      if (await signedIn(p, "Theary")) {
+        await p.click('form[action="/account/logout"] button');
+        await p.until(`fetch("/api/account").then((r) => r.json()).then((j) => !j.person)`);
+      }
+      await p.open("/account/login");
+      assert.equal(await now(), theme, "after signing out");
+      await p.open("/account/login");
+      assert.equal(await now(), theme, "after a refresh");
+      await p.click(".other a", "Create an account");
+      await p.until(`location.pathname === "/account/register"`);
+      assert.equal(await now(), theme, "on the other page");
+    }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  });
+
+  test("a phone's keyboard over the lower half of the screen: the field that is typed in, its name and its message stay in view", async () => {
+    const bad = [];
+    for (const [view, lang] of [["login", "en"], ["register", "en"], ["register", "km"]]) {
+      const p = await visit("/account/" + view, { lang, theme: "midnight", width: 375, height: 330 });
+      for (const id of await p.ev(`[...document.querySelectorAll(".field input")].map((i) => i.id)`)) {
+        await p.ev("scrollTo(0, 0)");
+        await p.type("#" + id, "x");
+        await p.key("Enter"); // the messages come, and the cursor goes to the first field that is wrong
+        await p.ev(`document.getElementById("${id}").focus()`);
+        await sleep(250);
+        const r = await p.ev(`(() => { const f = document.getElementById("${id}").closest(".field"); return [f.querySelector("label").getBoundingClientRect().top, f.getBoundingClientRect().bottom, innerHeight]; })()`);
+        if (r[0] < 0 || r[1] > r[2]) bad.push([view, lang, id, r].join(" "));
+      }
+      await p.ev(`document.querySelector(".other a").scrollIntoView()`);
+      if (await p.ev(`document.querySelector(".other a").getBoundingClientRect().bottom > innerHeight + 1`)) bad.push(view + ": the end of the page cannot be reached");
+      await p.close();
+    }
     assert.deepEqual(bad, []);
   });
 });

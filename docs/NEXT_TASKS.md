@@ -11,9 +11,18 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Sign-in and register on phones, "Style 03" (2026-12-25, on 3010 since 21:48, committed, not pushed)
+
+1. Done: light and dark design, Google's white button below the main button, tests, pictures (`AUTH_REDESIGN_REPORT.md`, "Phones").
+2. **Owner:** compare the pictures in `docs/screenshots/auth-phone/` with the approved reference; it did not arrive with the brief.
+3. Done 21:48: on 3010, then committed on its own (owner asked). **Owner:** decide about a push.
+4. **Owner:** try both pages on the iPhone and the iPad in Safari, with the keyboard and the password manager.
+5. **Owner:** keep the faint border of the fields (1.4 to 1 in light), or a darker one of at least 3 to 1.
+6. Found, not started: the website itself shows one light picture before a dark theme when it is loaded (`App.tsx` starts with "light").
+
 ## Sign in with Google (2026-12-25, on 3010 since 20:45, committed `ad080d4`, not pushed)
 
-- Done 21:09: Google's button has the language of the page (on 3010, committed, not pushed: `lib/server/authPages.ts`, `tests/google-ui.test.mjs`).
+- Done 21:09: Google's button has the language of the page (on 3010, committed `df2bf80`, not pushed: `lib/server/authPages.ts`, `tests/google-ui.test.mjs`).
 - Open: `test:pnl-ui` "every width" is unsteady: it failed twice and passed five times this evening with the same browser files. It wants at least 40 px, and the three tabs on phones are exactly 40 px high.
 
 1. Done: button, token check, new and existing accounts, protection of administrators, tests, pictures (`GOOGLE_SIGN_IN.md`).

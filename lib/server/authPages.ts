@@ -132,13 +132,16 @@ ${pilotAuthEnabled() && html`<p class="other"><a href="/signin-with-chatgpt?code
     : html`<p class="other">${say("មានគណនីរួចហើយ?", "Already have an account?")} <a href="${link("login", back)}">${say("ចូលគណនី", "Sign in")}</a></p>`
 }</div></div></main>`;
   if (nonce) cookies = [...cookies, privateCookie(req, NONCE_COOKIE, nonce.own, NONCE_MINUTES * 60, "/account")];
-  return respond(login ? "Sign in" : asks ? "Connect Google" : "Create an account", inside, CSS, { status: wrong?.status, script: script(!!nonce), google: !!nonce, cookies });
+  return respond(login ? "Sign in" : asks ? "Connect Google" : "Create an account", inside, CSS, { status: wrong?.status, script: script(!!nonce), google: !!nonce, cookies, bars: BARS });
 }
 export const loginPage = (req: Request, back: string, wrong: Problem | null = null, more: { fresh?: boolean; cookies?: string[] } = {}) => screen("login", req, back, wrong, more);
 export const registerPage = (req: Request, back: string, wrong: Problem | null = null) => screen("register", req, back, wrong);
 export const linkPage = (req: Request, back: string, owner: string, wrong: Problem | null = null) => screen("link", req, back, wrong, { owner });
 
-// Desktop and tablet: two parts beside each other. Up to 760 px: one column, the brand and the language above the form, no artwork.
+/** The page behind the card on a phone, for each theme of the website. */
+const BARS = { light: "#e9f2fa", midnight: "#061827", emerald: "#0a1112" };
+// Desktop and tablet: two parts beside each other. Up to 760 px ("Style 03" of the owner): one column, the brand and the language above a
+// card of frosted glass, candles and a teal light behind it. The themes have the same sizes there; only colours and shadows differ.
 const CSS = `:root{--edge:color-mix(in srgb,var(--muted) 32%,var(--line));--back:var(--shell)}
 body{font:15px/1.5 "Inter Variable","Noto Sans Khmer Variable",system-ui,sans-serif;background:var(--back);color:var(--text);min-height:100dvh;margin:0;display:grid;padding:24px}
 p,h1{margin:0}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}svg{flex:none}
@@ -174,13 +177,23 @@ aside{--dlow:#f8fafc;--financial:#2dd4bf;--focus:#8ab4ff;position:relative;paddi
 .side{display:flex;flex-direction:column;gap:14px;min-width:0;padding:20px 40px 28px}.back{margin-left:8px;padding-left:16px;position:relative}.back:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--edge)}}
 @media(min-width:761px) and (max-width:980px){body{padding:16px}aside{padding:28px 24px}.name{gap:10px}.pitch{margin-top:36px}.lead{font-size:26px}body.km .lead{font-size:22px}.pitch p+p{font-size:15px}.side{padding:16px 28px 24px}}
 @media(min-width:761px) and (max-height:730px){body{padding:12px 24px}main{min-height:min(660px,100dvh - 24px)}aside{padding-top:26px}.pitch{margin-top:28px}.side{gap:4px;padding:10px 40px 16px}.sign{margin-top:14px}.field{margin-top:12px}label{margin-bottom:4px}input{height:42px}.go{min-height:44px;margin-top:16px}.other{margin-top:10px}}
+/* A phone on its side: clear of the notch. */
+@media(min-width:761px) and (max-height:500px){body{padding-inline:max(24px,env(safe-area-inset-left),env(safe-area-inset-right))}}
 /* Register with Google's button has the most in it: in a low window its rows move closer, so that the whole form stays in view. */
 @media(min-width:761px) and (max-height:820px){.more .side{gap:6px;padding-block:14px 18px}.more .sign{margin-top:14px}.more .field{margin-top:11px}.more input{height:44px}.more .google{margin-top:12px}.more .gbox{margin-top:8px}}
 @media(min-width:761px) and (max-height:730px){.more .side{gap:2px;padding-block:8px 12px}.more .sign{margin-top:8px}.more .field{margin-top:8px}.more label{margin-bottom:3px}.more input{height:40px}.more .go{min-height:42px;margin-top:12px}.more .google{margin-top:8px}.more .gbox{margin-top:6px}.more .other{margin-top:4px}}
-@media(max-width:760px){body{--back:var(--panel);padding:0}main{display:grid;grid-template:"name lang" auto "back back" auto "room room" auto/1fr auto;align-content:start;align-items:center;max-width:480px;min-height:100dvh;margin:0 auto;padding:12px 16px 32px}aside,.side,.tools{display:contents}.pitch,.art{display:none}
-.name{grid-area:name;justify-self:start;min-height:44px;gap:10px}.name img{width:36px;height:36px}.lang{grid-area:lang;font-size:14px;font-weight:500}.lang button,summary{min-height:44px}.back{grid-area:back;justify-self:start;min-height:44px;font-size:14px;font-weight:500}.room{grid-area:room;max-width:none;margin:12px 0 0}
-h1{font-size:26px}body.km h1{font-size:23px}.sign{margin-top:20px}.field{margin-top:16px}label{margin-bottom:6px}input,.go{height:48px;font-size:16px}.forgot a{min-height:44px}.other{margin-top:12px}.other a{padding-block:12px}.other+.other{margin-top:0}}
-@media(max-width:345px){body.km h1{font-size:20px}.name{font-size:18px;gap:8px}.name img{width:32px;height:32px}summary{gap:5px;padding:0 4px}}
+@media(max-width:760px){:root{--back:${BARS.light};--panel:#fafcff;--soft:#edf3f9;--text:#10243b;--muted:#64748b;--line:#dbe5ee;--focus:#0052ff;--accent:#0052ff;--field:#f8fafc;--edge:#cbd8e5;--glass:#fafcffeb;--rim:#ffffff;--ring:#c4d6e4b3;--drop:#1a42662e;--glow:#00a3a81f;--candle:#007d8340}
+:root[data-theme=midnight]{--back:${BARS.midnight};--panel:#102c42;--soft:#1a3a52;--text:#fff;--muted:#b0c0cf;--line:#2b4a61;--focus:#00d9d0;--accent:#0052ff;--field:#061827;--edge:#46647d;--glass:#102c42e0;--rim:#ffffff14;--ring:#00d9d01f;--drop:#00060d99;--glow:#00d9d01a;--candle:#00d9d038}
+:root[data-theme=emerald]{--back:${BARS.emerald};--panel:#13201f;--soft:#1b2b2a;--text:#ecf7f4;--muted:#a3b9b6;--line:#294140;--focus:#4fe0b8;--accent:#2bd4a6;--field:#0a1112;--edge:#46635f;--glass:#13201fe0;--rim:#ffffff12;--ring:#2bd4a61f;--drop:#00060599;--glow:#2bd4a617;--candle:#2bd4a633}
+body{position:relative;isolation:isolate;padding:0;background:radial-gradient(420px 300px at 92% 40px,var(--glow),transparent),radial-gradient(460px 340px at 4% 100%,var(--glow),transparent),var(--back)}
+body:before,body:after{content:"";position:absolute;z-index:-1;inset-inline:0;aspect-ratio:1488/1250;-webkit-mask:url(/art/auth-candles.svg) 0 0/100% 100%;mask:url(/art/auth-candles.svg) 0 0/100% 100%}body:before{top:0;background:linear-gradient(transparent 24px,var(--candle) 110px)}body:after{bottom:0;background:var(--candle)}
+main{display:grid;grid-template:"name lang" auto "back back" auto "room room" auto/1fr auto;align-content:start;align-items:center;max-width:472px;min-height:100dvh;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:none}aside,.side,.tools{display:contents}.pitch,.art{display:none}
+.name{grid-area:name;justify-self:start;min-height:44px;gap:10px}.name img{width:36px;height:36px}.lang{grid-area:lang;font-size:14px;font-weight:500}.lang button,summary{min-height:44px}.back{grid-area:back;justify-self:start;min-height:44px;font-size:14px;font-weight:500}.room{grid-area:room;max-width:none;margin:8px 0 0;padding:20px;border:1px solid var(--rim);border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -20px var(--drop);animation:in .18s ease-out}
+h1{font-size:26px}body.km h1{font-size:24px}.note{text-wrap:balance}.sign{margin-top:18px}.field{margin-top:14px}label{margin-bottom:6px}input,.go{height:48px;font-size:16px}input{background:var(--field);scroll-margin:88px 0 112px}.forgot a{min-height:44px}.go{box-shadow:0 10px 22px -12px var(--accent)}.other{margin-top:10px}.other a{padding-block:12px}.other+.other{margin-top:0}.room>:last-child{margin-bottom:-8px}
+/* What the browser fills in by itself keeps the colours of the theme. */
+input:autofill,input:autofill:hover{-webkit-text-fill-color:var(--text);caret-color:var(--text);box-shadow:inset 0 0 0 48px var(--field)}input:autofill:focus{box-shadow:inset 0 0 0 48px var(--field),0 0 0 3px color-mix(in srgb,var(--focus) 18%,transparent)}}
+@media(max-width:760px) and (prefers-contrast:more){:root,:root[data-theme]{--edge:var(--muted);--glass:var(--panel);--candle:transparent}}
+@media(max-width:345px){body.km h1{font-size:21px}.name{font-size:20px;gap:8px}.name img{width:32px;height:32px}summary{gap:5px;padding:0 4px}}
 @media(pointer:coarse){input{font-size:16px}}`;
 
 const GOOGLE_SCRIPT = "https://accounts.google.com/gsi/client";
@@ -284,7 +297,7 @@ const WITH_GOOGLE = `
     if (l !== ready || !width || now === drawn) return;
     drawn = now;
     box.replaceChildren();
-    id().renderButton(box, { type: "standard", theme: getComputedStyle(document.documentElement).colorScheme === "dark" ? "outline_dark" : "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "center", width, locale: l });
+    id().renderButton(box, { type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "center", width, locale: l });
   };
   // The words of the button come from the address of Google's script (hl), not from "locale" alone: another language, the script again.
   const load = (l) => {

@@ -18,13 +18,43 @@ The artwork is redrawn as vectors from the positions measured in the reference, 
 
 ## What a person sees
 
-- Desktop and tablet: navy part 44 %, form 56 %, card of at most 980 px, in the middle, whole form in view from 650 px height. Up to 760 px width: one column, brand and language above the form, no artwork.
+- Desktop and tablet: navy part 44 %, form 56 %, card of at most 980 px, in the middle, whole form in view from 650 px height. Up to 760 px width: one column, see "Phones" below.
 - Register asks for the password twice. Messages stand below their field: after leaving a field, while correcting it, and for all fields when the button is pressed; then nothing is sent and the cursor goes to the first one.
 - Each password has its own eye. Both are masked at first, and again just before the form leaves.
 - After an answer of the server (address in use, password too easy, wrong password) the name and the address stay, the passwords do not.
 - The language list changes the page in place, so typed text stays. The website keeps that choice too (before, it went back to its own).
 - While the form is on its way: a turning ring and "Signing in…" or "Creating account…"; it cannot be sent twice.
 - Light, Midnight Blue and Emerald follow the choice made on the website. The navy part is the same in all three.
+
+## Phones: "Style 03" (2026-12-25)
+
+After the owner's written brief. The reference pictures it names did not arrive with it, so colours and sizes come from its text. **State: on 3010 since 2026-12-25 21:48 (owner asked), seen there as a guest; committed, not pushed.**
+
+- Up to 760 px width: brand and language, the way back, then a card of frosted glass with candles and a soft teal light behind it. Order inside: heading, fields, main button, "or", Google, other links. From 761 px the two parts beside each other stay as they were.
+- Themes: the page reads the website's own choice (cookie `atc_theme`) on the server and writes it as `data-theme` on `<html>`, so the first picture is right already. The phone block in `authPages.ts` only gives other values to the variables that exist (`--panel`, `--text`, `--accent`, ...).
+  Light and Midnight Blue have the colours of the brief, Emerald keeps its green in the same layout. The website has no choice "System"; without a choice it is light, as on the website.
+- Google's button is white in every theme, also on desktop in the dark ones (before: black there). It is Google's own button: 40 px high, corners 4 px; that cannot be changed.
+- Candles: `public/art/auth-candles.svg` (2 KB, made by `tools/auth-art.mjs`) is a mask, each theme gives it its colour.
+- Phone sizes: brand 22 (20 up to 345 px), logo 36 (32), heading 26 (Khmer 24; 21 up to 345 px), text below it 14, labels 14, fields and buttons 16 and 48 high, small text 13, card 20 inside and round 20, page 16 at the sides. Screen edges and the notch are respected (`viewport-fit=cover` and `env(safe-area-inset-*)`).
+- Contrast, measured from the pixels at 320, 390, 430 and 760 px: all texts at least 4.5 to 1; the green part of the name 3.5 to 1 in light (large bold text needs 3).
+  The border of the fields has the colour of the brief: 1.4 to 1 in light, 2.3 to 1 in Midnight Blue, under the 3 to 1 of WCAG 1.4.11. With "more contrast" on the device it is stronger. Owner may choose a darker one.
+- Movement: the card fades in within 180 ms; nothing with "reduce motion". A page transition of the browser (`@view-transition`) was tried and taken out: it left an error in the console on the way to the website, which does not take part in it.
+
+| Check (production build of a copy; SIMULATED Google, invented people) | Result |
+|---|---|
+| `test:auth-ui` (two new tests: themes, keyboard; more widths) | 13/13 |
+| `test:google-ui`, `test:google` | 9/9, 16/16 |
+| `test:ui`, `test:api`, `test:account-ui`, `test:accounts-ui` | 29/29, 50/50, 20/20, 15/15 |
+| `test:pnl-ui`, `test:brokers-ui`, `test:academy-ui`, `test:mt5` (build before the last change of two colours of the name) | 9/9, 12/12, 11 and 1 skipped, 29 + 27 |
+| tsc and unit tests in the project folder | PASS, 288/288 |
+| 320, 360, 375, 390, 393, 414, 430, 440, 768, 1024 px and more, English and Khmer | PASS (headless Chrome) |
+| 72 desktop and tablet pictures before and after, pixel by pixel | only Google's button in the dark themes differs (and 11 pixels of the artwork in two pictures by 1 of 255) |
+| Midnight Blue, a reload and the way to the other page, picture by picture | no light picture |
+| Firefox 153, headless: five views, messages, eye, language | PASS |
+| Safari, physical iPhone, Android and iPad, a real password manager, a screen reader | NOT TESTED |
+
+Seen on the way, not changed: the **website itself** shows one light picture before a dark theme when it is loaded (`App.tsx` starts with "light"). One comes there after signing out.
+Pictures: `docs/screenshots/auth-phone/` (Google's real button, nobody signed in).
 
 ## Sizes (px)
 

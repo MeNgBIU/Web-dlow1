@@ -3,9 +3,31 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-25 21:48: The phone design is on 3010 (owner asked: "Put it on 3010")
+
+- Committed afterwards, when the owner asked for it: the button language `df2bf80`, then the phone design on its own, with this entry. Not pushed. In the folder after both: tsc PASS, unit 288/288.
+- Build `cXOo3III50-nDVqVWI47u`, made outside the folder from the files of the folder, for the market data port 3020. Its code equals the tested build; only the build ID, the keys Next makes for itself and that port differ. Browser files of all other pages are those of the build before.
+- Only 3010 restarted (21:48, away 4.2 s), 3020 kept running, no MT5 session was open. Backup `backups/angkor-backup-2026-12-25_214807-516` undamaged; counts of the 30 tables unchanged, database 10, PILOT.
+- Seen on 3010 as a guest, no form was sent: 72 phone pictures equal the tested ones (0 px different); Google's real button below the main button in both languages, light and dark, without an error; messages and eyes; the theme chosen on the website reaches the page and stays after a refresh;
+  nine other pages without an error; chart with its candles; the private phone address answers with the new page (200).
+- Found and put right: `.next/node_modules/sharp-...` of the build before was a link into the temporary folder of another session. New profile photos would have failed once that folder was cleaned. The link of the live build now leads to `node_modules/sharp` of this folder. After every build made elsewhere: copy `.next` without its links and make this one again.
+- Way back: stop the 3010 window, put `backups/build-before-phone-design-LjoX5bKEVZ3VUqCU8s4gw` in place of `.next`, make its `sharp` link again (it still leads to the temporary folder), run the task "Dlowfinancial pilot". The data needs no change. NOT TESTED.
+- NOT TESTED: signing in or registering on 3010 with this build, uploading a photo there (the photo tool itself was started through the link: works), Safari, physical phones and tablets.
+
+## 2026-12-25 21:25: Phone design "Style 03" of the sign-in and register pages (owner's brief, "Start implementation now")
+
+**On 3010 since 21:48, committed (above), not pushed.** On top of the button language of 21:09 below (`df2bf80`), in the same two files. What, why, sizes, contrast and all results: `AUTH_REDESIGN_REPORT.md`, "Phones".
+- Up to 760 px: glass card, candles and teal light, in the colours of the website's theme from the first picture on. Google's button white in every theme. Desktop and tablet as before. Accounts, sessions, roles, letters, access codes, MT5 and database: no line changed.
+- Files: `lib/server/authPages.ts`, `lib/server/html.ts` (`data-theme`, colour of the browser's bar, safe areas), `tools/auth-art.mjs`, new `public/art/auth-candles.svg`, `tests/auth-ui.test.mjs`, `tests/google-ui.test.mjs`, `docs/screenshots/auth-phone/`, notes.
+- Tests on a copy (SIMULATED, FIXTURE): build, tsc PASS; unit 288/288, auth-ui 13/13, google-ui 9/9, google 16/16, ui 29/29, api 50/50, account-ui 20/20, accounts-ui 15/15, pnl-ui 9/9, brokers-ui 12/12, academy-ui 11 and 1 skipped, mt5 29 + 27. NOT RUN: market-ui, desk-ui, indicators-ui, chart, econ-ui, test:market.
+- NOT TESTED: Safari, physical phones and tablets, a password manager, a screen reader.
+- For the owner to decide: the pictures named in the brief did not arrive; the border of the fields in the brief's colour is faint (1.4 to 1); the website itself shows one light picture before a dark theme.
+- Codex review prompt: review the phone design (the files above) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`, "Phones". Look for: a size or place that differs between the themes; anything above 760 px that changed besides Google's button;
+  a theme that is wrong in the first picture; a field, message or button that a phone's keyboard, notch or narrow Khmer text hides; a value of the cookie `atc_theme` that gets into the page.
+
 ## 2026-12-25 21:09: Google's button in the language of the page (owner: "Yes, fix it"), on 3010
 
-**On 3010 since 21:09, committed with this entry, not pushed.** On top of `ad080d4`.
+**On 3010 since 21:09, committed `df2bf80`, not pushed.** On top of `ad080d4`.
 - Cause: Google takes the words of the button from the address of its script (`hl`), and the page did not give it. Now it does, and loads the script again when the language is changed on the page. Typed text stays. `GOOGLE_SIGN_IN.md`, "Language of the button".
 - Files: `lib/server/authPages.ts`, `tests/google-ui.test.mjs` (the stand-in for Google now behaves like the real one here; one new test). Browser files of all other pages are byte for byte the same as before.
 - Tests on a copy (SIMULATED, FIXTURE): tsc, build PASS; unit 288/288, google 16/16, google-ui 9/9, auth-ui 11/11, api 50/50, ui 29/29, account-ui 20/20, accounts-ui 15/15, brokers-ui 12/12, academy-ui 11 and 1 skipped, mt5 29 + 27.
