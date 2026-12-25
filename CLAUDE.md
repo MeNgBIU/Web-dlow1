@@ -40,6 +40,10 @@
   `lib/brokers.ts`, both parameters. The laptop picture is made by `tools/broker-laptop/render.mjs`; its candles are decoration.
 - My account (`/account`, a real page of the app): `docs/ACCOUNT_REDESIGN_REPORT.md`. Looks in `app/account.css` (names start with `ac-`), rules in `lib/avatars.ts`, tests
   `npm run test:account-ui` and `tests/account.test.mjs`. Show a person's picture only with `components/Avatar.tsx`. The photo is in the database (`user_avatars`), never a file.
+- Sign-in and register: `docs/AUTH_REDESIGN_REPORT.md`. Both pages in `lib/server/authPages.ts`, browser test `npm run test:auth-ui` (SIMULATED). `register` needs `confirm`; never keep a password in the page after an answer.
+  Their one script is allowed by its hash. The only outside file is Google's button, and only on these two pages.
+- Sign in with Google: `docs/GOOGLE_SIGN_IN.md`. Token check `lib/server/google.ts`, accounts at the end of `lib/server/accounts.ts`, tests `npm run test:google` and `test:google-ui` (SIMULATED).
+  Never use a client secret, never trust an address instead of `sub`, never connect without the account's password, never open an administrator with it.
 - Logo and name: `docs/BRANDING.md`. Website frame `components/Brand.tsx`, server pages `lib/server/html.ts`, both from `lib/brand.ts`. Outfit is for the name only; the logo is never a person's picture.
 - Text sizes: `docs/TYPOGRAPHY.md` has the scale and each size. Use the `--t` tokens of `app/globals.css`; a new page heading is 26 px on desktop and 22 on phones.
 - Backup of 3010 before a deploy: its data is `data/mt5-pilot/`, not `data/angkor.db`. Set `ATC_DB_FILE` and `ATC_MT5_PILOTS_FILE` to the files there before `npm run backup`.

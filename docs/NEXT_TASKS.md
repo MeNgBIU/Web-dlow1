@@ -11,6 +11,23 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Sign in with Google (2026-12-25, not on 3010, not committed)
+
+1. Done: button, token check, new and existing accounts, protection of administrators, tests, pictures (`GOOGLE_SIGN_IN.md`).
+2. **Owner:** enter the address of the phone in Google Cloud, remove the client secret that was seen (`GOOGLE_SIGN_IN.md`, steps A to C; Khmer in `OWNER_GUIDE-KH.md`, part 6).
+3. **Owner:** decide: commit (it builds on the uncommitted sign-in pages below, so both together or those first), and 3010.
+4. After it is on 3010, **owner:** sign in once with a real Google account that is not an administrator (step D).
+5. Before a public launch: a privacy policy page, which Google wants for its window.
+6. Ideas, not started: connect and disconnect Google in My account; a stricter `Referrer-Policy` for the sign-in pages (`next.config.ts` replaces it for every page).
+
+## Sign-in and register pages (2026-12-23, on 3010, not committed)
+
+1. Done: both pages, password typed twice, tests, pictures (`AUTH_REDESIGN_REPORT.md`).
+2. Done 11:16: on 3010 (owner asked), checked there as a guest. It also closed an older fault: a prepared sign-in link could lead to another website after the sign-in. **Owner:** sign in there once with your own account.
+3. **Owner:** decide about a commit (on its own, without the indicator work).
+4. **Owner:** try both pages on a real iPhone and Android, with the password manager of the phone.
+5. Idea, not started: Forgot password, New password, access code and Admin sign-in in the same look. The brief named only two pages.
+
 ## Any number of each indicator (2026-12-23, on 3010, committed, not pushed)
 
 1. Done: list, settings, legend, menu, panes, saving, older records, tests, measurements, pictures (`INDICATOR_INSTANCES.md`).

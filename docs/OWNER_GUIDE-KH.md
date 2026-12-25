@@ -111,3 +111,36 @@ node scripts/mt5-pilot.mjs mode production --approved
 - ត្រឡប់ក្រោយ៖ `node scripts/mt5-pilot.mjs mode pilot`
 
 Production mode មិនមែនជាការដាក់គេហទំព័រជាសាធារណៈទេ។ ការនោះនៅត្រូវការ Domain, អ៊ីមែល, ការការពារបន្ថែម និងការអនុញ្ញាតរបស់ Lirunex ឱ្យបង្ហាញតម្លៃ។
+
+## 6. ខ្ញុំរៀបចំការចូលដោយ Google ដោយរបៀបណា
+
+ប៊ូតុង Google **មិនទាន់នៅលើ 3010 ទេ** (2026-12-25)។ ជំហាន ក និង គ ធ្វើបានឥឡូវនេះ។ ចូល Google ដោយខ្លួនឯង ហើយកុំឱ្យលេខសម្ងាត់ Google ទៅអ្នកណា។
+
+**ក. បន្ថែមអាសយដ្ឋានសម្រាប់ទូរសព្ទ** (បើមិនធ្វើ ប៊ូតុងដំណើរការតែលើ PC នេះ)
+
+1. បើក `https://console.cloud.google.com/auth/clients` ហើយជ្រើសគម្រោងរបស់គេហទំព័រនៅខាងលើ។
+2. ចុចឈ្មោះ Client ដែលលេខចាប់ផ្ដើមដោយ `515492160849`។
+3. ក្រោម **Authorized JavaScript origins** ចុច **Add URI**។
+4. វាយអាសយដ្ឋានដែលទូរសព្ទរបស់អ្នកប្រើបើកគេហទំព័រ ត្រឹម `.ts.net` ប៉ុណ្ណោះ គ្មាន `/` នៅចុង៖ `https://<ឈ្មោះ-PC>.<tailnet>.ts.net`។
+5. ទុក **Authorized redirect URIs** ឱ្យទទេ។ ចុច **Save**។ រង់ចាំពី 5 នាទីទៅពីរបីម៉ោង។
+
+**ខ. អ្វីដែលគេឃើញក្នុងផ្ទាំង Google**
+
+1. បើក `https://console.cloud.google.com/auth/branding`។ **App name** ត្រូវជា `Dlowfinancial`។
+2. បើក `https://console.cloud.google.com/auth/audience`។ ពេលសាកល្បង ទុក **Testing** បាន។ ពេលឱ្យគ្រប់គ្នាប្រើ ចុច **Publish app** រួច **Confirm**។
+
+**គ. លុប Client secret ដែលធ្លាប់គេឃើញ** (គេហទំព័រមិនប្រើ secret ទេ ដូច្នេះគ្មានអ្វីឈប់ដំណើរការ)
+
+1. បើក Client ដដែលនៅជំហាន ក។ រក **Client secrets** នៅខាងស្ដាំ។
+2. បើមានតែមួយ ចុច **Add secret** ជាមុន។ កុំចម្លង secret ថ្មីទៅណា។
+3. នៅ secret ចាស់ ចុច **Disable** ហើយបញ្ជាក់។
+4. ចុចរូបធុងសំរាម ហើយបញ្ជាក់។ លុបហើយ យកមកវិញមិនបានទេ។
+
+**ឃ. សាកល្បង ក្រោយដាក់លើ 3010**
+
+1. ចេញពីគណនី បើក `/account/login` ចុចប៊ូតុង Google ហើយជ្រើសគណនី Google។
+2. **គណនី ADMIN ចូលដោយ Google មិនបានទេ** ដើម្បីសុវត្ថិភាព។ ប្រើគណនី Google ផ្សេង។
+3. បើអ៊ីមែលនោះមានគណនីរួចហើយ គេហទំព័រសួរលេខសម្ងាត់គេហទំព័រម្ដង រួចភ្ជាប់ទាំងពីរ។
+
+- បិទប៊ូតុង៖ `node scripts/mt5-pilot.mjs google off` រួចបើកគេហទំព័រឡើងវិញ។ បើកវិញ៖ `google on`។
+- ផ្ដាច់ Google ពីគណនីមួយ៖ `node scripts/mt5-pilot.mjs account google-off USER-ID`។ បើគណនីនោះមិនមានលេខសម្ងាត់ បង្កើតតំណដោយ `account reset-link USER-ID`។

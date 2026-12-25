@@ -2,7 +2,7 @@
 // GET   the profile, whether the address is confirmed, the number of open sessions
 // POST  {do: "name", name} | {do: "password", current, next} | {do: "verify-mail"}
 // A password is never part of an answer. MT5 passwords have nothing to do with this route.
-import { AccountError, account, changePassword, mailEnabled, openSession, person, rename, sendVerification, sessionCount, siteOrigin } from "@/lib/server/accounts";
+import { AccountError, account, changePassword, googleOf, mailEnabled, openSession, person, rename, sendVerification, sessionCount, siteOrigin } from "@/lib/server/accounts";
 import { sameOrigin, sessionCookie, userFrom, workspaceOf } from "@/lib/server/auth";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ function view(id: string, name: string) {
     workspace: workspaceOf({ id, name }),
     person: person({ id, name: u?.name ?? name }),
     // A test sign-in or an access code of the pilot has no address, no password and no list of sessions.
-    account: u ? { verified: !!u.email_verified, mail: mailEnabled(), sessions: sessionCount(id) } : null,
+    account: u ? { verified: !!u.email_verified, mail: mailEnabled(), sessions: sessionCount(id), google: googleOf(id) } : null,
   };
 }
 

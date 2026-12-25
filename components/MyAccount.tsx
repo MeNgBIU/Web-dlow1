@@ -14,7 +14,7 @@ import { BrokerLogo, TypeBadge } from "./BrokerParts";
 import { Waiting } from "./Parts";
 import { Spinner, type T } from "./ui";
 
-type Mine = { workspace: string; person: Person; account: { verified: boolean; mail: boolean; sessions: number } | null };
+type Mine = { workspace: string; person: Person; account: { verified: boolean; mail: boolean; sessions: number; google?: "only" | "also" } | null };
 type Told = { good: boolean; text: string } | null;
 
 const syncTime = (ms: number) => new Date(ms).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -124,9 +124,11 @@ export default function MyAccount({ t, person, setPerson, signIn }: { t: T; pers
           <Mt5 t={t} list={accounts.list} failed={accounts.failed} />
         </div>
         <div>
-          {account && (
+          {account?.google === "only" && <NoPassword t={t} mail={account.mail} />}
+          {account && account.google !== "only" && (
             <Password
               t={t}
+              google={!!account.google}
               email={me.email ?? ""}
               save={async (current, next) => {
                 const problem = await change({ do: "password", current, next });
@@ -276,7 +278,20 @@ function Details({ t, person, editable, save }: { t: T; person: Person; editable
   );
 }
 
-function Password({ t, email, save }: { t: T; email: string; save: (current: string, next: string) => Promise<string> }) {
+/** Made with Google: there is no password to change yet. A first one comes with the link of "Forgot password", so it needs the mailbox and not only this open browser. */
+const NoPassword = ({ t, mail }: { t: T; mail: boolean }) => (
+  <section className="ac-card">
+    <Head icon={<ShieldCheck />} look="purple" title={t("លេខសម្ងាត់ និងសុវត្ថិភាព", "Password & security")} />
+    <p>{t("អ្នកចូលដោយ Google។ គណនីនេះមិនទាន់មានលេខសម្ងាត់ទេ។", "You sign in with Google. This account has no password yet.")}</p>
+    <small>
+      {mail
+        ? t("ចង់មានលេខសម្ងាត់ផង? ចាកចេញ រួចប្រើ «ភ្លេចលេខសម្ងាត់?» នៅទំព័រចូលគណនី។", "Want a password too? Sign out and use “Forgot password?” on the sign-in page.")
+        : t("ចង់មានលេខសម្ងាត់ផង? សូមសុំតំណពីម្ចាស់គេហទំព័រ។", "Want a password too? Ask the owner of the website for a link.")}
+    </small>
+  </section>
+);
+
+function Password({ t, email, google, save }: { t: T; email: string; google: boolean; save: (current: string, next: string) => Promise<string> }) {
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<Told>(null);
   const [wrong, setWrong] = useState<"" | "current" | "next">("");
@@ -318,6 +333,7 @@ function Password({ t, email, save }: { t: T; email: string; save: (current: str
         </button>
       </form>
       <small>{t("នេះជាលេខសម្ងាត់គេហទំព័រ។ វាមិនប្ដូរលេខសម្ងាត់ MT5 ទេ។", "This is your website password. It does not change any MT5 password.")}</small>
+      {google && <small>{t("Google ក៏បានភ្ជាប់ដែរ៖ អ្នកអាចចូលដោយមួយណាក៏បាន។", "Google is connected too: you can sign in with either one.")}</small>}
     </section>
   );
 }

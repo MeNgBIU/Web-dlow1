@@ -23,7 +23,7 @@ Steps for the owner, in this order:
 | Phase | Work | Needs from the owner |
 |---|---|---|
 | 02 | Real MT5 demo test with the self-hosted connector; compare P&L with a real report (`scripts/mt5-reconcile.mjs`) | Windows VPS, demo accounts, HTTPS address. Follow `mt5-connector/RUNBOOK-KH.md` |
-| 03 | Sign-in is built (V3.0). Left: security headers for the main pages, proxy address check, two-step sign-in for admins, optional Google login | Mail provider |
+| 03 | Sign-in is built (V3.0). Left: security headers for the main pages, proxy address check, two-step sign-in for admins. Google login: built 2026-12-25 (`GOOGLE_SIGN_IN.md`) | Mail provider |
 | 04 | Deployment on one server with a persistent disk, backups, monitoring | Hosting and domain, cost approval |
 | 05 | UI and speed: done with the redesign V2 (2026-12-20). Left: screen reader test, physical phones | Design approval |
 

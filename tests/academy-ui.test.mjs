@@ -23,7 +23,7 @@ let site, browser, owner, count = 0;
 
 const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
 const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
-const member = async () => cookieOf(await form("/account/register", { email: `learner-${++count}@example.test`, name: "Learner " + count, password: "a-long-test-phrase-9" }));
+const member = async () => cookieOf(await form("/account/register", { email: `learner-${++count}@example.test`, name: "Learner " + count, password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" }));
 const send = async (url, who, body, header = "lesson-editor") => (await fetch(BASE + url, { method: "POST", headers: { "Content-Type": "application/json", "X-Angkor": header, Cookie: who }, body: JSON.stringify(body) })).json();
 const list = async (who = "") => (await fetch(BASE + "/api/lessons", { headers: who ? { Cookie: who } : {} })).json();
 const learn = (who, body) => send("/api/lessons/progress", who, body, "editor");

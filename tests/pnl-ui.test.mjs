@@ -18,7 +18,7 @@ let site, browser, logs = "", owner = "", count = 0;
 
 const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
 /** A new member of the website, without MT5. */
-const member = async () => (await form("/account/register", { email: `pnl-${++count}@example.test`, name: "Pnl " + count, password: "a-long-test-phrase-9" })).headers.get("set-cookie").split(";")[0];
+const member = async () => (await form("/account/register", { email: `pnl-${++count}@example.test`, name: "Pnl " + count, password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" })).headers.get("set-cookie").split(";")[0];
 const put = async (cookie, date, amount, more = {}) => {
   const r = await fetch(BASE + "/api/entries", { method: "POST", headers: { Cookie: cookie, Origin: BASE, "Content-Type": "application/json", "x-angkor": "editor" }, body: JSON.stringify({ id: "e" + ++count, kind: "trade", title: "XAUUSD", date, amount, currency: "USD", ...more }) });
   assert.equal(r.status, 200);

@@ -130,7 +130,7 @@ test("the same change twice is one change; there is a limit for one symbol", () 
 
 test("a database of before gets the new table and keeps everything else", () => {
   const d = getDb();
-  assert.equal((d.prepare("PRAGMA user_version").get() as any).user_version, 9);
+  assert.equal((d.prepare("PRAGMA user_version").get() as any).user_version, 10);
   assert.deepEqual((d.prepare("SELECT name FROM sqlite_master WHERE name IN ('user_settings', 'chart_drawings', 'lessons') ORDER BY name").all() as any[]).map((x) => x.name), ["chart_drawings", "lessons", "user_settings"]);
 });
 

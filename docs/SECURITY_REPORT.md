@@ -38,7 +38,7 @@ the developer's own review. An independent review (Codex) is still PENDING.
 | Reset and confirm links | work once; 1 hour and 24 hours; only hashes are stored; opening a confirm link changes nothing by itself |
 | Finding out who has an account | "Forgot password" always answers the same. Registration does say that an address is already used |
 | Other sites | every write needs the same origin; return addresses cannot leave the site |
-| Google login | NOT IMPLEMENTED: no provider is set up |
+| Google login | Built 2026-12-25, off without `ATC_GOOGLE_CLIENT_ID`, not on 3010 yet. Token checked on the server, bound to one browser, used once; an existing account needs its password first; never for administrators. Dangers and answers: `GOOGLE_SIGN_IN.md` |
 | Email | No provider is chosen. The owner confirms addresses and makes reset links with `scripts/account.mjs` |
 
 ## Profile pictures (2026-12-22)

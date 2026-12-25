@@ -87,3 +87,13 @@ test("the role can be taken back, and the list says ADMIN and USER", () => {
   assert.equal(run("account", "user", "one@example.test").status, 0);
   assert.doesNotMatch(run("account", "list").text, /ADMIN/);
 });
+
+test("Google sign-in: on at first, off and on again with one command; a wrong word changes nothing", () => {
+  assert.match(run("google").text, /Google sign-in: ON/);
+  assert.equal(run("google", "off").status, 0);
+  assert.ok(existsSync(file("google-off")));
+  assert.equal(run("google", "maybe").status, 1);
+  assert.match(run("google").text, /Google sign-in: OFF/);
+  assert.match(run("google", "on").text, /ON\. .*estart/);
+  assert.ok(!existsSync(file("google-off")));
+});

@@ -111,7 +111,7 @@ test("the logo and the two-coloured name: menu open and folded, tablet, phones, 
     const link = document.querySelector(".brand, .name"), img = link.querySelector("img"), name = link.querySelector("b, span"), c = getComputedStyle(name);
     return { logo: box(img), name: box(name), loaded: img.naturalWidth > 0, text: name.textContent, shown: c.opacity === "1", size: c.fontSize, weight: c.fontWeight, space: c.letterSpacing, outfit: c.fontFamily.startsWith("Outfit"),
       colours: [c.color, getComputedStyle(name.firstElementChild).color], fold: box(document.querySelector(".collapse")),
-      next: box([...document.querySelectorAll(".topbar button, .top button")].find((e) => e.getClientRects().length)),
+      next: box([...document.querySelectorAll(".topbar button, .top button, .tools summary")].find((e) => e.getClientRects().length)),
       small: [...document.querySelectorAll(".topbar button, .topbar a")].map(box).filter((b) => b && b.w < 42).length, icon: document.querySelector('link[rel="icon"]').getAttribute("href") }; })()`;
   const LIGHT = ["rgb(15, 23, 42)", "rgb(0, 135, 127)"];
   const DARK = ["rgb(248, 250, 252)", "rgb(45, 212, 191)"];
@@ -146,11 +146,12 @@ test("the logo and the two-coloured name: menu open and folded, tablet, phones, 
     if (width >= 360 && width < 761) assert.equal(v.size, "22px", at);
     await q.close();
   }
-  for (const [url, theme, width] of [["/account/login", "light", 1440], ["/account/register", "midnight", 1440], ["/admin/login", "emerald", 360]]) {
+  // The sign-in and register pages show the name on the navy part, in the colours for dark, and on a phone above the form.
+  for (const [url, theme, width, colours, logo] of [["/account/login", "light", 1440, DARK, 44], ["/account/register", "midnight", 1440, DARK, 44], ["/account/login", "light", 390, LIGHT, 36], ["/account/register", "midnight", 360, DARK, 36], ["/account/forgot", "light", 1440, LIGHT, 36], ["/admin/login", "emerald", 360, DARK, 32]]) {
     const q = await browser.page(BASE, { width, hash: null, cookie: "atc_theme=" + theme });
     await q.open(url);
     const v = await look(q);
-    assert.deepEqual([v.colours, v.logo.w, v.size], [theme === "light" ? LIGHT : DARK, width < 641 ? 32 : 36, "22px"], url);
+    assert.deepEqual([v.colours, v.logo.w, v.size], [colours, logo, "22px"], url);
     assert.ok(v.name.r <= v.next.l, url);
     await q.close();
   }
@@ -165,7 +166,8 @@ test("register, see the profile, sign out, sign in again", { skip }, async () =>
   await p.type('input[name="name"]', "UI Member");
   await p.type('input[name="email"]', email);
   await p.type('input[name="password"]', pass);
-  await p.click("main button");
+  await p.type('input[name="confirm"]', pass);
+  await p.click(".go");
   await p.until(`!!document.querySelector(".app .content")`);
   await p.open("/account");
   await p.until(`document.querySelector(".ac-who h2 span")?.textContent === "UI Member"`);
@@ -183,11 +185,11 @@ test("register, see the profile, sign out, sign in again", { skip }, async () =>
   await p.open("/account/login");
   await p.type('input[name="email"]', email);
   await p.type('input[name="password"]', "not-the-password");
-  await p.click("main button");
+  await p.click(".go");
   await p.until(`!!document.querySelector('[role="alert"]')`);
   await p.type('input[name="email"]', email);
   await p.type('input[name="password"]', pass);
-  await p.click("main button");
+  await p.click(".go");
   await p.until(`!!document.querySelector(".app .content")`);
   await p.open("/account");
   await p.until(`document.querySelector(".ac-who h2 span")?.textContent === "UI Member"`);
@@ -204,9 +206,10 @@ test("the language and the theme are kept, also on the account pages", { skip },
   await p.until(`/atc_lang=km/.test(document.cookie) && /atc_theme=midnight/.test(document.cookie)`);
   await p.open("/account/login");
   assert.equal(await p.ev(`document.body.className`), "km");
-  assert.equal(await p.ev(`document.querySelector("h1").innerText.trim()`), "ចូលគណនី");
+  assert.equal(await p.ev(`document.querySelector("h1").innerText.trim()`), "សូមស្វាគមន៍ការត្រឡប់មកវិញ");
   assert.equal(await p.ev(`getComputedStyle(document.body).colorScheme`), "dark");
-  await p.click(".top button");
+  await p.click(".lang summary");
+  await p.click(".lang button", "English");
   await p.until(`document.body.className === "en"`);
   assert.ok((await p.ev("location.href")).endsWith("/account/login"), "back on the same page");
   await p.close();
@@ -289,7 +292,7 @@ const HERE = new Date(Date.now() + 252e5).toISOString().slice(0, 7); // this mon
 const monthBefore = (n) => new Date(Date.UTC(+HERE.slice(0, 4), +HERE.slice(5) - 1 - n, 1)).toISOString().slice(0, 7);
 
 test("the P&L cards take their colour and icon from the real result, in every period and account", { skip }, async () => {
-  const fields = new URLSearchParams({ email: "cards@example.test", name: "Cards", password: "a-long-test-phrase-9" });
+  const fields = new URLSearchParams({ email: "cards@example.test", name: "Cards", password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" });
   const r = await fetch(BASE + "/account/register", { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: fields });
   const cookie = r.headers.get("set-cookie").split(";")[0];
   // This month ends above zero, the month before below zero, the one before that has nothing.
@@ -387,7 +390,7 @@ test("the P&L cards: a loading bar while waiting, a dash after a failure, four, 
 
 test("the dashboard is the same page for everyone; only the heading and the button of the banner change", { skip }, async () => {
   const name = "Sok <b>Dara</b>"; // shown as it is written, never as a tag
-  const fields = new URLSearchParams({ email: "banner@example.test", name, password: "a-long-test-phrase-9" });
+  const fields = new URLSearchParams({ email: "banner@example.test", name, password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" });
   const r = await fetch(BASE + "/account/register", { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: fields });
   const fresh = r.headers.get("set-cookie").split(";")[0];
   const PARTS = `[...document.querySelector(".dash").children].map((e) => e.className + ":" + e.querySelector("h2").id).join()`;

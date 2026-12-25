@@ -67,7 +67,7 @@ before(async () => {
   });
   for (const end = Date.now() + 40000; !(await list().catch(() => null)); await sleep(200)) if (Date.now() > end) throw Error("the site did not start");
   owner = cookieOf(await form("/signin-with-chatgpt", { as: "owner" }));
-  member = cookieOf(await form("/account/register", { email: "brokers@example.test", name: "Member", password: "a-long-test-phrase-9" }));
+  member = cookieOf(await form("/account/register", { email: "brokers@example.test", name: "Member", password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" }));
   browser = await launch();
 });
 // One published listing with the approved link, also after a test that stopped half way.

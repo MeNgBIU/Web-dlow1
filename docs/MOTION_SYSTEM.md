@@ -16,7 +16,7 @@ Why things are the way they are: `docs/MOTION_AUDIT.md`.
 | `--ease-in` | `cubic-bezier(.5,0,.9,.5)` | what goes away |
 | `--ease-in-out` | `cubic-bezier(.4,0,.2,1)` | what moves from place to place |
 
-The sign-in and Admin pages are made by the server without these files. They repeat 180 ms and 100 ms in `lib/server/html.ts`.
+The sign-in and Admin pages are made by the server without these files. They repeat 180 ms and 100 ms in `lib/server/html.ts` and `lib/server/authPages.ts`.
 
 ## Parts
 

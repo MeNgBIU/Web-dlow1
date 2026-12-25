@@ -31,12 +31,12 @@ test("a database of version 8 keeps every account, and nobody has a picture befo
   const made = spawnSync(process.execPath, ["--input-type=module", "-e", `(await import(${JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, "../lib/server/db.ts")).href)})).getDb().close()`], { encoding: "utf8", env: process.env });
   assert.equal(made.status, 0, made.stderr);
   const old = new DatabaseSync(file);
-  old.exec(`DROP TABLE user_avatars; PRAGMA user_version = 8;
+  old.exec(`DROP TABLE google_requests; DROP TABLE user_google; DROP TABLE user_avatars; PRAGMA user_version = 8;
     INSERT INTO users (id, email, name, password_hash, role, created, updated) VALUES ('u-ana', 'ana@example.test', 'Ana', 'x', 'admin', 5, 5), ('u-ben', 'ben@example.test', 'Ben', 'x', 'member', 6, 6);`);
   const before = JSON.stringify(old.prepare("SELECT * FROM users ORDER BY id").all());
   old.close();
   const d = getDb();
-  assert.equal((d.prepare("PRAGMA user_version").get() as any).user_version, 9);
+  assert.equal((d.prepare("PRAGMA user_version").get() as any).user_version, 10);
   assert.equal(JSON.stringify(d.prepare("SELECT * FROM users ORDER BY id").all()), before);
   assert.deepEqual([avatarOf("u-ana"), avatarOf("u-ben")], [INITIALS, INITIALS]);
 });

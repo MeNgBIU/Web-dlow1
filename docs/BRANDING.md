@@ -9,7 +9,7 @@ Only the round logo came with the brief. The picture of Option B was not attache
 | Light | `#0F172A` and `#00877F` |
 | Dark (midnight, emerald) | `#F8FAFC` and `#2DD4BF` |
 | Letters | Outfit 700, 22 px, spacing -0.5 px, line height 1.2. Only for the name; the rest of the site keeps Inter and Noto Sans Khmer |
-| Logo | 36 x 36 px, on phones 32 x 32 px, 10 px beside the name, always on the left |
+| Logo | 36 x 36 px, on phones 32 x 32 px, 10 px beside the name, always on the left. Sign-in and register: 44 x 44 px on the navy part, 36 x 36 px on phones |
 | Menu folded, and 761 to 1100 px | Only the logo, in the same place, above the icons |
 | Small phones | Up to 345 px the name is 16 px. On the connected MT5 accounts page, where the account stands in the same bar: 16 px up to 404 px, only the logo up to 345 px |
 

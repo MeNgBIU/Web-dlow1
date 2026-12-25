@@ -3,6 +3,45 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-25 20:25: Sign in with Google (owner's brief, "Start implementation now")
+
+**NOT on 3010, NOT committed.** On top of `0289a85` and of the uncommitted sign-in pages of 2026-12-23 11:15 below, which it extends. Rules, dangers and the owner's steps in Google Cloud: `GOOGLE_SIGN_IN.md`; in Khmer: `OWNER_GUIDE-KH.md`, part 6.
+- The official button "Continue with Google" (popup) on `/account/login` and `/account/register`. New person: new account, always a normal user. Known person: the same account, by Google's `sub`. An existing account with that address: its password is asked for once, then both ways work.
+  Administrators are never signed in or connected this way. Google away: a message, the form works as before.
+- The token is checked on the server (signature, issuer, client ID, times, a value bound to one browser, once only). No client secret, no Firebase, no new package. Off without `ATC_GOOGLE_CLIENT_ID`; `node scripts/mt5-pilot.mjs google on | off` for 3010.
+- Files: new `lib/server/google.ts`, `tests/{google-fixture.ts,google.unit.test.ts,google.test.mjs,google-ui.test.mjs}`, `docs/GOOGLE_SIGN_IN.md`; changed `lib/server/{accounts,auth,authPages,html,db,admin}.ts`, `app/account/[...view]/route.ts`, `app/api/account/route.ts`,
+  `components/MyAccount.tsx`, `scripts/{account,mt5-pilot}.mjs`, `.env.example`, `package.json` (scripts), `tests/{browser,pilot-tool.test}.mjs`, `tests/{academy,avatars,drawing-store}.unit.test.ts` (version 10). Database: migration 10, two new tables, nothing else touched.
+- Found while reviewing and closed before anything was put anywhere: somebody who had a company address before could still have come in through Google after its new owner had set a new password. A new password through a letter now ends the Google connection of every address that is not `@gmail.com`. The test for it fails on the build without this.
+- Tests on a copy (SIMULATED Google, invented people, no letter sent): tsc (also in the folder) and build PASS; unit 288/288, google 16/16, google-ui 8/8, auth-ui 11/11, api 50/50, ui 29/29, account-ui 20/20, accounts-ui 15/15, pnl-ui 9/9, brokers-ui 12/12, academy-ui 11 and 1 skipped (pictures),
+  mt5 29 + 27, seven account and guest tests of market-ui 7/7. All of them were run on the final code.
+- With the real script and client ID, nobody signed in: the button in English and Khmer and three themes without an error of the page rules; Google's window accepts `http://localhost:3010` and `http://127.0.0.1:3010` and refuses an address that is not entered.
+- PENDING (owner): a sign-in with a real Google account; the Tailscale address in Google Cloud; removing the client secret that was seen. NOT TESTED: physical phones, Safari, Firefox, browsers inside Telegram and Facebook. NOT RUN: the rest of market-ui, desk-ui, indicators-ui, chart, econ-ui, market.
+- Pictures: `docs/screenshots/google-sign-in/` (12; invented people, nobody signed in). The other project notes were updated after the owner's yes.
+- Codex review prompt: review the uncommitted Google sign-in (the files above) against `AGENTS.md` and `GOOGLE_SIGN_IN.md`. Look for: a token accepted with a wrong signature, method, issuer, client ID, time or nonce, or a second time; anything taken from the browser instead of the token;
+  an existing account opened or connected without its password; two accounts for one `sub`; an administrator who comes in through Google, or a Google session that becomes one; a limit that can be gone around at `/account/google/connect`; a token, key or `sub` in a log, letter, message or address;
+  a page other than these two that may load something from Google; a sign-in with email and password that works differently from before.
+
+## 2026-12-23 11:15: sign-in and register pages after the owner's reference picture (owner's brief)
+
+**On 3010 since 2026-12-23 11:16 (owner asked). NOT committed.** On top of `bd8477b`, beside the uncommitted indicator work of 03:21, which was not touched. Everything in one document: `AUTH_REDESIGN_REPORT.md`.
+- `/account/login` and `/account/register`: navy part with candles and form beside it, one column on phones; password typed twice; an eye for each password; messages below the fields; language changed in place; sent once with a turning ring.
+- Files: new `lib/server/authPages.ts`, `public/art/auth-chart.svg`, `tools/auth-art.mjs`, `tests/auth-ui.test.mjs`, `docs/AUTH_REDESIGN_REPORT.md`, `docs/screenshots/auth-redesign/`; changed `lib/server/{html,accounts,auth}.ts`,
+  `app/account/[...view]/route.ts`, `package.json` (one script), ten tests (the repeated password; `ui` also the new layout). No new package, no database change, no change of sessions, roles, letters, access codes or MT5.
+- `POST /account/register` now needs `confirm`. It is compared on the server and not stored.
+- These two pages have one small script, allowed only by its hash in the Content-Security-Policy. They work without it too.
+- **Older fault closed (also on 3010 since 11:16):** `return_to` with a tab in it (`/<tab>/other.site`) passed `safeReturn`, and a correct sign-in then led to the other site.
+- Tests on a copy (SIMULATED, FIXTURE, invented people, no letter sent): tsc and build PASS; unit 279/279, api 50/50, auth-ui 11/11, test:ui 29/29, accounts-ui 15/15, account-ui 20/20, pnl-ui 9/9, brokers-ui 12/12, academy-ui 11/11 (pictures skipped),
+  mt5 29 + 27/27, six account tests of market-ui 6/6. In the project folder: tsc PASS, unit 279/279. Five neighbouring pages are the same as on 3010, pixel by pixel.
+- 3010: build `OZNQ0Zkv_6kg6Avp6fye6`, made outside the folder from the files of the folder (indicator work included, as before). Only 3010 restarted (away 5.8 s), 3020 kept running, no MT5 session was open. Backup
+  `backups/angkor-backup-2026-12-23_111508-772` undamaged; all 28 table counts unchanged, database 9, PILOT, tailnet only. Seen there as a guest: seven views equal the tested pictures, no page error on these and the eleven other pages.
+- Way back: stop the 3010 window, put `backups/build-before-auth-Cuhkg-z_RjxOvEc0zSTXb` in place of `.next`, run the task "Dlowfinancial pilot". The data needs no change; the `return_to` fault is then open again. NOT TESTED.
+- For the next build outside the folder: `node_modules` must be a real copy, Turbopack refuses a link that leaves the folder. And `node scripts/mt5-pilot.mjs` without a word behind it starts 3010, it is not a help text
+  (run once by mistake while 3010 was running: it stopped at the used port, nothing changed).
+- NOT TESTED: signing in and registering on 3010, physical phones, Safari, Firefox, a real password manager, a screen reader. NOT RUN: the rest of market-ui, desk-ui, indicators-ui, chart, econ-ui, market.
+- Codex review prompt: review the uncommitted sign-in work (the files above, not the indicator files) against `AGENTS.md` and `AUTH_REDESIGN_REPORT.md`. Look for: a `return_to` that still leads to another site; a typed name, address or
+  `return_to` that reaches the page as HTML or script; a password in an answer, a log, storage or an address; a message that tells more about existing accounts than before; a script or style the Content-Security-Policy should refuse;
+  a form that stays blocked after "back" in the browser; an account made although the two passwords differ; a page of `lib/server/html.ts` other than these two that changed.
+
 ## 2026-12-23 03:21: any number of each indicator on a chart (owner's brief, plan approved)
 
 **On 3010 since 2026-12-23 08:13, committed 2026-12-25 (owner asked). NOT pushed.** On top of `bd8477b`. 3010 also has the sign-in pages of 11:15, which are work of their own and not in this commit. Everything in one document: `INDICATOR_INSTANCES.md`.

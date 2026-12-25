@@ -11,6 +11,7 @@
 //   node scripts/mt5-pilot.mjs real test <account-id> <server-key> <login>
 //                                                            allow exactly one real-money account of one person, read-only
 //   node scripts/mt5-pilot.mjs real everyone | off           for all members (production only, after the test matched), or nobody
+//   node scripts/mt5-pilot.mjs google [on | off]             the button "Continue with Google" on the sign-in pages
 //   node scripts/mt5-pilot.mjs market <member-id> | off      the one member who sees the native chart (the broker's prices)
 // Copy C:\AngkorMT5\worker.secret from the VPS into data/mt5-pilot/ yourself, then start the pilot again.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -122,7 +123,18 @@ if (cmd === "market") {
   console.log(`Native chart: ${id === "off" ? "OFF for members" : "shown only to " + id}. Restart the pilot website to apply.`);
   process.exit(0);
 }
-if (cmd) stop("Usage: node scripts/mt5-pilot.mjs [member ... | account ... | reconcile ... | timings ... | mode ... | real ... | market ...]");
+// The website's own client ID in Google Cloud. It is public: every visitor's browser gets it. The client secret is not used anywhere.
+const GOOGLE_CLIENT_ID = "515492160849-34cfakkh4rbd2i8smpe79jh2k6tjqk1h.apps.googleusercontent.com";
+const googleOff = path.join(dir, "google-off");
+if (cmd === "google") {
+  const [to] = args;
+  if (to && to !== "on" && to !== "off") stop("Usage: node scripts/mt5-pilot.mjs google [on | off]");
+  if (to === "off") writeFileSync(googleOff, "");
+  if (to === "on") rmSync(googleOff, { force: true });
+  console.log(`Google sign-in: ${existsSync(googleOff) ? "OFF. Email and password work as before; accounts made with Google need a reset-link to get a password" : "ON"}.${to ? " " + RESTART : ""}`);
+  process.exit(0);
+}
+if (cmd) stop("Usage: node scripts/mt5-pilot.mjs [member ... | account ... | reconcile ... | timings ... | mode ... | real ... | google ... | market ...]");
 
 function stop(message) {
   console.error(message);
@@ -163,6 +175,7 @@ const env = {
   ATC_PILOT_AUTH: "1", // invited members use an access code
   ATC_ACCOUNTS: "1", // website accounts with email and password
   ATC_LOCAL_AUTH: "0", // the password-free test sign-in stays off
+  ATC_GOOGLE_CLIENT_ID: existsSync(googleOff) ? "" : GOOGLE_CLIENT_ID,
   ATC_MT5_ALLOW_SIMULATED: "",
   ATC_MT5_REAL_MEMBER: existsSync(realFile) ? readFileSync(realFile, "utf8").trim() : "",
   ATC_MT5_REAL_APPROVED: existsSync(approvedFile) ? (readFileSync(approvedFile, "utf8").trim() === "all" ? "all" : "1") : "",

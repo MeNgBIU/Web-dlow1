@@ -9,7 +9,8 @@ Labels: **PASS** was run. **SIMULATED** passed with invented MT5 accounts only. 
 
 | Requirement | State | Evidence and limits |
 |---|---|---|
-| Registration and login | Complete | `/account`, `ATC_ACCOUNTS=1`. API tests PASS. No mail provider: the owner confirms addresses with `scripts/account.mjs` |
+| Registration and login | Complete. New look of both pages on 3010 since 2026-12-23 11:16, not committed | `/account`, `ATC_ACCOUNTS=1`. API tests PASS. Pages: `AUTH_REDESIGN_REPORT.md`. No mail provider: the owner confirms addresses with `scripts/account.mjs` |
+| Sign in with Google | Built and tested on a copy (SIMULATED Google), not on 3010, not committed | `GOOGLE_SIGN_IN.md`, 2026-12-25. Migration 10. A real sign-in: PENDING (owner) |
 | One broker: Lirunex | Complete, on 3000 and 3010 | `OPEN_BROKERS` in `lib/mt5Brokers.ts`, enforced on the server. Other brokers stay known for old accounts. The P&L connector offers `LirunexLimited-Demo`. One real demo account connected on 2026-12-20: balance and deposit PASS, closed trades PENDING |
 | Website roles and admin | Complete, on 3000 and 3010 | ADMIN and USER, `/admin/login`, eight admin sections, `OWNER_GUIDE-KH.md`. No admin account exists until the owner makes it |
 | Pilot and production mode | Code complete, production OFF | `node scripts/mt5-pilot.mjs mode`. SIMULATED |

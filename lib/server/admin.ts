@@ -10,6 +10,7 @@ import { mailEnabled } from "./accounts.ts";
 import { accountsEnabled, localAuthEnabled, pilotAuthEnabled, SESSION_DAYS } from "./auth.ts";
 import { accountViews } from "./broker.ts";
 import { getDb } from "./db.ts";
+import { googleClient } from "./google.ts";
 import { sourceStatus } from "./econ.ts";
 import { html, page, say, type Raw } from "./html.ts";
 import { guestsAllowed } from "./market/access.ts";
@@ -111,14 +112,14 @@ function modeCard() {
 
 function users() {
   const rows = all(`SELECT u.*, (SELECT COUNT(*) FROM broker_connections c WHERE c.user = u.id AND c.state = 'verified') AS mt5,
-      (SELECT MAX(seen) FROM user_sessions s WHERE s.user = u.id) AS seen FROM users u ORDER BY u.role, u.created DESC LIMIT 300`);
+      (SELECT MAX(seen) FROM user_sessions s WHERE s.user = u.id) AS seen, EXISTS (SELECT 1 FROM user_google g WHERE g.user = u.id) AS google FROM users u ORDER BY u.role, u.created DESC LIMIT 300`);
   const codes = all("SELECT id, name, revoked, created FROM pilot_users ORDER BY revoked IS NOT NULL, created DESC LIMIT 100");
   return html`${card(
     say("គណនីគេហទំព័រ", "Website accounts"),
     table(
       [say("ឈ្មោះ", "Name"), say("អ៊ីមែល", "Email"), "Role", say("ស្ថានភាព", "Status"), "MT5", say("ចូលចុងក្រោយ", "Last seen"), say("ចុះឈ្មោះ", "Registered"), ""],
       rows.map(
-        (u) => html`<tr><td>${u.name}<br><small>${u.id.slice(0, 13)}</small></td><td>${u.email}<br><small>${u.email_verified ? say("បានផ្ទៀងផ្ទាត់", "verified") : say("មិនទាន់ផ្ទៀងផ្ទាត់", "not verified")}</small></td>
+        (u) => html`<tr><td>${u.name}<br><small>${u.id.slice(0, 13)}</small></td><td>${u.email}<br><small>${u.email_verified ? say("បានផ្ទៀងផ្ទាត់", "verified") : say("មិនទាន់ផ្ទៀងផ្ទាត់", "not verified")}${u.google ? " · Google" : ""}</small></td>
 <td><span class="badge ${u.role === "admin" ? "ok" : ""}">${u.role === "admin" ? "ADMIN" : "USER"}</span></td><td>${u.status === "active" ? good(say("សកម្ម", "active")) : bad(say("បានបិទ", "disabled"))}</td><td>${u.mt5}</td><td>${when(u.seen)}</td><td>${when(u.created)}</td>
 <td>${
           u.role === "admin"
@@ -345,7 +346,7 @@ function security() {
   const proven = (process.env.ATC_MT5_PROVEN || "").split(",");
   const yes = (v: boolean) => (v ? good(say("រួច", "done")) : bad(say("មិនទាន់", "not yet")));
   const admins = all("SELECT id, name, status FROM users WHERE role = 'admin' ORDER BY created");
-  const events = all("SELECT at, user, action, target FROM audit_events WHERE action LIKE 'admin-%' OR action LIKE 'owner-%' OR action LIKE 'password-%' ORDER BY at DESC LIMIT 50");
+  const events = all("SELECT at, user, action, target FROM audit_events WHERE action LIKE 'admin-%' OR action LIKE 'owner-%' OR action LIKE 'password-%' OR action = 'google-linked' ORDER BY at DESC LIMIT 50");
   return html`${modeCard()}
 ${card(
   say("មុនបើក Production", "Before production"),
@@ -361,6 +362,7 @@ ${card(
   say("ការចូលគណនី", "Sign-in"),
   facts([
     [say("ចុះឈ្មោះដោយអ៊ីមែល", "Email registration"), accountsEnabled() ? good(say("បើក", "on")) : say("បិទ", "off")],
+    [say("ចូលដោយ Google (User ប៉ុណ្ណោះ)", "Google sign-in (users only)"), googleClient() ? good(say("បើក", "on")) : say("បិទ", "off")],
     [say("Access code ចាស់", "Earlier access codes"), pilotAuthEnabled() ? say("បើក", "on") : say("បិទ", "off")],
     [say("ការចូលសាកល្បងគ្មានលេខសម្ងាត់", "Password-free test sign-in"), localAuthEnabled() ? bad(say("បើក៖ សម្រាប់ PC នេះប៉ុណ្ណោះ", "on: for this PC only")) : good(say("បិទ", "off"))],
     [say("រយៈពេលចូល", "A sign-in lasts"), say(`${SESSION_DAYS} ថ្ងៃ`, `${SESSION_DAYS} days`)],

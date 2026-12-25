@@ -70,3 +70,5 @@ handover log and file dates.
 | 2026-12-23 02:27 | Official round logo and two-coloured name Dlowfinancial (Outfit) in sidebar, phone header, sign-in and admin pages; browser icon; on 3010 since 02:29; committed |
 | 2026-12-23 02:47 | Text that was too large made a little smaller on eight pages (`TYPOGRAPHY.md`); only font sizes; on 3010 since 02:52; committed |
 | 2026-12-23 03:21 | Any number of each indicator on a chart, each with its own settings, look, pane and name; one list for all kinds, older records are taken over; on 3010 since 08:13; committed 2026-12-25 |
+| 2026-12-23 11:15 | Sign-in and register pages after the owner's reference picture; password typed twice; a fault in the way back after sign-in closed; on 3010 since 11:16; not committed |
+| 2026-12-25 20:25 | Sign in with Google on the sign-in and register pages (official button, popup); existing accounts are connected only after their password, administrators never; migration 10; tested on a copy with a simulated Google; not on 3010, not committed |

@@ -9,9 +9,10 @@ const PLACES = [process.env.ATC_CHROME, "C:/Program Files/Google/Chrome/Applicat
 export const chrome = PLACES.find((p) => p && existsSync(p));
 const CODES = { Enter: 13, Escape: 27, Tab: 9 };
 
-export async function launch() {
+/** `more`: further switches for Chrome, for example to give a name another address. */
+export async function launch(more = []) {
   const dir = mkdtempSync(path.join(tmpdir(), "atc-ui-"));
-  const child = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio", "about:blank"], { stdio: "ignore" });
+  const child = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio", ...more, "about:blank"], { stdio: "ignore" });
   const gone = new Promise((r) => child.once("exit", r));
   const file = path.join(dir, "DevToolsActivePort");
   let address = [];
@@ -37,8 +38,10 @@ export async function launch() {
       ws.send(JSON.stringify({ id: count, method, params, sessionId }));
     });
 
-  /** A page in its own private context, or a second tab `beside` another page. `errors` collects uncaught errors and console errors. */
-  async function page(base, { width = 1440, height = 900, cookie = "", hash = "", lang = "en", theme = "light", beside = null } = {}) {
+  /** A page in its own private context, or a second tab `beside` another page. `errors` collects uncaught errors and console errors.
+   *  `outside(url)` stands in for the internet: it gives { type, body } for an address of another website, or null when that cannot be reached;
+   *  a promise answers later, or never. */
+  async function page(base, { width = 1440, height = 900, cookie = "", hash = "", lang = "en", theme = "light", beside = null, outside = null } = {}) {
     const { browserContextId } = beside ? { browserContextId: beside.context } : await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
@@ -50,10 +53,17 @@ export async function launch() {
         film.push({ data: params.data, t: params.metadata.timestamp });
         s("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => {});
       }
+      if (method === "Fetch.requestPaused") {
+        const { requestId, request } = params;
+        const own = request.url.startsWith(base) || /^(data|blob):/.test(request.url);
+        Promise.resolve(own || outside(request.url))
+          .then((a) => (own ? s("Fetch.continueRequest", { requestId }) : a ? s("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: a.type }], body: Buffer.from(a.body).toString("base64") }) : s("Fetch.failRequest", { requestId, errorReason: "InternetDisconnected" })))
+          .catch(() => {}); // the page went away in the meantime
+      }
       if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
       if (method === "Runtime.consoleAPICalled" && params.type === "error") errors.push(params.args.map((a) => a.value || a.description).join(" "));
     });
-    await Promise.all([s("Page.enable"), s("Runtime.enable"), s("Network.enable")]);
+    await Promise.all([s("Page.enable"), s("Runtime.enable"), s("Network.enable"), outside && s("Fetch.enable", { patterns: [{ urlPattern: "*" }] })]);
     const size = (w, h = height) => s("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
     await size(width);
     for (const pair of cookie ? [cookie] : []) await s("Network.setCookie", { name: pair.slice(0, pair.indexOf("=")), value: pair.slice(pair.indexOf("=") + 1), url: base });

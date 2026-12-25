@@ -48,7 +48,7 @@ const who = async (cookie) => (await (await get("/api/mt5/accounts", cookie)).js
 const mails = () => readdirSync(outbox).sort().map((f) => readFileSync(path.join(outbox, f), "utf8"));
 const linkIn = (mail) => /https?:\/\/\S+token=\S+/.exec(mail)[0].replace(/^https?:\/\/[^/]+/, "");
 const register = async (email, name) => {
-  const r = await form("/account/register", { email, name, password: PASS, role: "admin" });
+  const r = await form("/account/register", { email, name, password: PASS, confirm: PASS, role: "admin" });
   assert.equal(r.status, 303);
   return jar(r);
 };
@@ -59,13 +59,17 @@ let ben;
 
 test("registration: input is checked, the password is stored only as a hash, the cookie is protected", async () => {
   for (const bad of [
-    { email: "not-an-address", name: "Ana", password: PASS },
-    { email: "ana@example.test", name: " ", password: PASS },
-    { email: "ana@example.test", name: "Ana", password: "short" },
-    { email: "ana@example.test", name: "Ana", password: "Password123!" },
+    { email: "not-an-address", name: "Ana", password: PASS, confirm: PASS },
+    { email: "ana@example.test", name: " ", password: PASS, confirm: PASS },
+    { email: "ana@example.test", name: "Ana", password: "short", confirm: "short" },
+    { email: "ana@example.test", name: "Ana", password: "Password123!", confirm: "Password123!" },
+    { email: "ana@example.test", name: "Ana", password: PASS, confirm: PASS + "x" },
+    { email: "ana@example.test", name: "Ana", password: PASS, confirm: "" },
+    { email: "ana@example.test", name: "Ana", password: PASS },
   ])
     assert.equal((await form("/account/register", bad)).status, 400);
-  const r = await form("/account/register", { email: " Ana@Example.test ", name: "<b>Ana</b>", password: PASS });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users").get().n, 0, "a refused form makes no account");
+  const r = await form("/account/register", { email: " Ana@Example.test ", name: "<b>Ana</b>", password: PASS, confirm: PASS });
   assert.equal(r.status, 303);
   assert.match(r.headers.get("set-cookie"), /HttpOnly; SameSite=Lax/);
   ana = jar(r);
@@ -78,14 +82,14 @@ test("registration: input is checked, the password is stored only as a hash, the
   const profile = await (await get("/account", ana)).text();
   assert.ok(profile.includes("<main") && !profile.includes("<b>Ana"), "a name is never HTML");
   assert.equal((await (await get("/api/account", ana)).json()).person.name, "<b>Ana</b>");
-  assert.equal((await form("/account/register", { email: "ANA@example.test", name: "Other", password: PASS })).status, 400);
+  assert.equal((await form("/account/register", { email: "ANA@example.test", name: "Other", password: PASS, confirm: PASS })).status, 400);
   ben = await register("ben@example.test", "Ben");
 });
 
 test("forms from another site are refused and return_to cannot leave this site", async () => {
   assert.equal((await form("/account/login", { email: "ana@example.test", password: PASS }, "", { Origin: "https://evil.example" })).status, 403);
   assert.equal((await form("/account/logout", {}, ana, { Origin: "https://evil.example" })).status, 403);
-  for (const to of ["https://evil.example", "//evil.example", "/\\evil.example"])
+  for (const to of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example"])
     assert.equal((await form("/account/login", { email: "ana@example.test", password: PASS, return_to: to })).headers.get("location"), "/");
   assert.equal((await form("/signin-with-chatgpt", { as: "owner" })).status, 403, "the password-free test sign-in is off");
 });

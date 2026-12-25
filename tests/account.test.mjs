@@ -43,7 +43,7 @@ const jar = (r) => r.headers.get("set-cookie").split(";")[0];
 const signIn = async (email, password = PASS) => jar(await form("/account/login", { email, password }));
 const mine = async (cookie) => (await fetch(BASE + "/api/account", { headers: { Cookie: cookie } })).json();
 const register = async (name) => {
-  const cookie = jar(await form("/account/register", { email: name.toLowerCase() + "@example.test", name, password: PASS }));
+  const cookie = jar(await form("/account/register", { email: name.toLowerCase() + "@example.test", name, password: PASS, confirm: PASS }));
   return { cookie, id: db.prepare("SELECT id FROM users WHERE name = ?").get(name).id, ws: (await mine(cookie)).workspace };
 };
 const post = (who, body, headers = {}) => fetch(BASE + "/api/account", { method: "POST", headers: { "Content-Type": "application/json", Cookie: who.cookie, Origin: BASE, "X-Angkor": "account", ...headers }, body: JSON.stringify({ workspace: who.ws, ...body }) });

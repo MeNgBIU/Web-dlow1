@@ -20,7 +20,7 @@ let site, browser, logs = "", owner = "", user = "", count = 0;
 const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
 const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
 /** A new member of the website, without MT5. */
-const member = async () => cookieOf(await form("/account/register", { email: `mt5-${++count}@example.test`, name: "Member " + count, password: "a-long-test-phrase-9" }));
+const member = async () => cookieOf(await form("/account/register", { email: `mt5-${++count}@example.test`, name: "Member " + count, password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" }));
 const get = async (cookie, url) => {
   const r = await fetch(BASE + url, { headers: cookie ? { Cookie: cookie } : {} });
   return { status: r.status, body: await r.json().catch(() => null) };

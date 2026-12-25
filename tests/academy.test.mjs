@@ -16,7 +16,7 @@ let server, owner, ana, ben;
 
 const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
 const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
-const member = async (n) => cookieOf(await form("/account/register", { email: n + "@example.test", name: n, password: "a-long-test-phrase-9" }));
+const member = async (n) => cookieOf(await form("/account/register", { email: n + "@example.test", name: n, password: "a-long-test-phrase-9", confirm: "a-long-test-phrase-9" }));
 const send = async (url, who, body, header = "lesson-editor") => {
   const r = await fetch(BASE + url, { method: "POST", headers: { "Content-Type": "application/json", "X-Angkor": header, ...(who ? { Cookie: who } : {}) }, body: JSON.stringify(body) });
   return { status: r.status, body: await r.json().catch(() => null) };

@@ -1,60 +1,23 @@
-// Website account pages: login, register, forgot, reset, verify. Plain forms, no script needed.
+// Website account pages: login, register, google (drawn in lib/server/authPages.ts), forgot, reset, verify. Plain forms, no script needed.
+// google: Google's signed token arrives here, and an account that already has the address is connected here after its password.
 // "My account" itself is app/account/page.tsx; what it reads and changes goes through app/api/account.
 // GET shows a page and never changes anything. POST works only from this site's own pages.
 import * as acc from "@/lib/server/accounts";
-import { accountsEnabled, cookieFrom, formFromHere, pilotAuthEnabled, safeReturn, sessionCookie, userFrom } from "@/lib/server/auth";
+import { accountsEnabled, cookieFrom, formFromHere, privateCookie, safeReturn, sessionCookie, userFrom } from "@/lib/server/auth";
+import { link, linkPage, loginPage, problem, registerPage } from "@/lib/server/authPages";
+import { audit } from "@/lib/server/db";
+import { GoogleError, importPicture, NONCE_COOKIE, readIdToken } from "@/lib/server/google";
 import { html, page, say } from "@/lib/server/html";
-import { clientIp } from "@/lib/server/limit";
+import { clientIp, limited } from "@/lib/server/limit";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ view: string[] }> };
 
-const PROBLEM: Record<string, [km: string, en: string]> = {
-  disabled: ["ការចុះឈ្មោះមិនទាន់បើកទេ", "Accounts are not turned on here."],
-  "bad-email": ["អ៊ីមែលមិនត្រឹមត្រូវ", "That email address is not valid."],
-  "bad-name": ["សូមបញ្ចូលឈ្មោះ", "Please enter a name."],
-  "bad-password": ["លេខសម្ងាត់ត្រូវមាន 10 ទៅ 128 តួ", "The password must have 10 to 128 characters."],
-  "weak-password": ["លេខសម្ងាត់ងាយទាយពេក", "That password is too easy to guess."],
-  "email-in-use": ["អ៊ីមែលនេះមានគណនីរួចហើយ។ សូមចូលគណនី", "This email already has an account. Please sign in."],
-  "bad-login": ["អ៊ីមែល ឬលេខសម្ងាត់មិនត្រឹមត្រូវ", "The email or password is not correct."],
-  "too-many": ["ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំ 15 នាទី", "Too many attempts. Please wait 15 minutes."],
-  "bad-link": ["តំណនេះផុតកំណត់ ឬបានប្រើរួច", "This link has expired or was already used."],
-  "no-mail": ["គេហទំព័រនេះមិនទាន់អាចផ្ញើអ៊ីមែលទេ។ សូមទាក់ទងម្ចាស់ដើម្បីទទួលតំណប្ដូរលេខសម្ងាត់", "This site cannot send email yet. Ask the owner for a reset link."],
-};
-const oops = (code: string | null) => code && html`<p class="msg err" role="alert">${say(...(PROBLEM[code] || (["មានបញ្ហា។ សូមព្យាយាមម្ដងទៀត", "Something went wrong. Please try again."] as const)))}</p>`;
-const notMt5 = html`<p>${say("នេះជាគណនីគេហទំព័រ។ កុំប្រើលេខសម្ងាត់ MT5 នៅទីនេះ។", "This is your website account. Do not use an MT5 password here.")}</p>`;
-const link = (view: string, back: string) => "/account/" + view + (back === "/" ? "" : "?return_to=" + encodeURIComponent(back));
-const hidden = (back: string) => html`<input type="hidden" name="return_to" value="${back}">`;
+const oops = (code: string | null) => code && html`<p class="msg err" role="alert">${say(...problem(code))}</p>`;
 const email = html`<label>${say("អ៊ីមែល", "Email")}<input name="email" type="email" autocomplete="username" required></label>`;
 const newPassword = html`<label>${say("លេខសម្ងាត់ថ្មី", "New password")}<input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><small>${say("យ៉ាងតិច 10 តួ", "At least 10 characters")}</small>`;
 const goBack = (to: string) => html`<a href="${to}">${say("ត្រឡប់ទៅគេហទំព័រ", "Back to the website")}</a>`;
 const signInLink = html`<nav><a href="/account/login">${say("ចូលគណនី", "Sign in")}</a></nav>`;
-
-const loginPage = (back: string, error: string | null = null, status = 200) =>
-  page(
-    "Sign in",
-    html`<section class="card"><h1>${say("ចូលគណនី", "Sign in")}</h1>${notMt5}${oops(error)}
-<form method="post" action="/account/login">${hidden(back)}
-${email}
-<label>${say("លេខសម្ងាត់", "Password")}<input name="password" type="password" autocomplete="current-password" required></label>
-<button class="full">${say("ចូល", "Sign in")}</button></form>
-<nav><a href="/account/forgot">${say("ភ្លេចលេខសម្ងាត់?", "Forgot password?")}</a></nav></section>
-<section class="card"><h2>${say("មិនទាន់មានគណនី?", "New here?")}</h2><nav><a href="${link("register", back)}">${say("បង្កើតគណនី", "Create an account")}</a>${goBack(back)}</nav></section>
-${pilotAuthEnabled() && html`<nav><a href="/signin-with-chatgpt?code=1&amp;return_to=${encodeURIComponent(back)}">${say("ចូលដោយ Access code ចាស់", "Use an earlier access code")}</a></nav>`}`,
-    { status },
-  );
-
-const registerPage = (back: string, error: string | null = null, status = 200) =>
-  page(
-    "Create an account",
-    html`<section class="card"><h1>${say("បង្កើតគណនី", "Create an account")}</h1>${notMt5}${oops(error)}
-<form method="post" action="/account/register">${hidden(back)}
-<label>${say("ឈ្មោះ", "Name")}<input name="name" autocomplete="name" maxlength="60" required></label>
-${email}
-${newPassword}<button class="full">${say("បង្កើតគណនី", "Create account")}</button></form></section>
-<section class="card"><h2>${say("មានគណនីរួចហើយ?", "Already have an account?")}</h2><nav><a href="${link("login", back)}">${say("ចូលគណនី", "Sign in")}</a>${goBack(back)}</nav></section>`,
-    { status },
-  );
 
 const forgotPage = (error: string | null = null, done = false, status = 200) =>
   page(
@@ -78,11 +41,36 @@ ${signInLink}</section>`,
     { status },
   );
 
-const go = (to: string, cookie?: string) => {
+const go = (to: string, ...set: string[]) => {
   const headers = new Headers({ Location: to, "Cache-Control": "no-store" });
-  if (cookie !== undefined) headers.append("Set-Cookie", cookie);
+  for (const cookie of set) headers.append("Set-Cookie", cookie);
   return new Response(null, { status: 303, headers });
 };
+
+/** Holds the request to connect Google while the password is asked for. Sent to these two addresses only. */
+const ASK = "atc_google_ask";
+const askCookie = (req: Request, token: string) => privateCookie(req, ASK, token, 600, "/account/google");
+const STATUS: Record<string, number> = { "too-many": 429, unknown: 500, "bad-login": 401, "google-failed": 401, "google-away": 503, "google-disabled": 403, "google-password-only": 403, "google-other": 403, "google-unverified": 403 };
+
+/** Google's answer: a session, the question for the password, or the sign-in page with the reason. */
+async function google(req: Request, token: FormDataEntryValue | null, back: string, ip: string) {
+  // Whatever happens, this nonce is used up: the next page gets a new one.
+  const refuse = (code: string) => loginPage(req, back, { code, status: STATUS[code] ?? 400 }, { fresh: true });
+  try {
+    if (limited("google-ip|" + ip, 30, 15 * 60e3)) return refuse("too-many");
+    const g = await readIdToken(token, cookieFrom(req, NONCE_COOKIE));
+    const r = acc.signInWithGoogle(g, ip, acc.siteOrigin(req));
+    const used = privateCookie(req, NONCE_COOKIE, "", 0, "/account");
+    if ("ask" in r) return go("/account/google" + (back === "/" ? "" : "?return_to=" + encodeURIComponent(back)), used, askCookie(req, r.ask));
+    if (r.made) await importPicture(r.user.id, g.picture);
+    return go(back, sessionCookie(req, acc.openSession(r.user.id)), used);
+  } catch (e) {
+    if (e instanceof acc.AccountError) return refuse(e.code);
+    if (!(e instanceof GoogleError)) return refuse("unknown");
+    audit(null, "login-failed", "google-" + e.reason); // the reason only, nothing from the token
+    return refuse(e.away ? "google-away" : e.reason === "unverified" ? "google-unverified" : "google-failed");
+  }
+}
 
 export async function GET(req: Request, { params }: Ctx) {
   const view = (await params).view.join("/");
@@ -90,8 +78,12 @@ export async function GET(req: Request, { params }: Ctx) {
   const back = safeReturn(q.get("return_to"));
   const user = userFrom(req);
   if (!accountsEnabled()) return page("Account", html`<section class="card"><h1>${say("គណនី", "Account")}</h1>${oops("disabled")}<nav>${goBack("/")}</nav></section>`, { status: 404 });
-  if (view === "login") return user ? go(back) : loginPage(back);
-  if (view === "register") return user ? go(back) : registerPage(back);
+  if (view === "login") return user ? go(back) : loginPage(req, back);
+  if (view === "register") return user ? go(back) : registerPage(req, back);
+  if (view === "google") {
+    const owner = acc.googleRequest(cookieFrom(req, ASK));
+    return owner ? linkPage(req, back, owner) : go(user ? back : link("login", back));
+  }
   if (view === "forgot") return forgotPage();
   if (view === "reset") return resetPage(q.get("token") || "");
   if (view === "verify") {
@@ -127,10 +119,12 @@ export async function POST(req: Request, { params }: Ctx) {
     if (cookie?.startsWith("s.")) acc.closeSession(cookie);
     return go("/", sessionCookie(req, ""));
   }
+  if (view === "google") return google(req, value("credential"), back, ip);
   try {
     if (view === "login") return go(back, sessionCookie(req, acc.openSession((await acc.signIn({ email: value("email"), password: value("password") }, ip)).id)));
     if (view === "register")
-      return go(back, sessionCookie(req, acc.openSession((await acc.register({ email: value("email"), name: value("name"), password: value("password") }, ip, acc.siteOrigin(req))).id)));
+      return go(back, sessionCookie(req, acc.openSession((await acc.register({ email: value("email"), name: value("name"), password: value("password"), confirm: value("confirm") }, ip, acc.siteOrigin(req))).id)));
+    if (view === "google/connect") return go(back, sessionCookie(req, acc.openSession((await acc.connectGoogle(cookieFrom(req, ASK), value("password"), ip)).id)), askCookie(req, ""));
     if (view === "forgot") {
       acc.forgot(value("email"), ip, acc.siteOrigin(req));
       return forgotPage(null, true);
@@ -147,9 +141,15 @@ export async function POST(req: Request, { params }: Ctx) {
     }
   } catch (e) {
     const code = e instanceof acc.AccountError ? e.code : "unknown";
-    const status = code === "too-many" ? 429 : code === "unknown" ? 500 : code === "bad-login" ? 401 : 400;
-    if (view === "login") return loginPage(back, code, status);
-    if (view === "register") return registerPage(back, code, status);
+    const status = STATUS[code] ?? 400;
+    // What was typed stays, except the passwords.
+    if (view === "login" || view === "register")
+      return (view === "login" ? loginPage : registerPage)(req, back, { code, status, email: String(value("email") ?? ""), name: String(value("name") ?? "") });
+    if (view === "google/connect") {
+      // A wrong password can be typed again. Everything else ends the request.
+      const owner = code === "bad-login" || code === "too-many" ? acc.googleRequest(cookieFrom(req, ASK)) : undefined;
+      return owner ? linkPage(req, back, owner, { code: code === "bad-login" ? "wrong-password" : code, status }) : loginPage(req, back, { code, status }, { cookies: [askCookie(req, "")] });
+    }
     if (view === "forgot") return forgotPage(code, false, status);
     if (view === "reset") return resetPage(String(value("token") || ""), code, status);
     return page("Account", html`<section class="card"><h1>${say("គណនី", "Account")}</h1>${oops(code)}<nav><a href="/account">${say("ត្រឡប់", "Back")}</a></nav></section>`, { status });

@@ -96,21 +96,23 @@ export function readSession(cookie: string | undefined): User | null {
   }
 }
 
-export function cookieFrom(req: Request): string | undefined {
-  const m = (req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="));
+export function cookieFrom(req: Request, name = COOKIE): string | undefined {
+  const m = (req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(name + "="));
   try {
-    return m && decodeURIComponent(m.slice(COOKIE.length + 1));
+    return m && decodeURIComponent(m.slice(name.length + 1));
   } catch {
     return undefined; // a damaged cookie is the same as no session
   }
 }
 export const userFrom = (req: Request): User | null => readSession(cookieFrom(req));
 
+/** Is this website reached over HTTPS? The proxy in front of it ends the HTTPS, so the address of the request alone does not say it. */
+export const overHttps = (req: Request) => new URL(req.url).protocol === "https:" || (!localAuthEnabled() && /^https:/.test(process.env.ATC_MT5_PUBLIC_ORIGIN || ""));
+/** A Set-Cookie value that no script can read. An empty value removes the cookie. */
+export const privateCookie = (req: Request, name: string, value: string, seconds: number, path = "/") =>
+  `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${value ? seconds : 0}${overHttps(req) ? "; Secure" : ""}`;
 /** Set-Cookie value for a new session, or for signing out when the value is empty. */
-export function sessionCookie(req: Request, value: string) {
-  const https = new URL(req.url).protocol === "https:" || (!localAuthEnabled() && /^https:/.test(process.env.ATC_MT5_PUBLIC_ORIGIN || ""));
-  return `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? SESSION_DAYS * 86400 : 0}${https ? "; Secure" : ""}`;
-}
+export const sessionCookie = (req: Request, value: string) => privateCookie(req, COOKIE, value, SESSION_DAYS * 86400);
 
 function isOwner(user: User | null) {
   if (!user) return false;
@@ -145,7 +147,7 @@ export function sameOrigin(req: Request, header: string) {
   }
 }
 
-/** Only same-site relative return paths such as "/#brokers". */
+/** Only same-site relative return paths such as "/#brokers". Browsers drop tabs and line ends from an address, so "/<tab>/other.site" would be "//other.site". */
 export function safeReturn(v: string | null) {
-  return v && v.startsWith("/") && !v.startsWith("//") && !v.includes("\\") ? v : "/";
+  return v && v.startsWith("/") && !v.startsWith("//") && !/[\\\p{Cc}]/u.test(v) ? v : "/";
 }

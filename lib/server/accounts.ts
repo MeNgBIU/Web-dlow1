@@ -1,5 +1,6 @@
 // Website accounts: email and password. These are separate from MT5 accounts, and an MT5 password is never asked for here.
 // Off unless ATC_ACCOUNTS=1. Passwords are stored as scrypt hashes; sessions and emailed links only as SHA-256 hashes.
+// Sign in with Google (end of this file) leads to the same accounts, sessions and roles. What Google says is checked in google.ts.
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { accountsEnabled, isAdmin, SESSION_DAYS, type User } from "./auth.ts";
 import type { Person } from "../data.ts";
 import { avatarOf } from "./avatars.ts";
 import { audit, getDb, tx } from "./db.ts";
+import type { GooglePerson } from "./google.ts";
 import { clearLimit, limited } from "./limit.ts";
 
 export class AccountError extends Error {
@@ -28,6 +30,11 @@ export async function hashPassword(password: string) {
   const salt = randomBytes(16);
   return ["scrypt", N, salt.toString("base64url"), (await derive(password, salt, N)).toString("base64url")].join("$");
 }
+/** The hash of an account that was made with Google and has no password yet: 64 zero bytes, which no password leads to. The next password
+ *  that is set (reset link) replaces it. It looks like any other hash, so nothing else has to know about it. */
+const ZEROS = "$" + Buffer.alloc(64).toString("base64url");
+const noPassword = () => ["scrypt", N, randomBytes(16).toString("base64url")].join("$") + ZEROS;
+const hasPassword = (u: Row) => !u.password_hash.endsWith(ZEROS);
 let decoy: Promise<string> | null = null;
 /** Takes the same time whether the account exists or not. */
 async function checkPassword(password: string, stored: string | undefined) {
@@ -35,9 +42,13 @@ async function checkPassword(password: string, stored: string | undefined) {
   return timingSafeEqual(await derive(password, Buffer.from(salt, "base64url"), Number(n)), Buffer.from(key, "base64url")) && !!stored;
 }
 
+// The register page checks the same rules while typing (authPages.ts).
+export const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
+export const PASSWORD_MIN = 10;
+export const PASSWORD_MAX = 128;
 const cleanEmail = (v: unknown) => {
   const e = String(v ?? "").trim().toLowerCase();
-  if (e.length > 200 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(e)) throw new AccountError("bad-email");
+  if (e.length > 200 || !EMAIL.test(e)) throw new AccountError("bad-email");
   return e;
 };
 const cleanName = (v: unknown) => {
@@ -47,7 +58,7 @@ const cleanName = (v: unknown) => {
 };
 function checkNew(password: unknown, email: string) {
   const p = String(password ?? "");
-  if (p.length < 10 || p.length > 128) throw new AccountError("bad-password");
+  if (p.length < PASSWORD_MIN || p.length > PASSWORD_MAX) throw new AccountError("bad-password");
   const low = p.toLowerCase();
   const local = email.split("@")[0];
   if ((local.length > 3 && low.includes(local)) || new Set(low).size < 5 || /^(password|qwerty|1234567890|angkor|dlowfinancial)[\d!.]*$/.test(low)) throw new AccountError("weak-password");
@@ -126,11 +137,13 @@ function on() {
   if (!accountsEnabled()) throw new AccountError("disabled");
 }
 
-export async function register(input: { email: unknown; name: unknown; password: unknown }, ip: string, origin: string): Promise<User> {
+/** `confirm` is only compared with the password and then forgotten. */
+export async function register(input: { email: unknown; name: unknown; password: unknown; confirm: unknown }, ip: string, origin: string): Promise<User> {
   on();
   const email = cleanEmail(input.email);
   const name = cleanName(input.name);
   const password = checkNew(input.password, email);
+  if (input.confirm !== password) throw new AccountError("password-mismatch");
   if (limited("register|" + ip, 5, 60 * MIN) || limited("register", 60, 60 * MIN)) throw new AccountError("too-many");
   if (byEmail(email)) throw new AccountError("email-in-use");
   const id = "user-" + randomUUID();
@@ -190,6 +203,9 @@ export async function reset(token: unknown, password: unknown): Promise<User> {
   if (!owner) throw new AccountError("bad-link");
   const next = checkNew(password, owner.email); // a weak password must not use up the link
   if (!useToken(token)) throw new AccountError("bad-link");
+  // This person reads the mailbox now. A Google account that was connected to the address may still be somebody's who had it before (a company
+  // gives addresses to new people; Gmail never does), so it is forgotten first. The new password connects Google again.
+  if (!owner.email.endsWith("@gmail.com")) getDb().prepare("DELETE FROM user_google WHERE user = ?").run(owner.id);
   await setPassword(owner.id, next);
   clearLimit("login|" + hash(owner.email));
   audit(owner.id, "password-reset");
@@ -211,8 +227,102 @@ export function rename(id: string, name: unknown) {
 export async function changePassword(id: string, current: unknown, next: unknown) {
   const u = account(id);
   if (!u) throw new AccountError("bad-login");
+  if (!hasPassword(u)) throw new AccountError("no-password");
   if (limited("change|" + id, 5, 15 * MIN)) throw new AccountError("too-many");
   if (!(await checkPassword(String(current ?? "").slice(0, 200), u.password_hash))) throw new AccountError("bad-login");
   await setPassword(id, checkNew(next, u.email));
   audit(id, "password-changed");
+}
+
+// ---------- Sign in with Google ----------
+
+/** "only": made with Google and no password yet. "also": password and Google. Nothing when Google is not connected. */
+export function googleOf(id: string): "only" | "also" | undefined {
+  const u = account(id);
+  return u && getDb().prepare("SELECT 1 FROM user_google WHERE user = ?").get(id) ? (hasPassword(u) ? "also" : "only") : undefined;
+}
+
+const LINK_MINUTES = 10;
+export type GoogleAnswer = { user: User; made: boolean } | { ask: string };
+/** Whose account is this? Google's `sub` decides. Without one that is known here:
+ *  - nobody has the address: a new account, always a normal user;
+ *  - an account has the address: nobody is signed in. `ask` is the token of a request; the person first types that account's password.
+ *  An admin never comes in through Google: a Google account must not be enough to manage this website. */
+export function signInWithGoogle(g: GooglePerson, ip: string, origin: string): GoogleAnswer {
+  on();
+  const email = cleanEmail(g.email);
+  const linked = getDb().prepare("SELECT u.* FROM user_google g JOIN users u ON u.id = g.user WHERE g.sub = ?").get(g.sub) as Row | undefined;
+  const u = linked ?? byEmail(email);
+  if (!u) return { user: joinWithGoogle(g, email, ip, origin), made: true };
+  const refuse = (code: string) => {
+    audit(u.id, "login-failed", code);
+    return new AccountError(code);
+  };
+  if (u.status !== "active") throw refuse("google-disabled");
+  if (isAdmin(u)) throw refuse("google-password-only");
+  if (linked) {
+    getDb().prepare("UPDATE user_google SET used = ? WHERE sub = ?").run(Date.now(), g.sub);
+    audit(u.id, "login", "google");
+    return { user: { id: u.id, name: u.name }, made: false };
+  }
+  // The same address with another Google account: an address can be given to a new person, for example in a company.
+  if (googleOf(u.id)) throw refuse("google-other");
+  const token = randomBytes(32).toString("base64url");
+  tx(() => {
+    getDb().prepare("DELETE FROM google_requests WHERE sub = ? OR expires < ?").run(g.sub, Date.now());
+    getDb().prepare("INSERT INTO google_requests (hash, user, sub, owns, expires) VALUES (?, ?, ?, ?, ?)").run(hash(token), u.id, g.sub, g.owns ? 1 : 0, Date.now() + LINK_MINUTES * MIN);
+  });
+  return { ask: token };
+}
+
+function joinWithGoogle(g: GooglePerson, email: string, ip: string, origin: string): User {
+  if (limited("register|" + ip, 5, 60 * MIN) || limited("register", 60, 60 * MIN)) throw new AccountError("too-many");
+  const id = "user-" + randomUUID();
+  const name = cleanName(g.name.replace(/\p{Cc}/gu, " ").trim() || email.split("@")[0]);
+  const t = Date.now();
+  try {
+    tx(() => {
+      getDb().prepare("INSERT INTO users (id, email, name, password_hash, email_verified, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, email, name, noPassword(), g.owns ? t : null, t, t);
+      getDb().prepare("INSERT INTO user_google (sub, user, linked, used) VALUES (?, ?, ?, ?)").run(g.sub, id, t, t);
+    });
+  } catch {
+    throw new AccountError("google-failed"); // the same person twice at the same moment: the first one won, the next try signs in
+  }
+  audit(id, "register", "google");
+  if (!g.owns) sendVerification(id, origin); // Google does not speak for this address, so it is confirmed like any other
+  return { id, name };
+}
+
+type Waiting = { user: string; email: string; sub: string; owns: number };
+const requestOf = (token: string | undefined) =>
+  token
+    ? (getDb()
+        .prepare("SELECT r.user, u.email, r.sub, r.owns FROM google_requests r JOIN users u ON u.id = r.user WHERE r.hash = ? AND r.expires > ? AND u.status = 'active'")
+        .get(hash(token), Date.now()) as Waiting | undefined)
+    : undefined;
+/** The address of the account that waits for its password, for the page that asks for it. */
+export const googleRequest = (token: string | undefined) => requestOf(token)?.email;
+
+/** Connects Google after the person has shown that the account is theirs. The password goes through the ordinary sign-in, with its limits. */
+export async function connectGoogle(token: string | undefined, password: unknown, ip: string): Promise<User> {
+  on();
+  const r = requestOf(token);
+  if (!r) throw new AccountError("google-late");
+  const user = await signIn({ email: r.email, password }, ip);
+  // Checking the password took a moment: everything else is looked at again, in one step.
+  if (user.id !== r.user || !requestOf(token)) throw new AccountError("google-late");
+  if (isAdmin(user)) throw new AccountError("google-password-only");
+  const t = Date.now();
+  try {
+    tx(() => {
+      getDb().prepare("INSERT INTO user_google (sub, user, linked, used) VALUES (?, ?, ?, ?)").run(r.sub, r.user, t, t);
+      getDb().prepare("DELETE FROM google_requests WHERE user = ? OR sub = ?").run(r.user, r.sub);
+      if (r.owns) getDb().prepare("UPDATE users SET email_verified = ?, updated = ? WHERE id = ? AND email_verified IS NULL").run(t, t, r.user);
+    });
+  } catch {
+    throw new AccountError("google-other");
+  }
+  audit(r.user, "google-linked");
+  if (mailEnabled()) deliver(r.email, BRAND + ": Google sign-in connected", "Your account can now also be opened with your Google account. If this was not you, set a new password and tell the owner of the website.");
+  return user;
 }

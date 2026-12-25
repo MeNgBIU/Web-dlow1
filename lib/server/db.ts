@@ -385,6 +385,22 @@ const MIGRATIONS: string[] = [
      updated INTEGER NOT NULL,
      CHECK (CASE kind WHEN 'preset' THEN preset IS NOT NULL AND photo_id IS NULL AND photo IS NULL ELSE preset IS NULL AND photo_id IS NOT NULL AND length(photo) BETWEEN 1 AND 300000 END)
    );`,
+  // 10: Sign in with Google. `sub` is Google's lasting name for one Google account: one for each website account, and one website account
+  // for each. No token, address or name from Google is kept here. A request is the ten minutes between Google's answer and the password
+  // of an account that already has the same address. Additions only: older code still runs on this database.
+  `CREATE TABLE user_google (
+     sub TEXT PRIMARY KEY,
+     user TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+     linked INTEGER NOT NULL,
+     used INTEGER NOT NULL
+   );
+   CREATE TABLE google_requests (
+     hash TEXT PRIMARY KEY,
+     user TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     sub TEXT NOT NULL,
+     owns INTEGER NOT NULL,
+     expires INTEGER NOT NULL
+   );`,
 ];
 
 function migrate(d: DatabaseSync) {

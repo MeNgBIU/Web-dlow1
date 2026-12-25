@@ -453,7 +453,7 @@ test("starred timeframes: groups, toolbar, saved for the person on the server, n
 
 test("the saved timeframes belong to one person, and damaged lists are refused", { skip }, async () => {
   const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
-  const member = (await form("/account/register", { name: "Stars", email: "stars@example.test", password: "a-long-test-phrase-8" })).headers.get("set-cookie").split(";")[0];
+  const member = (await form("/account/register", { name: "Stars", email: "stars@example.test", password: "a-long-test-phrase-8", confirm: "a-long-test-phrase-8" })).headers.get("set-cookie").split(";")[0];
   const call = async (cookie, body, headers = { "X-Angkor": "timeframes" }) => {
     const r = await fetch(BASE + "/api/market/timeframes", body === undefined ? { headers: { Cookie: cookie } } : { method: "PUT", headers: { Cookie: cookie, ...headers }, body: JSON.stringify(body) });
     return [r.status, (await r.json()).favorites];
@@ -1158,7 +1158,7 @@ test("the look belongs to one person: guests in this browser, members in their a
   await reload();
   await p.until(dark);
   const form = (path, body) => p.ev(`fetch("${path}", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: ${JSON.stringify(body)} }).then((r) => r.ok)`);
-  assert.ok(await form("/account/register", "name=Look&email=look%40example.test&password=a-long-test-phrase-7"));
+  assert.ok(await form("/account/register", "name=Look&email=look%40example.test&password=a-long-test-phrase-7&confirm=a-long-test-phrase-7"));
   await reload();
   await p.until(light);
   await sleep(600);
@@ -2325,7 +2325,7 @@ test("who may watch: a visitor is asked to sign in, another member is told that 
   await v.until(`!!document.querySelector(".tv")`);
   await v.close();
   const form = (url, body) => fetch(BASE + url, { method: "POST", redirect: "manual", headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
-  const member = (await form("/account/register", { name: "Other", email: "other@example.test", password: "a-long-test-phrase-7" })).headers.get("set-cookie").split(";")[0];
+  const member = (await form("/account/register", { name: "Other", email: "other@example.test", password: "a-long-test-phrase-7", confirm: "a-long-test-phrase-7" })).headers.get("set-cookie").split(";")[0];
   const m = await browser.page(BASE, { hash: "chart", cookie: member });
   await m.until(`document.querySelector(".native .loading")?.textContent.includes("This feed is private")`);
   await m.close();
@@ -2414,8 +2414,8 @@ test("a guest is asked to sign in for personal pages only, and comes back to the
   await p.until(asked);
   await p.click("dialog a", "Create an account");
   await p.until(`location.pathname === "/account/register" && !!document.querySelector('input[name="email"]')`);
-  for (const [name, value] of [["name", "New person"], ["email", "new@example.test"], ["password", "a-long-test-phrase-9"]]) await p.type(`input[name="${name}"]`, value);
-  await p.click("button.full");
+  for (const [name, value] of [["name", "New person"], ["email", "new@example.test"], ["password", "a-long-test-phrase-9"], ["confirm", "a-long-test-phrase-9"]]) await p.type(`input[name="${name}"]`, value);
+  await p.click(".go");
   await p.until(`location.hash === "#calendar" && !!document.querySelector(".content .stats, .content .calendar, .content .month")`);
   await sleep(500);
   assert.equal(await p.ev(asked), false, "a member is not asked again");
@@ -2442,7 +2442,7 @@ test("drawings belong to a guest or to one member; in one browser nobody sees an
   await reload();
   await add("Trend Line", GREEN);
   assert.deepEqual((await drawings(p, undefined, "guest")).map((d) => d.type), ["level", "trend"], "the first to open the old drawings has them");
-  const join = (name) => p.ev(`fetch("/account/register", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "name=${name}&email=${name.toLowerCase()}-draws%40example.test&password=a-long-test-phrase-5" }).then((r) => r.ok)`);
+  const join = (name) => p.ev(`fetch("/account/register", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "name=${name}&email=${name.toLowerCase()}-draws%40example.test&password=a-long-test-phrase-5&confirm=a-long-test-phrase-5" }).then((r) => r.ok)`);
   const leave = () => p.ev(`fetch("/account/logout", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" } }).then((r) => r.ok)`);
   const who = () => p.ev(`fetch("/api/broker/connection").then((r) => r.json()).then((j) => [j.signedIn, j.workspace])`);
   const names = [];

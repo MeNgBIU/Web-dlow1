@@ -52,7 +52,7 @@ const person = (name) => made[name];
 /** `mt5`: also two accounts that were linked earlier (FIXTURE), one demo and one real. */
 async function make(name, { admin = false, verified = false, mt5 = false } = {}) {
   const email = `person-${++count}@example.test`;
-  const cookie = cookieOf(await form("/account/register", { email, name, password: PASS }));
+  const cookie = cookieOf(await form("/account/register", { email, name, password: PASS, confirm: PASS }));
   const { id } = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
   if (admin) db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(id);
   if (verified) db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(id);
@@ -362,7 +362,7 @@ describe("My account", { skip, concurrency: 3 }, () => {
     await p.open("/account/login");
     await p.type('input[name="email"]', who.email);
     await p.type('input[name="password"]', PASS);
-    await p.click("main button");
+    await p.click(".go");
     await p.until(`document.querySelector(".topbar .avatar img")?.getAttribute("src") === "/api/account/avatar?v=${v}"`);
     assert.deepEqual(p.errors, []);
     await p.close();
