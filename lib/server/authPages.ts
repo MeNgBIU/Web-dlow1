@@ -269,47 +269,60 @@ ${google ? WITH_GOOGLE : ""}})();`;
 const WITH_GOOGLE = `
   // Google's own button. Google shows its window, and hands over a signed token; the server checks it and decides everything.
   const part = document.querySelector(".google"), box = part.querySelector(".gbox"), away = part.querySelector(".msg"), carry = part.querySelector("form");
-  let drawn = "";
+  let words = "", ready = "", drawn = ""; // the language that was asked for, the one that is here, and what the button was drawn for
   const wait = (on) => {
     sent = on;
     on ? part.setAttribute("aria-busy", "true") : part.removeAttribute("aria-busy");
   };
   const usable = (on) => { box.hidden = !on; away.hidden = on; };
   const id = () => window.google?.accounts?.id;
+  // Without a button there is only the message. A button that is there already goes on working, in its old language.
+  const failed = () => { drawn ? ready = words : usable(false); };
   redraw = () => {
     const l = document.documentElement.lang, width = Math.min(400, Math.floor(box.clientWidth)), now = l + width;
-    if (!id() || !width || now === drawn) return;
+    if (l !== words) return load(l);
+    if (l !== ready || !width || now === drawn) return;
     drawn = now;
     box.replaceChildren();
     id().renderButton(box, { type: "standard", theme: getComputedStyle(document.documentElement).colorScheme === "dark" ? "outline_dark" : "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "center", width, locale: l });
   };
-  const s = document.createElement("script"), late = setTimeout(() => usable(false), 10000);
-  s.src = "${GOOGLE_SCRIPT}";
-  s.onerror = () => { clearTimeout(late); usable(false); };
-  s.onload = () => {
-    clearTimeout(late);
-    try {
-      id().initialize({
-        client_id: part.dataset.client,
-        nonce: part.dataset.nonce,
-        ux_mode: "popup",
-        context: confirm ? "signup" : "signin",
-        auto_select: false,
-        callback: ({ credential }) => {
-          if (sent || !credential) return;
-          wait(true);
-          carry.elements.credential.value = credential;
-          carry.submit();
-          carry.elements.credential.value = ""; // on its way; it is kept nowhere in the page
-          setTimeout(() => wait(false), 20000);
-        },
-      });
-      usable(true);
-      redraw();
-      new ResizeObserver(redraw).observe(part);
-    } catch { usable(false); }
+  // The words of the button come from the address of Google's script (hl), not from "locale" alone: another language, the script again.
+  const load = (l) => {
+    const s = document.createElement("script"), late = setTimeout(() => { if (words === l) failed(); }, 10000);
+    words = l;
+    s.async = false; // two changes in a row: the scripts run in this order, so the last one stays
+    s.src = "${GOOGLE_SCRIPT}?hl=" + l;
+    s.onerror = () => { clearTimeout(late); s.remove(); if (words === l) failed(); };
+    s.onload = () => {
+      clearTimeout(late);
+      s.remove();
+      if (words !== l) return;
+      try {
+        id().initialize({
+          client_id: part.dataset.client,
+          nonce: part.dataset.nonce,
+          ux_mode: "popup",
+          context: confirm ? "signup" : "signin",
+          auto_select: false,
+          callback: ({ credential }) => {
+            if (sent || !credential) return;
+            wait(true);
+            carry.elements.credential.value = credential;
+            carry.submit();
+            carry.elements.credential.value = ""; // on its way; it is kept nowhere in the page
+            setTimeout(() => wait(false), 20000);
+          },
+        });
+        ready = l;
+        drawn = "";
+        usable(true);
+        redraw();
+      } catch { failed(); }
+    };
+    document.head.append(s);
   };
   part.hidden = false;
-  document.head.append(s);
+  redraw();
+  new ResizeObserver(redraw).observe(part);
   addEventListener("pageshow", (e) => { if (e.persisted) wait(false); });
 `;

@@ -48,15 +48,18 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-// Stands in for https://accounts.google.com/gsi/client: keeps what the page asked for, and draws a button of the same size.
-const STAND_IN = `window.gis = { set: [], drawn: [] };
+// Stands in for https://accounts.google.com/gsi/client: keeps what the page asked for, and draws a button of the same size. Like the real one,
+// it takes the words of the button from its own address (hl) and not from `locale` (seen with the real one on 2026-12-25).
+const WORDS = { en: "Continue with Google (SIMULATED)", km: "បន្តដោយប្រើ Google (SIMULATED)" };
+const standIn = (lang) => `window.gis ??= { set: [], drawn: [] };
 window.google = { accounts: { id: {
   initialize: (o) => gis.set.push(o),
-  renderButton: (box, o) => { gis.drawn.push(o); const b = document.createElement("button"); b.type = "button"; b.className = "stand-in"; b.textContent = "Continue with Google (SIMULATED)"; b.style.cssText = "width:" + o.width + "px;height:40px;border:1px solid #747775;border-radius:4px;background:#fff;font:14px sans-serif"; b.onclick = () => { gis.pressed = true; }; box.append(b); },
+  renderButton: (box, o) => { gis.drawn.push(o); const b = document.createElement("button"); b.type = "button"; b.className = "stand-in"; b.textContent = ${JSON.stringify(WORDS[lang])}; b.style.cssText = "width:" + o.width + "px;height:40px;border:1px solid #747775;border-radius:4px;background:#fff;font:14px sans-serif"; b.onclick = () => { gis.pressed = true; }; box.append(b); },
 } } };`;
-const SCRIPT = "https://accounts.google.com/gsi/client";
+const SCRIPT = "https://accounts.google.com/gsi/client?hl=";
+const fromGoogle = (u) => (u.startsWith(SCRIPT) && WORDS[u.slice(SCRIPT.length)] ? { type: "text/javascript", body: standIn(u.slice(SCRIPT.length)) } : null);
 let people = 0;
-async function visit(url, { lang = "en", theme = "light", outside = (u) => (u === SCRIPT ? { type: "text/javascript", body: STAND_IN } : null), ...rest } = {}) {
+async function visit(url, { lang = "en", theme = "light", outside = fromGoogle, ...rest } = {}) {
   const asked = [];
   const p = await browser.page(BASE, { ...rest, hash: null, outside: (u) => (asked.push(u), outside(u)) });
   await p.s("Network.setExtraHTTPHeaders", { headers: { "X-Forwarded-For": "10.4.0." + ++people } });
@@ -90,7 +93,7 @@ describe("Continue with Google", { skip, concurrency: 4 }, () => {
     const { set, drawn } = await p.ev("({ set: gis.set.map(({ callback, ...o }) => o), drawn: gis.drawn })");
     assert.deepEqual(set, [{ client_id: CLIENT, nonce: await p.ev(`document.querySelector(".google").dataset.nonce`), ux_mode: "popup", context: "signup", auto_select: false }], "set up once, and nothing beyond who the person is was asked for");
     assert.deepEqual(drawn, [{ type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "center", width: 400, locale: "en" }]);
-    assert.deepEqual(p.asked, [SCRIPT], "the only address outside this website");
+    assert.deepEqual(p.asked, [SCRIPT + "en"], "the only address outside this website");
     assert.ok(!(await p.ev("document.cookie")).includes("atc_google"), "no script can read the value behind the nonce");
     await p.ev(`window.sent = 0; HTMLFormElement.prototype.submit = ((real) => function () { sent++; return real.call(this); })(HTMLFormElement.prototype.submit)`);
     await p.s("Network.emulateNetworkConditions", { offline: false, latency: 900, downloadThroughput: -1, uploadThroughput: -1 });
@@ -202,7 +205,7 @@ describe("Continue with Google", { skip, concurrency: 4 }, () => {
   });
 
   test("the rules of the page: Google's script may run, nobody else's; without scripts there is no dead button", async () => {
-    const p = await visit("/account/login", { outside: (u) => ({ type: "text/javascript", body: u === SCRIPT ? STAND_IN : "window.evil = true" }) });
+    const p = await visit("/account/login", { outside: (u) => fromGoogle(u) ?? { type: "text/javascript", body: "window.evil = true" } });
     await p.until(`!!document.querySelector(".stand-in")`);
     assert.deepEqual(await p.ev("refused"), []);
     await p.ev(`for (const src of ["https://evil.example/x.js", "https://accounts.google.com/other.js", "https://apis.google.com/js/api.js"]) document.head.append(Object.assign(document.createElement("script"), { src }))`);
@@ -225,8 +228,38 @@ describe("Continue with Google", { skip, concurrency: 4 }, () => {
     await p.click(".lang summary");
     await p.click(".lang button", "ភាសាខ្មែរ");
     await p.until("gis.drawn.length === 2");
-    assert.deepEqual(await p.ev(`[gis.drawn.map((d) => d.locale), gis.set.length, document.querySelectorAll(".stand-in").length, document.querySelector("#name").value, document.querySelector("#password").value, document.querySelector(".or").innerText.trim()]`), [["en", "km"], 1, 1, "Vanna", PASS, "ឬ"]);
+    assert.deepEqual(await p.ev(`[gis.drawn.map((d) => d.locale), gis.set.length, document.querySelectorAll(".stand-in").length, document.querySelector("#name").value, document.querySelector("#password").value, document.querySelector(".or").innerText.trim()]`), [["en", "km"], 2, 1, "Vanna", PASS, "ឬ"]);
+    assert.deepEqual([await p.ev(`document.querySelector(".stand-in").textContent`), p.asked], [WORDS.km, [SCRIPT + "en", SCRIPT + "km"]], "the script came again for the other language");
+    assert.equal(await p.ev("new Set(gis.set.map((s) => s.nonce)).size"), 1);
+    // The new button works: this browser's token signs the person in.
+    await choose(p, { sub: "97", email: "vanna.test@gmail.com", name: "Vanna" });
+    await p.until(`location.pathname === "/" && !!document.querySelector(".app .content")`);
+    assert.equal((await me(p)).person.name, "Vanna");
     await p.close();
+  });
+
+  test("the words of the button are those of the page, also after quick changes and when Google cannot be reached for the second language", async () => {
+    const words = (p) => p.ev(`[...document.querySelectorAll(".stand-in")].map((b) => b.textContent)`);
+    for (const lang of ["en", "km"]) {
+      const p = await visit("/account/login", { lang });
+      await p.until(`!!document.querySelector(".stand-in")`);
+      assert.deepEqual([await words(p), p.asked], [[WORDS[lang]], [SCRIPT + lang]]);
+      await p.close();
+    }
+    // Khmer and back before the first of the two scripts is here: the last choice stays, whichever arrives first.
+    const slow = await visit("/account/login", { outside: (u) => (u === SCRIPT + "km" ? sleep(700).then(() => fromGoogle(u)) : fromGoogle(u)) });
+    await slow.until(`!!document.querySelector(".stand-in")`);
+    await slow.ev(`for (const l of ["km", "en"]) document.querySelector('.lang button[value="' + l + '"]').click()`);
+    await slow.until("gis.set.length === 2");
+    await sleep(900);
+    assert.deepEqual([await words(slow), await slow.ev("document.documentElement.lang")], [[WORDS.en], "en"]);
+    await slow.close();
+    const away = await visit("/account/login", { outside: (u) => (u === SCRIPT + "km" ? null : fromGoogle(u)) });
+    await away.until(`!!document.querySelector(".stand-in")`);
+    await away.ev(`document.querySelector('.lang button[value="km"]').click()`);
+    await sleep(500);
+    assert.deepEqual([await words(away), await away.ev(`document.querySelector(".google .msg").hidden`)], [[WORDS.en], true], "the button that was there stays and works");
+    await away.close();
   });
 
   test("the design stays: all in view on a desktop, the button as wide as the fields, nothing cut off, in both languages and all themes", async () => {

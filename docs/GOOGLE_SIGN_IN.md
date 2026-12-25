@@ -1,7 +1,7 @@
 # Sign in with Google (2026-12-25)
 
 The button "Continue with Google" on `/account/login` and `/account/register`, with the official Google Identity Services in a popup window. It leads to the same accounts, sessions and roles as an email and a password.
-**State: built and tested on a copy with a SIMULATED Google. NOT on 3010, NOT committed. A sign-in with a real Google account: PENDING (owner).**
+**State: built and tested on a copy with a SIMULATED Google. On 3010 since 2026-12-25 20:45 (owner asked), committed `ad080d4`, not pushed. A sign-in with a real Google account: PENDING (owner).**
 
 ## What a person sees
 
@@ -58,6 +58,11 @@ node scripts/mt5-pilot.mjs account google-off <who>   forgets which Google accou
 | The picture | Only from `lh3` to `lh6.googleusercontent.com`, 1 MB, no forwarding, then cleaned like an uploaded photo |
 
 What this changes for visitors: opening the sign-in or register page now contacts Google, because the button comes from there.
+
+## Language of the button
+
+The words come from the address of Google's script (`gsi/client?hl=en` or `hl=km`), not from `locale` alone; without `hl` Google chooses by browser or Google account. So the page asks for the script in its own language, and again when the
+language is changed. If Google cannot be reached then, the button that is there stays. Google writes a warning ("initialize() is called multiple times") in the console after a change; the last one counts.
 
 ## Limits
 

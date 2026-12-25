@@ -1,6 +1,6 @@
 # Sign-in and register pages (2026-12-23)
 
-`/account/login` and `/account/register` after the owner's reference picture. **State: on 3010 since 2026-12-23 11:16 (owner asked), NOT committed.**
+`/account/login` and `/account/register` after the owner's reference picture. **State: on 3010 since 2026-12-23 11:16 (owner asked), committed `ad080d4` on 2026-12-25.**
 
 ## What is where
 
@@ -38,7 +38,7 @@ The blue of the button is the one these pages had (`#2563eb`); in Midnight Blue 
 - These two pages now have one small script. The Content-Security-Policy allows exactly that text by its hash, nothing else; all other pages of this kind still allow no script. Without scripts both pages work and the server gives the messages.
 - **An older fault was closed:** `return_to=/<tab>/other.site` passed the check, and after a correct sign-in the browser would have gone to the other site (tabs are dropped from addresses). `safeReturn` in `lib/server/auth.ts` now refuses control characters. Tested.
 - A pasted password over 128 characters gets a message. Before, the field cut it off without a word, and the person could not sign in with it later.
-- No Google sign-in at that time. Since 2026-12-25 there is one, not on 3010 yet: `GOOGLE_SIGN_IN.md`.
+- No Google sign-in at that time. Since 2026-12-25 there is one, on 3010 since 20:45: `GOOGLE_SIGN_IN.md`.
 
 ## Tests
 

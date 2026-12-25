@@ -3,9 +3,31 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-25 21:09: Google's button in the language of the page (owner: "Yes, fix it"), on 3010
+
+**On 3010 since 21:09, committed with this entry, not pushed.** On top of `ad080d4`.
+- Cause: Google takes the words of the button from the address of its script (`hl`), and the page did not give it. Now it does, and loads the script again when the language is changed on the page. Typed text stays. `GOOGLE_SIGN_IN.md`, "Language of the button".
+- Files: `lib/server/authPages.ts`, `tests/google-ui.test.mjs` (the stand-in for Google now behaves like the real one here; one new test). Browser files of all other pages are byte for byte the same as before.
+- Tests on a copy (SIMULATED, FIXTURE): tsc, build PASS; unit 288/288, google 16/16, google-ui 9/9, auth-ui 11/11, api 50/50, ui 29/29, account-ui 20/20, accounts-ui 15/15, brokers-ui 12/12, academy-ui 11 and 1 skipped, mt5 29 + 27.
+  pnl-ui: 8/9 twice, then 9/9 twice with the same code, and 9/9 twice with the code before it: "every width" is unsteady (tabs of exactly 40 px against a limit of 40).
+- 3010: build `LjoX5bKEVZ3VUqCU8s4gw`, away 20.1 s, 3020 kept running, no MT5 session was open. Backup `backups/angkor-backup-2026-12-25_210832-091` undamaged, counts unchanged by the restart, database 10, PILOT.
+- Seen on 3010 with Google's real button: English and Khmer right, also after five changes and two quick ones. At 20:50 somebody registered there with a real Google account: normal user, address confirmed, picture taken over.
+- Way back: `backups/build-before-google-language-rXHc-lvRs9zteWGTZGbab` in place of `.next`. NOT TESTED.
+- NOT TESTED: a real Google sign-in after the language was changed on the page, coming back with the same real account, physical phones, Safari, Firefox.
+
+## 2026-12-25 20:45: Sign in with Google is on 3010 (owner asked: "put Google login on 3010")
+
+- Build `rXHc-lvRs9zteWGTZGbab`, made outside the folder from the program files of `ad080d4`. Only 3010 restarted (away 9.2 s), 3020 kept running, no MT5 session was open. Backup `backups/angkor-backup-2026-12-25_204453-879` undamaged.
+- Database 9 to 10: two new empty tables, the counts of the 28 others unchanged. PILOT, private network only.
+- Before it, on a copy of the same files (SIMULATED, FIXTURE): build PASS; unit 288/288, google 16/16, google-ui 8/8, auth-ui 11/11, api 50/50, ui 29/29, account-ui 20/20, accounts-ui 15/15, pnl-ui 9/9, brokers-ui 12/12, academy-ui 11 and 1 skipped, mt5 29 + 27.
+- Seen on 3010 as a guest: the real button on both pages without an error in the console, none on the admin page, the chart with its prices, the private phone address answers with the button in the page.
+- On the English pages Google's button had Khmer words: corrected at 21:09 (above).
+- Way back: stop the 3010 window, put `backups/build-before-google-OZNQ0Zkv_6kg6Avp6fye6` in place of `.next`, run the task "Dlowfinancial pilot". The database can stay at 10. NOT TESTED. Only the button off: `node scripts/mt5-pilot.mjs google off`, then restart 3010.
+- PENDING (owner): a sign-in with a real Google account. NOT TESTED: signing in on 3010, physical phones, Safari, Firefox.
+
 ## 2026-12-25 20:25: Sign in with Google (owner's brief, "Start implementation now")
 
-**NOT on 3010, NOT committed.** On top of `0289a85` and of the uncommitted sign-in pages of 2026-12-23 11:15 below, which it extends. Rules, dangers and the owner's steps in Google Cloud: `GOOGLE_SIGN_IN.md`; in Khmer: `OWNER_GUIDE-KH.md`, part 6.
+**Committed `ad080d4`, on 3010 since 20:45 (above).** On top of `0289a85` and of the uncommitted sign-in pages of 2026-12-23 11:15 below, which it extends. Rules, dangers and the owner's steps in Google Cloud: `GOOGLE_SIGN_IN.md`; in Khmer: `OWNER_GUIDE-KH.md`, part 6.
 - The official button "Continue with Google" (popup) on `/account/login` and `/account/register`. New person: new account, always a normal user. Known person: the same account, by Google's `sub`. An existing account with that address: its password is asked for once, then both ways work.
   Administrators are never signed in or connected this way. Google away: a message, the form works as before.
 - The token is checked on the server (signature, issuer, client ID, times, a value bound to one browser, once only). No client secret, no Firebase, no new package. Off without `ATC_GOOGLE_CLIENT_ID`; `node scripts/mt5-pilot.mjs google on | off` for 3010.
