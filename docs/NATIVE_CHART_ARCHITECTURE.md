@@ -29,7 +29,7 @@ Lirunex MT5 server
 | Market data server | `scripts/market-server.mjs`, `lib/server/market/{hub,ws,tickets}.ts` |
 | Shared rules | `lib/market/candles.ts` (candles), `lib/market/protocol.ts` (messages) |
 | Website | `app/api/market/{ticket,timeframes}/route.ts`, `lib/server/settings.ts`, `next.config.ts` |
-| Browser | `lib/marketFeed.ts`, `lib/chartEngine.ts`, `lib/drawings.ts` (keeping), `lib/chartTime.ts` (place on the time axis), `lib/indicators.ts`, `lib/{align,drawingStyle,chartLook,color}.ts`, `components/{App,Chart,ChartStyle,Timeframes}.tsx`, `components/useLook.ts`, `app/native.css` |
+| Browser | `lib/marketFeed.ts`, `lib/chartEngine.ts`, `lib/drawings.ts` (keeping), `lib/chartTime.ts` (place on the time axis), `lib/{indicators,instances,studyLayer}.ts`, `lib/{align,drawingStyle,chartLook,color}.ts`, `components/{App,Chart,ChartStyle,Timeframes}.tsx`, `components/useLook.ts`, `app/native.css` |
 | Tools | `scripts/market-compare.mjs`, `tests/market*`, `market-data/tests/` |
 
 ## Rules for the data
@@ -76,7 +76,8 @@ Lirunex MT5 server
   the colours for the engine; a background of one's own brings the light or the dark set with it, and texts that could not be read on it become black or white.
   The engine sets them with `applyOptions` (`recolor`) on the same chart. Do not put colours into `opts` of `Chart.tsx`: a change there makes the chart again.
 - The look is kept for each person: `atc:look:<workspace>` in the browser, and `chart-look` in `user_settings` for a member (`/api/market/look`). The page sends its workspace; the server refuses another person's.
-- Indicators: SMA, EMA, Bollinger Bands, RSI, MACD, ATR, with a length setting. RSI and ATR use Wilder's smoothing and the MACD signal is an
+- Indicators: volume, SMA, EMA, Bollinger Bands, RSI, MACD, ATR and ICT, any number of each on one chart, each with its own settings, look and
+  pane. How it works and how to add a kind: `INDICATOR_INSTANCES.md`. Changing one does not make the chart again. RSI and ATR use Wilder's smoothing and the MACD signal is an
   EMA. MT5's built-in ATR and MACD use simple averages there, so those two can differ slightly from MT5.
 - Liquidity Matrix Pro is a later task. Its place is the `STUDIES` list in `lib/indicators.ts`.
 - **Attribution:** Lightweight Charts (Apache 2.0) asks for its notice and a link to TradingView on a page the users can open. They are on the

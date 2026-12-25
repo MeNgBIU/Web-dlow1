@@ -1,20 +1,18 @@
 "use client";
-// The settings of "Dlow ICT Liquidity & FVG". Every change is on the chart at once; they are kept with the person's tool settings
-// (in the account of a member, in this browser for a guest).
-import { BookmarkPlus, RotateCcw, Trash2 } from "lucide-react";
+// What only "Dlow ICT Liquidity & FVG" has in the settings window that all indicators share (components/Indicators.tsx). Its presets are kept
+// with the person's tool settings, in the account of a member and in this browser for a guest, and can be used for each instance.
+import { BookmarkPlus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { cleanIct, ICT_DEFAULTS, type IctResult, type IctSettings } from "@/lib/ict";
+import type { IctResult, IctSettings } from "@/lib/ict";
 import type { Prefs } from "@/lib/toolPrefs";
 import { Segments } from "./Parts";
 import { Colors, DASHES, dashName, Line, Opacity } from "./StyleParts";
-import { Modal, type T } from "./ui";
+import type { T } from "./ui";
 
-export const ICT_NAME = "Dlow ICT Liquidity & FVG";
+type Props = { t: T; who: string; s: IctSettings; set: (patch: Partial<IctSettings>) => void };
 
-export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, close }: { t: T; who: string; prefs: Prefs; setPrefs: (p: Prefs) => void; frames: string[]; found: IctResult | null; close: () => void }) {
-  const s = prefs.ict.s;
-  const set = (patch: Partial<IctSettings>) => setPrefs({ ...prefs, ict: { ...prefs.ict, s: cleanIct({ ...s, ...patch }) } });
-  const [tab, setTab] = useState<"inputs" | "style" | "shown" | "general">("inputs");
+/** One tab of its settings. Every change is on the chart at once. */
+export function IctTab({ t, who, s, set, tab, found, presets, setPresets, use }: Props & { tab: "inputs" | "style" | "general"; found: IctResult | null; presets: Prefs["ict"]["presets"]; setPresets: (p: Prefs["ict"]["presets"]) => void; use: (s: IctSettings) => void }) {
   const [name, setName] = useState("");
   /** `flip`: the box is ticked when the setting is off (a "Hide …" setting shown as "Show …"). */
   const check = (label: string, key: keyof IctSettings, flip = false, off = false) => (
@@ -40,18 +38,8 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
       />
     </label>
   );
-  const saved = prefs.ict.presets;
-  const tabs = [
-    ["inputs", t("ការបញ្ចូល", "Inputs")],
-    ["style", t("រចនាប័ទ្ម", "Style")],
-    ["shown", t("ការបង្ហាញ", "Visibility")],
-    ["general", t("ទូទៅ", "General")],
-  ] as const;
   return (
-    <Modal side="right" title={ICT_NAME} close={close}>
-      <div className="settabs">
-        <Segments label={t("ផ្នែក", "Section")} value={tab} change={setTab} choices={tabs} />
-      </div>
+    <>
       {tab === "inputs" && (
         <div className="setlist ictset">
           <h3>{t("Liquidity", "Liquidity")}</h3>
@@ -177,25 +165,6 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
           </div>
         </div>
       )}
-      {tab === "shown" && (
-        <div className="setlist">
-          <label className="setrow">
-            <span>{t("គ្រប់ Timeframe", "All timeframes")}</span>
-            <input type="checkbox" checked={!s.frames} onChange={(e) => set({ frames: e.target.checked ? null : [...frames] })} />
-          </label>
-          <div className="framechips" role="group" aria-label="Timeframes">
-            {frames.map((f) => {
-              const on = !s.frames || s.frames.includes(f);
-              return (
-                <button key={f} type="button" aria-pressed={on} onClick={() => set({ frames: on ? frames.filter((x) => x !== f && (!s.frames || s.frames.includes(x))) : [...(s.frames ?? []), f] })}>
-                  {f}
-                </button>
-              );
-            })}
-          </div>
-          <p className="muted">{t("គណនាពីទៀននៃ Timeframe ដែលកំពុងបើក។", "It is worked out from the candles of the timeframe that is open.")}</p>
-        </div>
-      )}
       {tab === "general" && (
         <div className="setlist">
           {check(t("បន្តបន្ទាត់ Liquidity ហួសទៀនចុងក្រោយ", "Extend liquidity lines past the latest candle"), "extendLevels")}
@@ -221,11 +190,8 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
           {check(t("បង្ហាញប្រវត្តិ (Liquidity ដែលបានយក និង FVG ដែលបានបំពេញ)", "Show history (taken levels and filled gaps)"), "history")}
           {check(t("បង្ហាញ Liquidity ដែលបានយក", "Show taken liquidity"), "hideConsumed", true, !s.history)}
           {check(t("បង្ហាញ FVG ដែលបានបំពេញ", "Show filled gaps"), "hideMitigated", true, !s.history)}
-          <button type="button" className="btn-flat addlevel" onClick={() => setPrefs({ ...prefs, ict: { ...prefs.ict, s: ICT_DEFAULTS } })}>
-            <RotateCcw size={17} />
-            {t("កំណត់ដូចដើម", "Restore defaults")}
-          </button>
           <hr />
+          <h3>{t("គំរូ", "Presets")}</h3>
           <div className="setrow">
             <input type="text" value={name} maxLength={40} placeholder={t("ឈ្មោះគំរូ", "Preset name")} aria-label={t("ឈ្មោះគំរូ", "Preset name")} onChange={(e) => setName(e.target.value)} />
             <button
@@ -234,8 +200,8 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
               disabled={!name.trim()}
               onClick={() => {
                 const called = name.trim();
-                const id = saved.find((x) => x.name === called)?.id ?? "i" + Date.now().toString(36);
-                setPrefs({ ...prefs, ict: { ...prefs.ict, presets: [...saved.filter((x) => x.id !== id), { id, name: called, s }].slice(-20) } });
+                const id = presets.find((x) => x.name === called)?.id ?? "i" + Date.now().toString(36);
+                setPresets([...presets.filter((x) => x.id !== id), { id, name: called, s }].slice(-20));
                 setName("");
               }}
             >
@@ -243,24 +209,18 @@ export function IctSettingsDialog({ t, who, prefs, setPrefs, frames, found, clos
               {t("រក្សាទុក", "Save")}
             </button>
           </div>
-          {saved.map((x) => (
+          {presets.map((x) => (
             <div key={x.id} className="setrow template">
-              <button type="button" className="btn-flat" title={t("ប្រើគំរូនេះ", "Use this preset")} onClick={() => setPrefs({ ...prefs, ict: { ...prefs.ict, s: x.s } })}>
+              <button type="button" className="btn-flat" title={t("ប្រើគំរូនេះ", "Use this preset")} onClick={() => use(x.s)}>
                 {x.name}
               </button>
-              <button type="button" className="ic" title={t("លុប", "Delete")} aria-label={t("លុប", "Delete") + ": " + x.name} onClick={() => setPrefs({ ...prefs, ict: { ...prefs.ict, presets: saved.filter((y) => y.id !== x.id) } })}>
+              <button type="button" className="ic" title={t("លុប", "Delete")} aria-label={t("លុប", "Delete") + ": " + x.name} onClick={() => setPresets(presets.filter((y) => y.id !== x.id))}>
                 <Trash2 size={16} />
               </button>
             </div>
           ))}
         </div>
       )}
-      <div className="setfoot">
-        <small className="muted">{t("គណនាពីទៀនដែលបានបិទតែប៉ុណ្ណោះ។ មិនមែនជាសញ្ញាទិញ ឬលក់ទេ។", "Worked out from closed candles only. Not a signal to buy or sell.")}</small>
-        <button type="button" className="primary" onClick={close}>
-          {t("រួចរាល់", "Done")}
-        </button>
-      </div>
-    </Modal>
+    </>
   );
 }

@@ -19,8 +19,10 @@
   copies with `ATC_MARKET_PORT=3121`, so tests never reach the real one. Passing with the fixture is not proof of real prices.
 - The dev server is `atc-dev` (port 3000) in `.claude/launch.json`. The simulated MT5 preview is `atc-mt5-sim` (3105).
 - ICT indicator "Dlow ICT Liquidity & FVG" (BSL, SSL, FVG only): state in `docs/ICT_INDICATOR_PROGRESS.md`, rules in
-  `docs/ICT_INDICATOR_ALGORITHM.md`. Code `lib/ict.ts`, `lib/ictPaint.ts`, `components/IctSettings.tsx`; its settings are `Prefs.ict`.
+  `docs/ICT_INDICATOR_ALGORITHM.md`. Code `lib/ict.ts`, `lib/ictPaint.ts`, `components/IctSettings.tsx`; its presets are in `Prefs.ict`.
   Never add signals, order blocks, BOS/CHoCH or trading to it without the owner's approval. Speed: `node tests/chart-engine/ict-bench.mjs`.
+- Indicators, any number of each kind: `docs/INDICATOR_INSTANCES.md`. Kinds in `lib/indicators.ts` (`STUDIES`), list in `lib/instances.ts`, painting `lib/studyLayer.ts`,
+  screens `components/Indicators.tsx`, browser test `npm run test:indicators-ui` (FIXTURE). Never code for one kind outside of its entry; never change an id or drop the older fields.
 - Movement: use the tokens and parts in `docs/MOTION_SYSTEM.md` (`Modal`, `Pop`, `Spinner`, `useSlide`). No animation library, no endless or delaying movement, hover rules only inside `@media (hover: hover)`.
 - Bar Replay and several charts: `docs/BAR_REPLAY_MULTI_CHART.md`. Rules in `lib/replay.ts` and `lib/desk.ts`, workspace `components/Charts.tsx`, looks in `app/desk.css`, browser test
   `npm run test:desk-ui` (FIXTURE; shares port 3121 with `test:market-ui`: one after the other). Only candles that had closed at the replay clock may reach the engine. No made-up ticks.

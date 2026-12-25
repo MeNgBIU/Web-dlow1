@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanLook, DEFAULT_LOOK, type Look } from "@/lib/chartLook";
 import { load, save } from "@/lib/data";
-import { cleanDesk, DEFAULT_OPTIONS, type Desk } from "@/lib/desk";
+import type { ChartOptions } from "@/lib/chartEngine";
+import { cleanDesk, type Desk } from "@/lib/desk";
 import { isTf } from "@/lib/market/candles";
 import { cleanPrefs, DEFAULT_PREFS, type Prefs } from "@/lib/toolPrefs";
 
@@ -48,11 +49,16 @@ export const deskKind = (): Kind<Desk> => ({
   adopt: wish,
   alone: true,
 });
+/** The options of a chart in their older place. What only the last ones had must not stay beside these; `grid` is of the look, and stays. */
+export function keepOptions(opts: ChartOptions) {
+  const { whole: _, lengths: __, ...was } = load<Partial<ChartOptions>>("options", {});
+  save("options", { ...was, ...opts });
+}
 /** What the older places say about the chart in use. */
 export function writeOldDesk(d: Desk, who: string | null) {
   const c = d.charts[d.active];
   save("nativeTf", c.tf);
-  save("options", { ...load("options", DEFAULT_OPTIONS), ...c.opts });
+  keepOptions(c.opts);
   if (who) save("deskOwner", who);
 }
 
@@ -98,8 +104,9 @@ export function useKept<V>({ field, first, clean, here, adopt, alone }: Kind<V>,
     const mine = mineOf(workspace);
     setValue(mine);
     const kept = load<Saved>(key, {})?.[field];
-    // Something was chosen outside of the record since: it belongs to it.
-    if (here && kept && JSON.stringify(kept) !== JSON.stringify(mine)) save(key, { [field]: mine, ...(workspace !== "guest" && { unsent: true }) });
+    // Something was chosen outside of the record since: it belongs to it. A record of an older version that only reads differently now is no
+    // choice: sent as one, it would replace what the person has chosen on another device since.
+    if (here && kept && JSON.stringify(clean(kept)) !== JSON.stringify(mine)) save(key, { [field]: mine, ...(workspace !== "guest" && { unsent: true }) });
     if (workspace === "guest") return;
     if (load<Saved>(key, {})?.unsent) {
       waiting.current = { workspace, value: mine };

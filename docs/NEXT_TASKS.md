@@ -11,6 +11,13 @@ The live task list. `NEXT_STEPS.md` keeps the longer phase plan. Work top to bot
    `tests/market-ui.test.mjs`; 3/3 now and 3/3 with the candles of 12:44 (`ICT_INDICATOR_TEST_REPORT.md`, "0 gaps painted"). Committed 2026-12-22.
    The whole `test:market-ui` was run again on 2026-12-22 with the MT5 accounts page: 43/43 (FIXTURE; 9 in one run, the other 34 in four parts at the same time).
 
+## Any number of each indicator (2026-12-23, on 3010, committed, not pushed)
+
+1. Done: list, settings, legend, menu, panes, saving, older records, tests, measurements, pictures (`INDICATOR_INSTANCES.md`).
+2. Done 08:13: on 3010 (owner asked), checked there as a guest with real prices. Committed on its own on 2026-12-25 (owner asked). **Owner:** look at it signed in.
+3. **Owner:** try it on a real iPhone, iPad and Android.
+4. Done with the commit of the logo: `test:api` "public pages carry the website name" looks for the name in two colours.
+
 ## Smaller headings and figures (2026-12-23, on 3010, committed, not pushed)
 
 1. Done: sizes measured on all pages, too large ones reduced, tests, pictures (`TYPOGRAPHY.md`).

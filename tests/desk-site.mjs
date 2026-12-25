@@ -12,8 +12,9 @@ import { SECRET } from "./market-fixture.mjs";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const feedPort = JSON.stringify(JSON.parse(readFileSync(path.join(ROOT, ".next/routes-manifest.json"), "utf8"))).match(/127\.0\.0\.1:(\d+)\/:path/)?.[1];
 export const skip = !chrome ? "Chrome or Edge is not installed (set ATC_CHROME)" : feedPort === "3020" ? "build with ATC_MARKET_PORT=3121 first" : false;
-export const BASE = "http://127.0.0.1:3111";
-export const OPEN = "http://127.0.0.1:3112"; // the same build, with guests let in
+const PORT = Number(process.env.ATC_TEST_PORT ?? 3111);
+export const BASE = "http://127.0.0.1:" + PORT;
+export const OPEN = "http://127.0.0.1:" + (PORT + 1); // the same build, with guests let in
 
 export async function start() {
   const dir = mkdtempSync(path.join(tmpdir(), "atc-desk-ui-"));
@@ -37,8 +38,8 @@ export async function start() {
   const server = run(process.execPath, ["scripts/market-server.mjs"]);
   const all = [
     run(path.join(ROOT, "mt5-connector/.venv/Scripts/python.exe"), ["market-data/tests/fake_mt5.py", feedPort, path.join(market, "bridge.secret")], { PYTHONPATH: path.join(ROOT, "market-data"), PYTHONUNBUFFERED: "1" }),
-    next("3111", { ATC_DB_FILE: path.join(dir, "site.db"), ATC_MEDIA_DIR: path.join(dir, "media"), ATC_SESSION_SECRET: "x".repeat(40), ATC_LOCAL_AUTH: "1" }),
-    next("3112", { ATC_DB_FILE: path.join(dir, "open.db"), ATC_MEDIA_DIR: path.join(dir, "media2"), ATC_SESSION_SECRET: "y".repeat(40), ATC_LOCAL_AUTH: "0", ATC_MARKET_PUBLIC: "test" }),
+    next(String(PORT), { ATC_DB_FILE: path.join(dir, "site.db"), ATC_MEDIA_DIR: path.join(dir, "media"), ATC_SESSION_SECRET: "x".repeat(40), ATC_LOCAL_AUTH: "1" }),
+    next(String(PORT + 1), { ATC_DB_FILE: path.join(dir, "open.db"), ATC_MEDIA_DIR: path.join(dir, "media2"), ATC_SESSION_SECRET: "y".repeat(40), ATC_LOCAL_AUTH: "0", ATC_MARKET_PUBLIC: "test" }),
     server,
   ];
   let browser;
@@ -69,7 +70,20 @@ export async function start() {
         } catch {} // made with the first request
       db.close();
     };
-    return { browser, owner, clean, close, feed: server.pid };
+    /** What an older version of the website had stored for the owner, exactly as it wrote it. */
+    const older = (key, value) => {
+      const db = new DatabaseSync(path.join(dir, "site.db"));
+      const { changes } = db.prepare("UPDATE user_settings SET value = ? WHERE key = ?").run(JSON.stringify(value), key);
+      db.close();
+      if (changes !== 1) throw Error(key + " is not stored yet");
+    };
+    const stored = (key) => {
+      const db = new DatabaseSync(path.join(dir, "site.db"));
+      const row = db.prepare("SELECT value FROM user_settings WHERE key = ?").get(key);
+      db.close();
+      return row?.value;
+    };
+    return { browser, owner, clean, older, stored, close, feed: server.pid };
   } catch (e) {
     await close();
     throw e;

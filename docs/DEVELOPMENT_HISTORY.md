@@ -69,3 +69,4 @@ handover log and file dates.
 | 2026-12-23 01:50 | Bar Replay (candle by candle, no later candle on the chart) and up to six charts beside each other on one connection, workspace saved for each person; on 3010 since 01:57 |
 | 2026-12-23 02:27 | Official round logo and two-coloured name Dlowfinancial (Outfit) in sidebar, phone header, sign-in and admin pages; browser icon; on 3010 since 02:29; committed |
 | 2026-12-23 02:47 | Text that was too large made a little smaller on eight pages (`TYPOGRAPHY.md`); only font sizes; on 3010 since 02:52; committed |
+| 2026-12-23 03:21 | Any number of each indicator on a chart, each with its own settings, look, pane and name; one list for all kinds, older records are taken over; on 3010 since 08:13; committed 2026-12-25 |

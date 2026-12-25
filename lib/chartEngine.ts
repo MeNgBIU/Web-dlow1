@@ -7,7 +7,6 @@ import {
   CandlestickSeries,
   ColorType,
   CrosshairMode,
-  HistogramSeries,
   LineSeries,
   LineStyle,
   PriceScaleMode,
@@ -27,22 +26,23 @@ import { paintFrame, paintGrips, paintParts } from "./draw/canvas";
 import { hands, type HandExtras, type Order, type ToolState } from "./draw/hands";
 import { gripsOf, inkOf, ON_BARS, partsOf, type Env, type Part } from "./draw/parts";
 import { placing } from "./draw/place";
-import { ictMachine, ictVisible, type IctResult, type IctSettings } from "./ict";
-import { paintGaps, paintLevels, type IctView } from "./ictPaint";
-import { lengthOf, STUDIES, type Machine, type StudyId } from "./indicators";
+import type { StudyId } from "./indicators";
+import { frameKey, type Instance } from "./instances";
+import { studyLayer, type Values } from "./studyLayer";
 export { DEFAULT_TOOLS, type ToolState } from "./draw/hands";
 
-export type ChartOptions = { style: "candle" | "line" | "area"; zone: number; volume: boolean; lengths?: Partial<Record<StudyId, number>> } & Partial<Record<StudyId, boolean>>;
+/** `inds`: the indicators (lib/instances.ts). `whole`: the ICT indicator is among them; in an older record it still has a place of its own.
+ *  `volume`, `lengths` and the switches `sma`, `ema` ... are only written for an older version of the website. */
+export type ChartOptions = { style: "candle" | "line" | "area"; zone: number; inds: Instance[]; whole?: true; volume: boolean; lengths?: Partial<Record<StudyId, number>> } & Partial<Record<StudyId, boolean>>;
 /** What not every chart needs. */
 export type EngineExtras = HandExtras & {
   credit?: boolean; // the website has the notice and the link to TradingView on its Credits page and in Chart settings, so the logo on the chart is not needed
   onEdge?: () => void; // the person is near the oldest candle
-  onValues?: (values: Partial<Record<StudyId, (number | null)[]>>) => void; // indicator values under the pointer, or the newest
+  onValues?: (values: Values) => void; // indicator values under the pointer, or the newest, by the id of the instance
   view?: View | null;
   drawings?: Drawings; // the drawings of this symbol, the same for all its timeframes. Without it they are temporary
   shutAtWeekends?: boolean; // what to expect of this symbol when no weekend is among the loaded candles
   point?: number; // the broker's smallest price step
-  ict?: IctSettings | null; // "Dlow ICT Liquidity & FVG", when it is on the chart
   closed?: boolean; // the last candle has closed (a replay). Live, it is still running
   // For charts beside each other. Moments and prices, never pixels.
   onCross?: (at: Cross | null) => void; // where the person points in this chart
@@ -92,10 +92,10 @@ export type Engine = {
   view: () => View | null;
   /** The website now knows whose drawings these are. What was drawn until then, without an owner, is added to them; not with `bring` false. */
   attach: (drawings: Drawings, bring?: boolean) => void;
-  /** "Dlow ICT Liquidity & FVG": new settings, or null to take it off. The chart itself stays as it is. */
-  ict: (s: IctSettings | null) => void;
-  /** What the indicator found, or null when it is off or not shown on this timeframe. */
-  ictResult: () => IctResult | null;
+  /** The indicators from now on. Only what has changed among them is painted again; the chart itself stays as it is. */
+  indicators: (list: Instance[]) => void;
+  /** What an indicator that paints for itself has found (ICT), or null when it is not shown now. */
+  found: (id: string) => unknown;
   /** Shows this part of the chart, counted from the newest candle. */
   place: (view: View) => void;
   /** Moves the chart until this moment is at its right edge; the zoom stays. */
@@ -118,7 +118,7 @@ export function createEngine(
   digits: number,
   step: number,
   initial: Bar[],
-  opts: ChartOptions,
+  opts: Pick<ChartOptions, "style" | "zone" | "inds">,
   onTools: (s: ToolState) => void,
   onHover: (b: Bar | null) => void,
   askText: (done: (text: string) => void) => void,
@@ -134,23 +134,7 @@ export function createEngine(
   let round = 0; // counts the changes of the time axis
   let reach: ReturnType<typeof setTimeout> | undefined;
   let request = () => {};
-  /* "Dlow ICT Liquidity & FVG" (painted further down). It reads closed candles only: the newest candle is taken as the running one. Each
-     candle that closes is read once (ictPush); the whole history only when the candles or the settings change (ictAll). */
-  let ict: IctSettings | null = extras.ict ?? null;
-  let ictRun: ReturnType<typeof ictMachine> | null = null;
-  let ictOut: IctResult | null = null;
-  let over = !!extras.closed; // the last candle has closed too, so it is read as well
-  const ictHere = () => !!ict && (!ict.frames || !extras.tf || ict.frames.includes(extras.tf));
-  function ictAll(list = bars) {
-    ictRun = ictHere() ? ictMachine(ict!, point) : null;
-    if (ictRun) for (const b of (over ? list : list.slice(0, -1)).slice(-ict!.lookback)) ictRun.push(b);
-    ictOut = ictRun?.result() ?? null;
-  }
-  function ictPush(...some: Bar[]) {
-    if (!ictRun || !some.length) return;
-    for (const b of some) ictRun.push(b); // one that it has read already changes nothing
-    ictOut = ictRun.result();
-  }
+  let over = !!extras.closed; // the last candle has closed too (a replay)
   const local = (t: number | Time) => new Date((Number(t) + opts.zone * 3600) * 1e3);
   const dayMonth = (d: Date) => d.getUTCDate() + " " + d.toLocaleString("en", { month: "short", timeZone: "UTC" });
   const hhmm = (d: Date) => d.toISOString().slice(11, 16);
@@ -159,7 +143,7 @@ export function createEngine(
     return look.sky ? { type: ColorType.VerticalGradient as const, topColor: look.sky, bottomColor: th.canvas } : { type: ColorType.Solid as const, color: th.canvas };
   }
   function margins() {
-    const [top, bottom] = [look.top ?? (el.clientWidth < 530 ? 0.186 : 0.144), look.bottom ?? (opts.volume ? 0.205 : 0.1)];
+    const [top, bottom] = [look.top ?? (el.clientWidth < 530 ? 0.186 : 0.144), look.bottom ?? (studies?.strip() ? 0.205 : 0.1)];
     return { top, bottom };
   }
   /** A plain arrow and a dot have no lines. The dot and the arrow themselves are the cursor of the page (native.css). */
@@ -168,6 +152,7 @@ export function createEngine(
     return { color: look.cross, style: CROSS[look.crossStyle], labelBackgroundColor: "#323a47", visible, labelVisible: visible && look.labels };
   }
   let hand: ReturnType<typeof hands> | undefined;
+  let studies: ReturnType<typeof studyLayer> | undefined;
 
   const chart = createChart(el, {
     autoSize: true,
@@ -239,63 +224,32 @@ export function createEngine(
             ...candles(look),
             priceLineColor: priceColor(),
           });
-  const volume = chart.addSeries(HistogramSeries, {
-    priceLineVisible: false,
-    lastValueVisible: false,
-    priceScaleId: "vol",
-    priceFormat: { type: "volume" },
-    visible: opts.volume,
-  });
-  volume.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
-  const paint = (color: string) => th[color as "sma"];
-  let panes = 0;
-  const studies = STUDIES.filter((x) => opts[x.id]).map((study) => {
-    const pane = study.pane === "own" ? ++panes : 0;
-    const precision = study.id === "rsi" ? 2 : digits;
-    const lines = study.lines.map((l) =>
-      chart.addSeries(
-        l.kind === "histogram" ? HistogramSeries : LineSeries,
-        {
-          color: paint(l.color),
-          priceLineVisible: false,
-          lastValueVisible: false,
-          crosshairMarkerVisible: false,
-          ...(l.kind === "histogram" ? {} : { lineWidth: (study.id === "bb" ? 1 : 2) as 1 | 2 }),
-          priceFormat: { type: "price" as const, precision, minMove: 10 ** -precision },
-        },
-        pane,
-      ),
-    );
-    const guides = (study.guides ?? []).map((price) => lines[0].createPriceLine({ price, color: th.cross, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: "" }));
-    if (pane) lines[0].priceScale().applyOptions({ scaleMargins: { top: 0.16, bottom: 0.1 } });
-    return { study, lines, guides, machine: null as unknown as Machine, now: [] as (number | null)[] };
-  });
-  if (panes) chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3.2));
-  const studyPoint = (n: number, value: number, time: number, kind?: string): any =>
-    kind === "histogram" ? { time, value, color: (value >= 0 ? th.up : th.down) + "99" } : { time, value };
-  const studyValues = (pick: (x: (typeof studies)[number]) => (number | null)[]) => extras.onValues?.(Object.fromEntries(studies.map((x) => [x.study.id, pick(x)])));
-  let hovering = false;
-  function studyAll(next: Bar[]) {
-    for (const x of studies) {
-      x.machine = x.study.make(lengthOf(x.study, opts.lengths));
-      const out = next.map((b, i) => (i < next.length - 1 ? x.machine.push(b) : x.machine.peek(b)));
-      x.lines.forEach((l, n) => l.setData(out.flatMap((v, i) => (v[n] === null ? [] : [studyPoint(n, v[n]!, next[i].time, x.study.lines[n].kind)]))));
-      x.now = out.at(-1)!;
-    }
-    if (!hovering) studyValues((x) => x.now);
-  }
-  /** Only the running candle, and the one that has just closed. */
-  function studyTail(next: Bar[], rolled: boolean) {
-    for (const x of studies) {
-      const put = (b: Bar, v: (number | null)[]) => x.lines.forEach((l, n) => v[n] !== null && l.update(studyPoint(n, v[n]!, b.time, x.study.lines[n].kind)));
-      if (rolled) put(next.at(-2)!, x.machine.push(next.at(-2)!));
-      put(next.at(-1)!, (x.now = x.machine.peek(next.at(-1)!)));
-    }
-    if (!hovering) studyValues((x) => x.now);
-  }
+  /** Text of the price scale in the other panes too. */
+  const scales = () => chart.panes().forEach((_, i) => chart.priceScale("right", i).applyOptions({ textColor: look.price, borderColor: th.grid }));
   const dataOf = (b: Bar): any => (opts.style === "candle" ? { ...b, time: b.time } : { time: b.time, value: b.close });
-  const vol = (b: Bar): any => ({ time: b.time, value: b.volume, color: b.close >= b.open ? look.vol.up : look.vol.down });
   const ts = chart.timeScale();
+  // The indicators, each with its own lines and panes. What they paint themselves lies below the drawings, which are attached later.
+  let strip = false;
+  studies = studyLayer({
+    chart,
+    main,
+    look: () => look,
+    digits,
+    point,
+    step,
+    frame: extras.tf && frameKey(extras.tf),
+    bars: () => bars,
+    closed: () => over,
+    screen: (t, p) => geo.screen({ t, p }),
+    onValues: extras.onValues,
+    onPlaces: () => {
+      if (strip !== studies!.strip()) {
+        strip = !strip;
+        chart.priceScale("right").applyOptions({ scaleMargins: margins() });
+      }
+      if (studies!.panes()) scales();
+    },
+  });
 
   /** Incremental update: only the last one or two bars change on a tick, so the viewport is kept. */
   function update(next: Bar[], reset = false, closed = over) {
@@ -307,17 +261,11 @@ export function createEngine(
     const before = reset && bars !== next ? ts.getVisibleLogicalRange() : null;
     const old = bars;
     if (!reset && (last.time === prevLast.time || rolled)) {
-      for (const b of rolled ? next.slice(-2) : [last]) {
-        main.update(dataOf(b));
-        volume.update(vol(b));
-      }
-      studyTail(next, rolled);
-      if (rolled || over) ictPush(...(rolled ? [next.at(-2)!] : []), ...(over ? [last] : []));
+      for (const b of rolled ? next.slice(-2) : [last]) main.update(dataOf(b));
+      studies!.tail(next, rolled);
     } else {
       main.setData(next.map(dataOf));
-      volume.setData(next.map(vol));
-      studyAll(next);
-      ictAll(next);
+      studies!.all(next);
       if (before) {
         // Older candles were added on the left, or missed ones on the right: the same candles stay in the same place.
         const edge = before.to >= old.length - 1;
@@ -346,6 +294,7 @@ export function createEngine(
     reach = setTimeout(extras.onEdge, 400);
   }
   update(bars, true);
+  studies.set(opts.inds);
 
   function fit(count?: number) {
     chart.priceScale("right").applyOptions({ autoScale: true });
@@ -456,36 +405,6 @@ export function createEngine(
       }));
     });
   }
-  // "Dlow ICT Liquidity & FVG": its two layers.
-  // What is shown of the result: chosen again only when the result, the settings or the latest price change (lib/ict.ts, ictVisible).
-  let ictPicked: { r: IctResult; s: IctSettings; price: number | null; shown: IctResult } | null = null;
-  const ictShown = () => {
-    const price = bars.at(-1)?.close ?? null;
-    if (!ictPicked || ictPicked.r !== ictOut || ictPicked.s !== ict || ictPicked.price !== price) ictPicked = { r: ictOut!, s: ict!, price, shown: ictVisible(ictOut!, ict!, price, point) };
-    return ictPicked.shown;
-  };
-  const ictView = (w: number, h: number): IctView => ({ w, h, at: (t, p) => geo.screen({ t, p }), lastTime: bars.at(-1)!.time, step, digits });
-  const ictLayer = (zOrder: "bottom" | "normal") => ({
-    zOrder: () => zOrder,
-    renderer: () => ({
-      draw: (target: any) => {
-        if (!ictOut || !ict) return;
-        const shown = ictShown();
-        target.useMediaCoordinateSpace(({ context: ctx, mediaSize }: Media & { mediaSize: { width: number; height: number } }) =>
-          (zOrder === "bottom" ? paintGaps : paintLevels)(ctx, shown, ict!, ictView(mediaSize.width, mediaSize.height)),
-        );
-      },
-    }),
-  });
-  const ictViews = [ictLayer("bottom"), ictLayer("normal")];
-  let ictRequest = () => {};
-  main.attachPrimitive({
-    attached: (p: any) => {
-      ictRequest = p.requestUpdate;
-    },
-    paneViews: () => ictViews,
-  } as any);
-  ictAll();
   main.attachPrimitive({
     attached: (p: any) => {
       request = p.requestUpdate;
@@ -562,9 +481,9 @@ export function createEngine(
       const y = e.point && !e.paneIndex ? main.coordinateToPrice(e.point.y) : null;
       extras.onCross(e.point && Number.isFinite(i) ? { t: axis.moment(i), p: y === null ? null : Number(y) } : null);
     }
-    hovering = !!(e.point && bars[i]);
+    const hovering = !!(e.point && bars[i]);
     onHover(hovering ? bars[i] : null);
-    studyValues((x) => (hovering ? x.lines.map((l) => (e.seriesData.get(l) as any)?.value ?? null) : x.now));
+    studies!.hover(hovering ? e.seriesData : null);
   });
 
   let cursor = "";
@@ -619,9 +538,6 @@ export function createEngine(
     request();
   }
 
-  /** Text of the price scale in the other panes too. */
-  const scales = () => chart.panes().forEach((_, i) => chart.priceScale("right", i).applyOptions({ textColor: look.price, borderColor: th.grid }));
-  if (panes) scales();
   function recolor(next: Paint) {
     if (next === look) return;
     const was = th;
@@ -639,18 +555,14 @@ export function createEngine(
     main.applyOptions({ priceLineVisible: look.line, lastValueVisible: look.last });
     if (before.log !== look.log || before.top !== look.top || before.bottom !== look.bottom)
       chart.priceScale("right").applyOptions({ mode: look.log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal, scaleMargins: margins() });
-    if (before.vol.up !== look.vol.up || before.vol.down !== look.vol.down) volume.setData(bars.map(vol));
     scales();
     if (opts.style === "candle") main.applyOptions({ ...candles(look), priceLineColor: priceColor() });
-    if (JSON.stringify(was) === JSON.stringify(th)) return request(); // only lines, scales or candles: the indicators stay
+    const plain = JSON.stringify(was) === JSON.stringify(th); // only lines, scales or candles
+    if (!plain || JSON.stringify(before.vol) !== JSON.stringify(look.vol)) studies!.recolor();
+    if (plain) return request();
     if (opts.style === "area") main.applyOptions({ topColor: th.accent + "44", bottomColor: th.accent + "00", lineColor: th.accent } as any);
     if (opts.style === "line") main.applyOptions({ color: th.accent } as any);
     chart.applyOptions({ layout: { panes: { separatorColor: th.grid, separatorHoverColor: th.accent + "33" } } });
-    for (const x of studies) {
-      x.lines.forEach((l, n) => l.applyOptions({ color: paint(x.study.lines[n].color) }));
-      x.guides.forEach((g) => g.applyOptions({ color: th.cross }));
-    }
-    studyAll(bars);
     hand!.emit(keepAccent ? { color: th.accent } : {});
   }
   return {
@@ -685,12 +597,8 @@ export function createEngine(
       return r && { from: r.from - bars.length, to: r.to - bars.length };
     },
     attach: (drawings, bring) => hand!.attach(drawings, bring),
-    ict: (next) => {
-      ict = next;
-      ictAll();
-      ictRequest();
-    },
-    ictResult: () => ictOut,
+    indicators: (list) => studies!.set(list),
+    found: (id) => studies!.result(id),
     place: (v) => ts.setVisibleLogicalRange({ from: bars.length + v.from, to: bars.length + v.to }),
     moveTo: (t) => {
       const r = ts.getVisibleLogicalRange();

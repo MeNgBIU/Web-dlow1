@@ -3,6 +3,30 @@
 Start here. Newest entry first. Keep entries short; details belong in the other documents.
 The whole project on one page: `PROJECT_HANDOVER.md`. Open work: `NEXT_TASKS.md`.
 
+## 2026-12-23 03:21: any number of each indicator on a chart (owner's brief, plan approved)
+
+**On 3010 since 2026-12-23 08:13, committed 2026-12-25 (owner asked). NOT pushed.** On top of `bd8477b`. 3010 also has the sign-in pages of 11:15, which are work of their own and not in this commit. Everything in one document: `INDICATOR_INSTANCES.md`.
+- Every indicator, those there are and those to come: adding makes a new one each time. Each has its own settings, colours, opacity, eye, timeframes, name, pane, and Duplicate, Reset, Remove. At most 20 on a chart.
+- New: lengths and signal of MACD, deviation of Bollinger Bands, levels of RSI, price used. RSI, MACD and ATR open a pane of their own; two with the same scale can share one.
+- Files: new `lib/{instances,studyLayer}.ts`, `components/Indicators.tsx`, tests `instances.unit`, `chart-indicators`, `indicators-ui`, `chart-engine/indicators-bench`; changed `lib/{indicators,ictPaint,chartEngine,desk}.ts`,
+  `components/{Chart,Charts,DrawTools,IctSettings,useKept}.tsx/.ts`, `app/native.css`, `package.json` (scripts only), seven tests. No new package, no database change, no server, sign-in or MT5 change.
+- What was saved before is read as a list and only written when something is changed. The older fields are still written, so the older build can come back; it does not know second instances and loses them when it saves.
+- Tests on a copy (FIXTURE, SIMULATED): tsc and build PASS; unit 279/279, chart 42/42, indicators-ui 8/8, market-ui 45/45, desk-ui 16/16, test:ui 29/29, mt5 56/56, market 54/54, **api 49/50**. The one that fails
+  ("public pages carry the website name") looks for the name in one colour: it belongs to the logo work (3010, which has the logo but not this change, sends the same page). NOT corrected here.
+- Tested again before the commit, on `bd8477b` and without the sign-in work (FIXTURE, SIMULATED): tsc and build PASS; unit 279/279, chart 42/42, indicators-ui 8/8, whole market-ui 45/45 (in four parts), desk-ui 16/16, test:ui 29/29, api 50/50, mt5 29 + 27. NOT RUN: test:market and the page suites.
+- Speed: not slower than before; a changed length takes 3 ms instead of 23 ms. 20 indicators with 13 panes: 36 ms for a picture when each one has a new price.
+- On phones and in charts beside each other a legend entry has only the name, the values and `⋯` with everything in it, because of the room.
+- 3010: build `Cuhkg-z_RjxOvEc0zSTXb`, made outside the folder from the tested files (for the market data port 3020). Only 3010 restarted (away 5.2 s), 3020 kept running, no MT5 session was open. Backup `backups/angkor-backup-2026-12-23_081122-866` undamaged;
+  all 28 table counts unchanged, database 9, PILOT, tailnet only. The stored workspace in that backup was read with the new code: the ICT of three charts is taken over.
+- Seen there as a guest with real prices: three EMA with their own length, colour and eye; duplicate, remove, a new visit; two of each of the eight kinds at once while prices moved; two charts with a replay, where EMA 9, 20 and 100, RSI 14 and SMA 50
+  on H1 and M15 (8 values) equal the ones worked out from the candles closed at the clock; 390 and 360 px, Khmer, Midnight; a browser with an older record; 13 page visits without a page error.
+- Way back: stop the 3010 window, put `backups/build-before-indicators-GnJm76j_F9fNidDvyDnTe` in place of `.next`, run the task "Dlowfinancial pilot". The data needs no change, but that build loses second instances when it saves. NOT TESTED.
+- NOT TESTED: a signed-in person on 3010, physical phones, Safari, Firefox; BB, MACD, ATR and ICT not compared by number with real candles. NOT RUN: econ-ui, pnl-ui, accounts-ui, account-ui, academy-ui, brokers-ui (their pages are not touched).
+- Codex review prompt: review the commit "Any number of each indicator on a chart" against `AGENTS.md` and `INDICATOR_INSTANCES.md`. Look for: a change to one instance that works out, paints or removes another; an old record (switches, lengths,
+  ICT in `Prefs.ict` or `chart.ict`) that loses something or is written without a change by the person; a new record that the older build cannot read; ids that differ between two readings of the same record; two devices
+  that overwrite each other for ever; a later candle that reaches an indicator in a replay; lines, panes or price lines left behind after many changes; a pane that jumps to another place or height; ICT that is no longer
+  below the drawings; code that names one kind outside of its entry in `STUDIES`.
+
 ## 2026-12-23 02:47: text that was too large is a little smaller (owner's brief)
 
 **On 3010 since 2026-12-23 02:52 and committed after it (owner asked). NOT pushed.** On top of `cd56d5f`. 3010 also has the logo of 02:27 and the label layout of 00:32, which are work of their own and not in this commit. Every old and new size: `TYPOGRAPHY.md`.

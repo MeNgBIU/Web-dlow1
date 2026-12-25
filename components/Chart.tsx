@@ -29,7 +29,6 @@ import {
   TriangleAlert,
   Undo2,
   WifiOff,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -43,7 +42,9 @@ import type { Cursor, Prefs } from "@/lib/toolPrefs";
 import type { Look } from "@/lib/chartLook";
 import { createEngine, DEFAULT_TOOLS, type ChartOptions, type Cross, type Engine, type ToolState } from "@/lib/chartEngine";
 import { demoBars, fmt, INTERVALS, inkOn, load, mergeBars, mt5Get, save, signed, SYMBOLS, type Bar, type Quote, type Session } from "@/lib/data";
-import { lengthOf, STUDIES, type StudyId } from "@/lib/indicators";
+import type { IctResult } from "@/lib/ict";
+import { frameKey, hasVolume, isOn, listOf, paneOf, switchVolume, toOldIct, withList, type Instance } from "@/lib/instances";
+import type { Values } from "@/lib/studyLayer";
 import { MAIN_TIMEFRAMES, ordered, STEP, TIMEFRAMES, type Tf } from "@/lib/market/candles";
 import { warningOf } from "@/lib/feedWarning";
 import { closesIn, stateOf, type Feed, type MarketFeed } from "@/lib/marketFeed";
@@ -53,12 +54,12 @@ import { AngleButton, AppearanceSettings, DrawingSettings, SymbolSettings } from
 import { DrawingBar, MagnetButton, ManyBar } from "./DrawBar";
 import { ContextMenu, CURSORS, CursorMenu, FavoritesBar, groupTools, Library, MagnetMenu, ObjectManager, RAIL, ShortcutGuide, ToolMenu, toolName, type Menu } from "./DrawTools";
 import { ScaleSettings } from "./LookParts";
-import { Segments } from "./Parts";
+import { Segments, useMedia } from "./Parts";
 import { frameName, TimeframeList, useFit, type Kept } from "./Timeframes";
 import { Asset, DrawIcon, Modal, Pop, type T } from "./ui";
 import { useSlide } from "./motion";
 import { ToolIcon } from "./ToolIcon";
-import { ICT_NAME, IctSettingsDialog } from "./IctSettings";
+import { StudyChips, StudyMenu, StudySettings, StudyWindow, type StudyTab } from "./Indicators";
 import type { Place } from "./useBoards";
 import { useReplay } from "./useReplay";
 
@@ -222,6 +223,7 @@ function NativeNotice({ t, feed, state, sym, tf, bars, loading, priced, select, 
 
 export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, session, workspace, choose, setTF, full, expand, watch, native = false, select, host, opts: given, setOpts, look, setLook, prefs, setPrefs, board: boardOf }: Props & Mine & { host?: Host }) {
   const opts = useSame(given);
+  const base = useSame({ style: opts.style, zone: opts.zone }); // what the chart is made with; its indicators come and go on it
   const [tools, setTools] = useState<ToolState>(DEFAULT_TOOLS);
   const [dialog, setDialog] = useState("");
   const [used, setUsed] = useState(FIRST); // the last tool of each group
@@ -279,7 +281,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
   const feedNow = host?.feed ?? NO_FEED;
   const serverZone = host?.serverZone ?? true;
   const [favorites, setFavorites, kept] = host?.favorites ?? [MAIN_TIMEFRAMES, () => {}, "guest" as Kept];
-  const [values, setValues] = useState<Partial<Record<StudyId, (number | null)[]>>>({});
+  const [values, setValues] = useState<Values>({});
   const hostRef = useRef(host);
   hostRef.current = host;
   const toolsRef = useRef(tools);
@@ -316,14 +318,30 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
     paintRef.current = paint;
     engine.current?.recolor(paint); // the same chart, view and price stream
   }, [paint]);
-  // "Dlow ICT Liquidity & FVG": a change of its settings is painted on the same chart; nothing is loaded again.
-  const ictNow = prefs.ict.on && prefs.ict.shown ? prefs.ict.s : null;
-  const [, ictPainted] = useState(0); // a new picture of what it found, for its settings
+  // The indicators: a change of one is painted on the same chart, which leaves the others alone and loads nothing again.
+  const inds = useMemo(() => listOf(opts, prefs.ict), [opts, prefs.ict]);
+  const indsRef = useRef(inds);
+  indsRef.current = inds;
+  const [, painted] = useState(0); // what an indicator has found is new, for its settings
   useEffect(() => {
-    engine.current?.ict(ictNow);
-    ictPainted((n) => n + 1);
-  }, [ictNow]);
-  const ict = (patch: Partial<typeof prefs.ict>) => setPrefs({ ...prefs, ict: { ...prefs.ict, ...patch } });
+    engine.current?.indicators(inds);
+    painted((n) => n + 1);
+  }, [inds]);
+  const setInds = (next: Instance[]) => {
+    if (next === inds) return;
+    setOpts(withList(opts, next));
+    // An older version of the website, and the next ICT indicator that is added, find the settings of the first one where they always were.
+    const old = toOldIct(next, prefs.ict);
+    if (JSON.stringify(old) !== JSON.stringify({ on: prefs.ict.on, shown: prefs.ict.shown, s: prefs.ict.s })) setPrefs({ ...prefs, ict: { ...prefs.ict, ...old } });
+  };
+  const small = useMedia("(max-width: 760px), (max-height: 500px) and (pointer: coarse)");
+  const [study, setStudy] = useState<{ id: string; tab?: StudyTab }>({ id: "" }); // whose settings are open
+  const [studyMenu, setStudyMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const openStudy = (id: string, tab?: StudyTab) => {
+    setStudyMenu(null);
+    setStudy({ id, tab });
+    setDialog("study");
+  };
   const askText = (done: (s: string) => void) => {
     textDone.current = done;
     setDialog("text");
@@ -376,7 +394,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           d,
           step,
           next,
-          native ? { ...opts, zone: localZone ?? 0 } : opts,
+          { ...base, inds: indsRef.current, ...(native && { zone: localZone ?? 0 }) },
           setTools,
           setHover,
           askText,
@@ -392,7 +410,6 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             keep: prefsRef.current.keep,
             cursor: prefsRef.current.cursor,
             looks: (type) => prefsRef.current.defaults[type],
-            ict: prefsRef.current.ict.on && prefsRef.current.ict.shown ? prefsRef.current.ict.s : null,
             point: info()?.point,
             onSettings: () => openDrawing(),
             onMenu: (at, id) => setMenu({ ...at, id }),
@@ -527,7 +544,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, sym, tf, opts, picked, native, localZone, past ? replay : null, market]);
+  }, [session, sym, tf, base, picked, native, localZone, past ? replay : null, market]);
 
   useEffect(() => {
     setRange("");
@@ -863,33 +880,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           </div>
           <div className="legends">
             {past && <span className="replaymark">REPLAY</span>}
-            {opts.volume && (
-              <span>
-                Vol <b className={up ? "pos" : "neg"}>{fmt(shown.volume, 0)}</b>
-              </span>
-            )}
-            {STUDIES.filter((x) => opts[x.id]).map((x) => (
-              <span key={x.id} style={{ color: paint.theme[x.lines.at(-1)!.color] }}>
-                {x.short} {x.fixed ?? lengthOf(x, opts.lengths)}
-                {values[x.id]?.some((v) => v !== null) && <b> {values[x.id]!.map((v) => (v === null ? "—" : fmt(v, x.id === "rsi" ? 2 : digits))).join("  ")}</b>}
-              </span>
-            ))}
-            {prefs.ict.on && (
-              <span className="ictchip">
-                <button type="button" className="ictname" title={t("ការកំណត់", "Settings") + ": " + ICT_NAME} onClick={() => setDialog("ict")}>
-                  ICT Liq & FVG
-                </button>
-                <button type="button" aria-pressed={!prefs.ict.shown} aria-label={(prefs.ict.shown ? t("លាក់", "Hide") : t("បង្ហាញ", "Show")) + ": " + ICT_NAME} title={prefs.ict.shown ? t("លាក់", "Hide") : t("បង្ហាញ", "Show")} onClick={() => ict({ shown: !prefs.ict.shown })}>
-                  {prefs.ict.shown ? <Eye size={13} /> : <EyeOff size={13} />}
-                </button>
-                <button type="button" aria-label={t("ការកំណត់", "Settings") + ": " + ICT_NAME} title={t("ការកំណត់", "Settings")} onClick={() => setDialog("ict")}>
-                  <Settings2 size={13} />
-                </button>
-                <button type="button" aria-label={t("ដកចេញ", "Remove") + ": " + ICT_NAME} title={t("ដកចេញ", "Remove")} onClick={() => ict({ on: false })}>
-                  <X size={13} />
-                </button>
-              </span>
-            )}
+            <StudyChips t={t} list={inds} change={setInds} values={values} look={paint} digits={digits} frame={frameKey(tf)} up={up} few={small || host?.multi ? 3 : 8} brief={small || !!host?.multi} active={!host || host.active} open={openStudy} more={(id, at) => setStudyMenu({ id, ...at })} />
             {past && growing && <span title={t("ផ្នែកនៃទៀននេះដែលបានជួញដូររួច នៅពេលនោះ ពីទៀនតូចៗពិតប្រាកដ", "What had been traded of this candle at that moment, from real smaller candles")}>{t("មិនទាន់បិទ", "Not closed yet")}</span>}
             {left !== null && (
               <span title={t("ទៀនបច្ចុប្បន្ននឹងបិទក្នុង", "The running candle closes in")}>
@@ -1115,45 +1106,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
         </Modal>
       )}
       {dialog === "ind" && (
-        <Modal title={t("សូចនាករ", "Indicators")} close={closeDialog}>
-          <label className="check">
-            Volume{native && " (tick)"}
-            <input type="checkbox" checked={opts.volume} onChange={() => setOption({ volume: !opts.volume })} />
-          </label>
-          {STUDIES.map((x) => (
-            <div key={x.id} className="check study">
-              <label htmlFor={"study-" + x.id}>
-                {x.name}
-                {x.fixed && <small> {x.fixed}</small>}
-              </label>
-              {!x.fixed && opts[x.id] && (
-                <input
-                  type="number"
-                  min={2}
-                  max={400}
-                  aria-label={x.name + " · " + t("រយៈពេល", "length")}
-                  defaultValue={lengthOf(x, opts.lengths)}
-                  onChange={(e) => {
-                    const n = +e.target.value;
-                    if (Number.isInteger(n) && n >= 2 && n <= 400) setOption({ lengths: { ...opts.lengths, [x.id]: n } });
-                  }}
-                />
-              )}
-              <input id={"study-" + x.id} type="checkbox" checked={!!opts[x.id]} onChange={() => setOption({ [x.id]: !opts[x.id] })} />
-            </div>
-          ))}
-          <h3 className="studygroup">ICT / Smart Money Concepts</h3>
-          <div className="check study">
-            <label htmlFor="study-ict">{ICT_NAME}</label>
-            {prefs.ict.on && (
-              <button type="button" className="ic" aria-label={t("ការកំណត់", "Settings") + ": " + ICT_NAME} title={t("ការកំណត់", "Settings")} onClick={() => setDialog("ict")}>
-                <Settings2 size={17} />
-              </button>
-            )}
-            <input id="study-ict" type="checkbox" checked={prefs.ict.on} onChange={() => ict({ on: !prefs.ict.on, shown: true })} />
-          </div>
-          <p className="muted">{t("សូចនាករផ្ទាល់ខ្លួនរបស់អ្នកនឹងបន្ថែមនៅដំណាក់កាលក្រោយ។", "Your custom indicator is planned for a later phase.")}</p>
-        </Modal>
+        <StudyWindow t={t} list={inds} change={setInds} native={native} ict={prefs.ict.s} open={openStudy} close={closeDialog} />
       )}
       {dialog === "time" && (
         <Modal title={native ? t("Timeframe", "Timeframes") : "Timeframe"} close={closeDialog}>
@@ -1211,7 +1164,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           </div>
           {part === "symbol" && <SymbolSettings t={t} who={who} look={look} change={setLook} site={theme} candles={opts.style === "candle"} />}
           {part === "scene" && <AppearanceSettings t={t} who={who} look={look} change={setLook} site={theme} prefs={prefs} setPrefs={setPrefs} />}
-          {part === "scale" && <ScaleSettings t={t} who={who} look={look} change={setLook} auto={() => act("auto")} usual={{ top: (plot.current?.clientWidth ?? 999) < 530 ? 19 : 14, bottom: opts.volume ? 21 : 10 }} />}
+          {part === "scale" && <ScaleSettings t={t} who={who} look={look} change={setLook} auto={() => act("auto")} usual={{ top: (plot.current?.clientWidth ?? 999) < 530 ? 19 : 14, bottom: inds.some((x) => x.type === "vol" && !paneOf(x) && isOn(x, frameKey(tf))) ? 21 : 10 }} />}
           {part !== "general" && host?.everywhere && (
             <button className="outline everywhere" onClick={host.everywhere}>
               {t("ប្រើរូបរាងនេះលើគ្រប់ក្រាហ្វ", "Use this look on all charts")}
@@ -1221,7 +1174,7 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
             <label>
               <ChartColumn />
               <span>{t("បរិមាណ (Volume)", "Volume")}</span>
-              <input type="checkbox" checked={opts.volume} onChange={() => setOption({ volume: !opts.volume })} />
+              <input type="checkbox" checked={hasVolume(inds)} onChange={() => setInds(switchVolume(inds, !hasVolume(inds)))} />
             </label>
             <label>
               <Clock3 />
@@ -1314,9 +1267,24 @@ export default function Chart({ theme, quote, feed, favorite, star, t, sym, tf, 
           }}
         />
       )}
-      {dialog === "ict" && (
-        <IctSettingsDialog t={t} who={who} prefs={prefs} setPrefs={setPrefs} frames={native ? [...TIMEFRAMES] : Object.keys(INTERVALS)} found={engine.current?.ictResult() ?? null} close={closeDialog} />
+      {dialog === "study" && (
+        <StudySettings
+          key={study.id + study.tab}
+          t={t}
+          who={who}
+          id={study.id}
+          first={study.tab}
+          list={inds}
+          change={setInds}
+          look={paint}
+          frames={native ? [...TIMEFRAMES] : Object.keys(INTERVALS).map(frameKey)}
+          found={(engine.current?.found(study.id) ?? null) as IctResult | null}
+          presets={prefs.ict.presets}
+          setPresets={(presets) => setPrefs({ ...prefs, ict: { ...prefs.ict, presets } })}
+          close={closeDialog}
+        />
       )}
+      {studyMenu && <StudyMenu t={t} list={inds} change={setInds} id={studyMenu.id} at={studyMenu} open={openStudy} close={() => setStudyMenu(null)} />}
       {dialog === "objects" && (
         <ObjectManager
           t={t}

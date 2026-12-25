@@ -12,11 +12,12 @@ It is **not** a signal to buy or sell, and it places no trades. The exact rules:
 
 ## Add it, hide it, remove it
 1. On the chart, press **Indicators** (the ƒx button).
-2. Under **ICT / Smart Money Concepts**, tick **Dlow ICT Liquidity & FVG**. It can be added once.
-3. Its name appears at the top left of the chart, beside the volume: **ICT Liq & FVG**, with three buttons:
+2. Under **ICT / Smart Money Concepts**, press **Dlow ICT Liquidity & FVG**. Each press adds another one with its own settings.
+3. Its name appears at the top left of the chart, beside the volume: **ICT Liq & FVG**, with these buttons (on a phone they are all behind `⋯`):
    - the eye hides or shows it (the settings stay),
    - the sliders open its settings (pressing the name does the same),
-   - × removes it.
+   - × removes it,
+   - `⋯` has Duplicate, Rename and Reset settings.
 
 A member's choice and settings follow the account to every device. A guest's stay in this browser.
 

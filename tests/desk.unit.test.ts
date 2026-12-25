@@ -18,7 +18,7 @@ test("nothing saved, or something broken, is one chart as usual", () => {
 });
 
 test("what is saved comes back the same, and a second reading changes nothing", () => {
-  let d = put(big("6"), 3, { sym: "USDJPY", tf: "M1", opts: { style: "line", zone: 0, volume: false, rsi: true, lengths: { rsi: 21 } } });
+  let d = put(big("6"), 3, { sym: "USDJPY", tf: "M1", opts: { style: "line", zone: 0, volume: false, rsi: true, lengths: { rsi: 21 } } as any }); // as an older version saved it
   d = { ...d, active: 3, sync: { symbol: false, tf: true, cross: false, time: true, drawings: false }, replay: { sync: false, speed: 10, step: "M5" } };
   const once = cleanDesk(JSON.parse(JSON.stringify(d)));
   assert.equal(JSON.stringify(cleanDesk(JSON.parse(JSON.stringify(once)))), JSON.stringify(once));

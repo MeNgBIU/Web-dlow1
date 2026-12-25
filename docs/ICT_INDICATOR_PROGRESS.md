@@ -7,8 +7,8 @@ Branch: `ict-liquidity-fvg`, on top of `chart-upgrade-task-o` (pull request #1).
 ## Phase 00: audit (done)
 - Lightweight Charts **5.4.0**. Indicators live in `lib/indicators.ts` (machines that read closed candles once); the engine feeds them in
   `lib/chartEngine.ts` (`studyAll` on new history, `studyTail` per tick and per closed candle).
-- A change of the existing indicators' options re-creates the chart (`opts` is a dependency of the engine effect in `components/Chart.tsx`).
-  The ICT indicator does not: its settings go to `engine.ict(settings)`, which repaints the same chart.
+- Since 2026-12-23 it is one of the indicators of `INDICATOR_INSTANCES.md`: it can be on a chart several times, and `engine.indicators(list)`
+  and `engine.found(id)` replace `engine.ict` and `engine.ictResult`. Detection, painting and settings are as they were.
 - Bar Replay and Multi-Chart Layout: built 2026-12-23 (`BAR_REPLAY_MULTI_CHART.md`), on 3010 since 01:57. When this indicator was made they did not exist.
 - Settings storage: the person's tool settings (`lib/toolPrefs.ts`, `Prefs`) already follow the account (`/api/market/tools`,
   `user_settings` key `chart-tools`) and stay in the browser for a guest. The indicator's settings and presets were added there (`Prefs.ict`).
@@ -18,15 +18,15 @@ Branch: `ict-liquidity-fvg`, on top of `chart-upgrade-task-o` (pull request #1).
 |---|---|---|
 | Detection (BSL, SSL, equal highs/lows, consumption, FVG, filters, 4 mitigation methods, limits) | `lib/ict.ts` | done, unit tests 19/19 |
 | Painting (gaps behind the candles, levels and labels above; not clickable) | `lib/ictPaint.ts` | done, seen on a copy (FIXTURE), desktop and phone, light and dark |
-| Engine: closed candles only, one candle per close, whole history only on new history or new settings | `lib/chartEngine.ts` (`ict`, `ictResult`) | done; speed measured (`ICT_INDICATOR_TEST_REPORT.md`) |
+| Engine: closed candles only, one candle per close, whole history only on new history or new settings | `lib/studyLayer.ts` (`painted`) | done; speed measured (`ICT_INDICATOR_TEST_REPORT.md`) |
 | Settings (Inputs, Style, Visibility, General with defaults and presets) | `components/IctSettings.tsx` | done, browser test PASS (FIXTURE) |
-| Indicators menu (group "ICT / Smart Money Concepts"), legend chip (settings, show/hide, remove) | `components/Chart.tsx`, `app/native.css` | done, browser test PASS (FIXTURE) |
+| Indicators menu (group "ICT / Smart Money Concepts"), legend chip (settings, show/hide, remove) | `components/Indicators.tsx`, `app/native.css` | done, browser test PASS (FIXTURE) |
 | Stored settings checked and bounded | `lib/ict.ts` `cleanIct`, `lib/toolPrefs.ts` | done, unit test |
 
 ## Replay and multi-chart
 - Replay: `calcIct(barsUpToReplayTime, settings, tick)` gives exactly what was known at that time; going back is the same call with fewer
   candles. Every level and gap carries its confirmation time. A replay feature must give only closed candles up to its clock.
-- Multi-chart: each chart has its own engine, so its own indicator state; the first chart uses the settings of the person, charts 2 to 6 can have their own (`ict` of a chart in `lib/desk.ts`).
+- Multi-chart: each chart has its own engine, so its own indicator state; each instance has its own settings (`inds` of a chart). Those of the first one on the first chart are also kept in `Prefs.ict`, for an older version of the website.
 - Higher-timeframe overlay: NOT BUILT.
 
 ## Done on 2026-12-21

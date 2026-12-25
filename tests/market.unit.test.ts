@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import type { Bar } from "../lib/data.ts";
 import { warningOf } from "../lib/feedWarning.ts";
-import { lengthOf, STUDIES } from "../lib/indicators.ts";
+import { settingsOf, STUDIES, studyOf, type Settings, type StudyId } from "../lib/indicators.ts";
 import { KEEP, MAIN_TIMEFRAMES, onBoundary, ordered, STEP, TIMEFRAMES, Series, sound, usuallyShut, type Row } from "../lib/market/candles.ts";
 import { closesIn, join, stateOf } from "../lib/marketFeed.ts";
 import { frame } from "../lib/server/market/ws.ts";
@@ -118,8 +118,9 @@ test("time left of the running candle, also for months", () => {
 // ---------- indicators: the incremental machines against plain textbook sums ----------
 const closes = Array.from({ length: 120 }, (_, i) => 100 + 8 * Math.sin(i / 6) + 3 * Math.cos(i / 2.3) + i * 0.03);
 const bars: Bar[] = closes.map((c, i) => ({ time: i + 1, open: closes[i - 1] ?? c, close: c, high: Math.max(c, closes[i - 1] ?? c) + 0.4, low: Math.min(c, closes[i - 1] ?? c) - 0.6, volume: 1 }));
-const run = (id: string, n: number) => {
-  const m = STUDIES.find((s) => s.id === id)!.make(n);
+const make = (id: StudyId, set?: Settings) => studyOf(id).make!(settingsOf(studyOf(id), set));
+const run = (id: StudyId, length?: number, set?: Settings) => {
+  const m = make(id, { ...(length && { length }), ...set });
   return bars.map((b) => m.push(b));
 };
 const near = (a: number | null, b: number) => assert.ok(a !== null && Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
@@ -145,7 +146,7 @@ test("RSI and ATR with Wilder's smoothing", () => {
   near(run("rsi", 14).at(-1)![0], 100 - 100 / (1 + wilder(diff.map((x) => Math.max(x, 0)), 14) / wilder(diff.map((x) => Math.max(-x, 0)), 14)));
   assert.equal(run("rsi", 14)[13][0], null);
   assert.notEqual(run("rsi", 14)[14][0], null);
-  const flat = STUDIES.find((s) => s.id === "rsi")!.make(2);
+  const flat = make("rsi", { length: 2 });
   const same = { time: 1, open: 5, high: 5, low: 5, close: 5, volume: 1 };
   assert.deepEqual([1, 2, 3, 4].map(() => flat.push(same)[0]), [null, null, 50, 50], "a price that never moves is neutral");
   near(run("atr", 14).at(-1)![0], wilder(bars.map((b, i) => (i ? Math.max(b.high, closes[i - 1]) - Math.min(b.low, closes[i - 1]) : b.high - b.low)), 14));
@@ -153,23 +154,34 @@ test("RSI and ATR with Wilder's smoothing", () => {
 
 test("MACD 12, 26, 9", () => {
   const line = closes.map((_, i) => (i < 25 ? null : emaOf(closes.slice(0, i + 1), 12) - emaOf(closes.slice(0, i + 1), 26))).filter((v) => v !== null) as number[];
-  const [h, m, s] = run("macd", 12).at(-1)!;
+  const [h, m, s] = run("macd").at(-1)!;
   near(m, line.at(-1)!);
   near(s, emaOf(line, 9));
   near(h, line.at(-1)! - emaOf(line, 9));
 });
 
 test("looking at the running candle does not change the indicator", () => {
-  for (const study of STUDIES) {
-    const [a, b] = [study.make(study.length), study.make(study.length)];
+  for (const { id } of STUDIES.filter((s) => s.make)) {
+    const [a, b] = [make(id), make(id)];
     for (const x of bars) {
       a.peek({ ...x, close: x.close + 5, high: x.high + 5 });
-      assert.deepEqual(a.peek(x), b.push(x), study.id);
+      assert.deepEqual(a.peek(x), b.push(x), id);
       a.push(x);
     }
   }
-  assert.equal(lengthOf(STUDIES[0], { sma: 9 }), 9);
-  assert.equal(lengthOf(STUDIES[0], { sma: 1 }), 50, "a senseless length is not used");
+});
+
+test("settings of an indicator: another price, other lengths and deviations, and nothing senseless", () => {
+  const highs = bars.map((b) => b.high);
+  near(run("sma", 10, { source: "high" }).at(-1)![0], avg(highs.slice(-10)));
+  near(run("ema", 9, { source: "hlc3" }).at(-1)![0], emaOf(bars.map((b) => (b.high + b.low + b.close) / 3), 9));
+  const last = closes.slice(-20);
+  near(run("bb", 20, { dev: 2.5 }).at(-1)![1], avg(last) + 2.5 * Math.sqrt(avg(last.map((x) => (x - avg(last)) ** 2))));
+  const line = closes.map((_, i) => (i < 12 ? null : emaOf(closes.slice(0, i + 1), 5) - emaOf(closes.slice(0, i + 1), 13))).filter((v) => v !== null) as number[];
+  near(run("macd", undefined, { fast: 5, slow: 13, signal: 4 }).at(-1)![2], emaOf(line, 4));
+  assert.equal(settingsOf(studyOf("sma"), { length: 9 }).length, 9);
+  for (const length of [1, 401, 2.5, "9", null, NaN]) assert.equal(settingsOf(studyOf("sma"), { length }).length, 50, "a senseless length is not used: " + length);
+  assert.equal(settingsOf(studyOf("sma"), { source: "constructor" }).source, "close");
 });
 
 test("a ticket is for one person, for a minute, and cannot be changed", () => {

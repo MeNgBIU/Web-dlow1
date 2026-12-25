@@ -5,7 +5,7 @@ import { Maximize2, Minimize2, Rewind } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BRAND } from "@/lib/brand";
 import { load, save } from "@/lib/data";
-import { apart, arrange, choose, CHOICES, DEFAULT_OPTIONS, LAYOUTS, put, together, type Desk, type Layout } from "@/lib/desk";
+import { apart, arrange, choose, CHOICES, cleanOptions, DEFAULT_OPTIONS, LAYOUTS, put, together, type Desk, type Layout } from "@/lib/desk";
 import { Drawings, MAX_DRAWINGS, newId } from "@/lib/drawings";
 import { STEP, type Tf } from "@/lib/market/candles";
 import { MarketFeed, type Feed } from "@/lib/marketFeed";
@@ -18,7 +18,7 @@ import { ReplayBar } from "./ReplayBar";
 import { useFavorites } from "./Timeframes";
 import { Modal } from "./ui";
 import { useBoards, type Place } from "./useBoards";
-import { deskKind, useKept, useLook, usePrefs, wished, writeOldDesk } from "./useKept";
+import { deskKind, keepOptions, useKept, useLook, usePrefs, wished, writeOldDesk } from "./useKept";
 
 export default function Charts(props: Props) {
   return props.native ? <Workspace {...props} /> : <Solo {...props} />;
@@ -29,14 +29,14 @@ function Solo(props: Props) {
   const [prefs, setPrefs] = usePrefs(props.workspace);
   const [opts, setOpts] = useState(DEFAULT_OPTIONS);
   const board = useBoards(props.workspace);
-  useEffect(() => setOpts(load("options", DEFAULT_OPTIONS)), []);
+  useEffect(() => setOpts(cleanOptions(load("options", DEFAULT_OPTIONS))), []);
   return (
     <Chart
       {...props}
       {...{ look, setLook, prefs, setPrefs, opts, board }}
       setOpts={(next) => {
         setOpts(next);
-        save("options", next);
+        keepOptions(next);
       }}
     />
   );
@@ -289,7 +289,7 @@ function Workspace(props: Props) {
   );
   const likes = useMemo(() => desk.charts.map(({ ict }): Prefs => (ict ? { ...prefs, ict: { ...prefs.ict, ...ict } } : prefs)), [desk.charts, prefs]);
   const setLikes = (i: number, next: Prefs) => {
-    if (!desk.charts[i].ict) return setPrefs(next);
+    if (!i) return setPrefs(next);
     const { presets, ...ict } = next.ict;
     if (!same(ict, desk.charts[i].ict)) change((d) => put(d, i, { ict }));
     const mine = { ...next, ict: { ...prefs.ict, presets } };

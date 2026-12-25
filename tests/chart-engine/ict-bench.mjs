@@ -33,7 +33,7 @@ for (const bars of [1000, 5000, 10000]) {
     return { all: +runs[3].toFixed(2), one: +(one * 1000).toFixed(1), levels: found.levels.length, gaps: found.gaps.length, small: found.filtered.small, weak: found.filtered.weak }; })()`);
   const row = { bars, calc };
   for (const on of [false, true]) {
-    await p.ev(`(() => { window.data = walk(${bars}); make(data, { ict: ${on} ? { ...ictLib.ICT_DEFAULTS, lookback: 10000 } : null }); })()`);
+    await p.ev(`(() => { window.data = walk(${bars}); window.withIct = (set) => [{ id: "vol", type: "vol" }, { id: "ict", type: "ict", set: { ...ictLib.ICT_DEFAULTS, lookback: 10000, ...set } }]; make(data, ${on} ? { opts: { inds: withIct() } } : {}); })()`);
     await sleep(300);
     const hover = await measure(async () => { for (let i = 0; i < 120; i++) await mouse("mouseMoved", 200 + i * 8, 300 + 120 * Math.sin(i / 9)); });
     await mouse("mouseMoved", 700, 845);
@@ -42,7 +42,7 @@ for (const bars of [1000, 5000, 10000]) {
     // A new candle on every frame: far more than any market gives, so the cost of one closed candle shows.
     const closes = await measure(() => p.ev(`new Promise((ok) => { let n = 0; const f = () => { const last = data.at(-1); data = [...data, { time: last.time + 60, open: last.close, high: last.close + 0.4, low: last.close - 0.4, close: last.close + (n % 3 - 1) * 0.3, volume: 20 }]; engine.update(data); ++n < 120 ? requestAnimationFrame(f) : ok(); }; f(); })`));
     // New settings: the whole history again, painted on the same chart.
-    const settings = on ? await p.ev(`(() => { const t = performance.now(); engine.ict({ ...ictLib.ICT_DEFAULTS, lookback: 10000, mitigation: "half", equal: true, tol: 3 }); return +(performance.now() - t).toFixed(2); })()`) : null;
+    const settings = on ? await p.ev(`(() => { const t = performance.now(); engine.indicators(withIct({ mitigation: "half", equal: true, tol: 3 })); return +(performance.now() - t).toFixed(2); })()`) : null;
     row[on ? "with" : "without"] = { hover, pan, ticks, closes, settings };
   }
   rows.push(row);

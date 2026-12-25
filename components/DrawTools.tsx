@@ -302,9 +302,9 @@ export function FavoritesBar({ t, prefs, now, pick, hide }: { t: T; prefs: Prefs
 }
 
 export type Menu = { x: number; y: number; id: string | null };
-type Row = { name: string; icon: ReactNode; do: () => void; keys?: string; off?: boolean; on?: boolean; bad?: boolean } | null;
-/** What can be done with the selected drawings, or with the empty place that was clicked. On a phone it comes up from the bottom. */
-export function ContextMenu({ t, at, s, act, close, settings, manager, help, point }: { t: T; at: Menu; s: ToolState; act: (name: string, value?: string) => void; close: () => void; settings: () => void; manager: () => void; help: () => void; point: string }) {
+export type Row = { name: string; icon: ReactNode; do: () => void; keys?: string; off?: boolean; on?: boolean; bad?: boolean } | null;
+/** A menu at a point of the screen. null is a line between two groups of rows. */
+export function RowMenu({ label, at, rows, close }: { label: string; at: XY; rows: Row[]; close: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ left: at.x, top: at.y, visibility: "hidden" });
   useLayoutEffect(() => {
@@ -316,7 +316,7 @@ export function ContextMenu({ t, at, s, act, close, settings, manager, help, poi
   done.current = close;
   useEffect(() => {
     const away = (e: Event) => !box.current?.contains(e.target as Node) && done.current();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), done.current());
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), e.stopPropagation(), done.current()); // a window below the menu stays open
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("wheel", away, { passive: true });
     window.addEventListener("blur", away);
@@ -328,6 +328,34 @@ export function ContextMenu({ t, at, s, act, close, settings, manager, help, poi
       window.removeEventListener("keydown", esc, true);
     };
   }, []);
+  return (
+    <div className="ctxmenu" ref={box} role="menu" aria-label={label} style={place} onKeyDown={walk} onContextMenu={(e) => e.preventDefault()}>
+      {rows.map((r, i) =>
+        r ? (
+          <button
+            key={r.name}
+            type="button"
+            role={r.on === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={r.on}
+            className={(r.bad ? "bad" : "") + (r.on ? " chosen" : "")}
+            disabled={r.off}
+            onClick={() => {
+              close();
+              r.do();
+            }}
+          >
+            {r.icon}
+            <Keyed name={r.name} keys={r.keys} />
+          </button>
+        ) : i && rows[i - 1] ? (
+          <hr key={i} />
+        ) : null,
+      )}
+    </div>
+  );
+}
+/** What can be done with the selected drawings, or with the empty place that was clicked. On a phone it comes up from the bottom. */
+export function ContextMenu({ t, at, s, act, close, settings, manager, help, point }: { t: T; at: Menu; s: ToolState; act: (name: string, value?: string) => void; close: () => void; settings: () => void; manager: () => void; help: () => void; point: string }) {
   const some = s.list.filter((d) => s.ids.includes(d.id));
   const locked = some.length > 0 && some.every((d) => d.locked);
   const hidden = some.length > 0 && some.every((d) => d.hidden);
@@ -366,31 +394,7 @@ export function ContextMenu({ t, at, s, act, close, settings, manager, help, poi
         { name: t("កំណត់ទិដ្ឋភាពឡើងវិញ", "Reset view"), icon: <RotateCcw />, do: () => act("fit") },
         { name: t("គ្រាប់ចុចរហ័ស", "Keyboard shortcuts"), icon: <kbd>?</kbd>, do: help },
       ];
-  return (
-    <div className="ctxmenu" ref={box} role="menu" aria-label={t("ម៉ឺនុយគំនូរ", "Drawing menu")} style={place} onKeyDown={walk} onContextMenu={(e) => e.preventDefault()}>
-      {rows.map((r, i) =>
-        r ? (
-          <button
-            key={r.name}
-            type="button"
-            role={r.on === undefined ? "menuitem" : "menuitemcheckbox"}
-            aria-checked={r.on}
-            className={(r.bad ? "bad" : "") + (r.on ? " chosen" : "")}
-            disabled={r.off}
-            onClick={() => {
-              close();
-              r.do();
-            }}
-          >
-            {r.icon}
-            <Keyed name={r.name} keys={r.keys} />
-          </button>
-        ) : i && rows[i - 1] ? (
-          <hr key={i} />
-        ) : null,
-      )}
-    </div>
-  );
+  return <RowMenu label={t("ម៉ឺនុយគំនូរ", "Drawing menu")} at={at} rows={rows} close={close} />;
 }
 
 type ManagerProps = {

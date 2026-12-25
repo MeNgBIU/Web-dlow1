@@ -1999,7 +1999,7 @@ const ictMarks = async (p) => {
 const addIct = async (p) => {
   await p.click(".indicators");
   await p.click("#study-ict");
-  await p.until(`!!document.querySelector(".ictchip")`);
+  await p.until(`!!document.querySelector(".indchip[data-type=ict]")`);
   await p.key("Escape");
   await closed(p);
 };
@@ -2010,7 +2010,7 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   const stop = SHOTS ? await p.record() : null; // a short video of the whole walk through
   const CANVAS = `document.querySelector(".plot tr td:nth-child(2) canvas")`;
   await p.click(".indicators");
-  assert.ok(await p.ev(`[...document.querySelectorAll("dialog h3.studygroup")].some((h) => h.textContent === "ICT / Smart Money Concepts") && document.querySelector('label[for="study-ict"]').textContent === "${ICT}"`), "listed in its own group");
+  assert.ok(await p.ev(`[...document.querySelectorAll("dialog h3.studygroup")].some((h) => h.textContent === "ICT / Smart Money Concepts") && document.querySelector("#study-ict").textContent === "${ICT}"`), "listed in its own group");
   await p.key("Escape");
   await closed(p);
   let m = await ictMarks(p);
@@ -2023,7 +2023,7 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   await shot(p, "f1-ict-m5");
   await p.until(`${PREFS}.then((t) => t?.ict.on === true)`);
 
-  await p.click(".ictchip .ictname");
+  await p.click(".indchip[data-type=ict] .indname");
   await p.until(`!!document.querySelector("dialog .ictset")`);
   assert.equal(await tabsOf(p), "Inputs,Style,Visibility,General");
   await shot(p, "f2-ict-inputs");
@@ -2123,18 +2123,18 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   await shot(p, "f9-ict-fvg-look");
   assert.equal(await p.ev(`window.canvas0 === ${CANVAS}`), true, "still the same chart");
 
-  await p.click(".ictchip button", "Hide");
+  await p.click(".indchip[data-type=ict] button", "Hide");
   m = await ictMarks(p);
   assert.deepEqual([m.labels, m.gaps], [[], []], "hidden");
-  await p.click(".ictchip button", "Show");
+  await p.click(".indchip[data-type=ict] button", "Show");
   await on(p, "H1");
   m = await ictMarks(p);
   assert.ok(m.levels.length > 0, "worked out again from the H1 candles");
   await shot(p, "f4-ict-h1");
   await p.open("/?watched#chart");
-  await p.until(`!!document.querySelector(".native .ohlc") && !!document.querySelector(".ictchip")`);
-  await p.click(".ictchip button", "Remove");
-  await p.until(`!document.querySelector(".ictchip")`);
+  await p.until(`!!document.querySelector(".native .ohlc") && !!document.querySelector(".indchip[data-type=ict]")`);
+  await p.click(".indchip[data-type=ict] button", "Remove");
+  await p.until(`!document.querySelector(".indchip[data-type=ict]")`);
   m = await ictMarks(p);
   assert.deepEqual([m.labels, m.gaps], [[], []], "removed");
   await p.until(`${PREFS}.then((t) => t?.ict.on === false)`);
@@ -2147,7 +2147,7 @@ test("Dlow ICT Liquidity & FVG: added from the menu, painted, changed without a 
   await g.until(`!!document.querySelector(".native .plot canvas") && !!document.querySelector(".native .ohlc")`);
   await addIct(g);
   await g.open("/?watched#chart");
-  await g.until(`!!document.querySelector(".native .ohlc") && !!document.querySelector(".ictchip")`);
+  await g.until(`!!document.querySelector(".native .ohlc") && !!document.querySelector(".indchip[data-type=ict]")`);
   assert.ok((await ictMarks(g)).labels.length > 0, "a guest's indicator after a reload");
   assert.deepEqual(g.errors, []);
   await g.close();
@@ -2202,7 +2202,7 @@ test("Dlow ICT Liquidity & FVG, clean chart on M1, M5, M15, H1 and H4: at most 3
   // level and gap, touched and small gaps); the painter itself was not changed, only what it is given. The two pictures of a timeframe are
   // taken in the same minute, so no candle closed between them (taken again if one did).
   const open = async () => {
-    await p.click(".ictchip .ictname");
+    await p.click(".indchip[data-type=ict] .indname");
     await p.until(`!!document.querySelector("dialog .ictset")`);
     await section(p, "General");
   };
@@ -2254,9 +2254,9 @@ test("Dlow ICT Liquidity & FVG on a phone, dark: the legend and the settings fit
     const p = await custom(await native({ width, height, lang, theme: "midnight" }));
     await addIct(p);
     assert.ok((await ictMarks(p)).labels.length > 0, "painted at " + width);
-    assert.deepEqual(await p.ev(OUT(".ictchip")), [], "the legend chip at " + width);
+    assert.deepEqual(await p.ev(OUT(".indchip[data-type=ict]")), [], "the legend chip at " + width);
     await shot(p, `f5-ict-phone-${width}`);
-    await p.click(".ictchip .ictname");
+    await p.click(".indchip[data-type=ict] .indname");
     await p.until(`!!document.querySelector("dialog .ictset")`);
     for (let i = 1; i <= 4; i++) {
       await p.click(`dialog .settabs button:nth-child(${i})`);
@@ -2275,7 +2275,9 @@ test("indicators with their own panes and lengths", { skip }, async () => {
   const p = await native();
   await p.click(".indicators");
   for (const id of ["sma", "ema", "bb", "rsi", "macd", "atr"]) await p.click("#study-" + id);
-  await p.ev(`(() => { const e = document.querySelector('.study input[aria-label^="Relative"]'); e.focus(); e.select() })()`);
+  await p.click(".indrow[data-type=rsi] .indname");
+  await p.until(`!!document.querySelector('dialog input[aria-label="Length"]')`);
+  await p.ev(`(() => { const e = document.querySelector('dialog input[aria-label="Length"]'); e.focus(); e.select() })()`);
   await p.s("Input.insertText", { text: "9" });
   await p.key("Escape");
   await p.until(`/SMA 50 .*EMA 20 .*BB 20 .*RSI 9 .*MACD 12, 26, 9 .*ATR 14 /.test(document.querySelector(".legends").textContent)`);
@@ -2513,7 +2515,7 @@ test("drawing time with six indicators, normal and with a processor slowed four 
   const p = await native();
   await p.click(".times button", "M1");
   await p.click(".indicators");
-  for (const id of ["sma", "ema", "bb", "rsi", "macd", "atr"]) if (!(await p.ev(`document.querySelector("#study-${id}").checked || document.querySelector("#study-${id}").getAttribute("aria-checked") === "true"`))) await p.click("#study-" + id);
+  for (const id of ["sma", "ema", "bb", "rsi", "macd", "atr"]) if (!(await p.ev(`!!document.querySelector(".indrow[data-type=${id}]")`))) await p.click("#study-" + id);
   await p.key("Escape");
   await p.s("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => { const raf = requestAnimationFrame.bind(window), Socket = WebSocket; window.frames = []; window.bars = 0;

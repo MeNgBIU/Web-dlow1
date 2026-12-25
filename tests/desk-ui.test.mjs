@@ -186,16 +186,16 @@ test("replay: indicators come from the candles that are shown; drawings stay apa
   await draw("lines", "Horizontal Line", [0.3, 0.3]);
   await p.until(`${live}.length === 1`);
   await p.click(".indicators");
-  await p.click('dialog label[for="study-ema"]');
-  await p.click('dialog label[for="study-ict"]');
+  await p.click("dialog #study-ema");
+  await p.click("dialog #study-ict");
   await p.click('dialog [aria-label="Close"]');
   const start = Math.floor(serverNow() / 300) * 300 - 40 * 300;
   await begin(p, start);
-  await p.until(`!!document.querySelector(".legends .ictchip")`);
+  await p.until(`!!document.querySelector(".legends [data-type=ict]")`);
   // The EMA of the shown candles, worked out again from the broker's candles until the clock.
-  const { STUDIES, lengthOf } = await import("../lib/indicators.ts");
-  const ema = STUDIES.find((s) => s.id === "ema");
-  const m = ema.make(lengthOf(ema));
+  const { settingsOf, studyOf } = await import("../lib/indicators.ts");
+  const ema = studyOf("ema");
+  const m = ema.make(settingsOf(ema));
   const rows = (await candles(p, "XAUUSD", "M5")).filter((r) => r[0] + 300 <= start);
   let value;
   for (const r of rows) value = m.push({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] })[0];
@@ -252,7 +252,7 @@ test("layouts: one, two, three, four and six charts, each drawn, on one connecti
   await p.click('[title="Chart type"]');
   await p.click("dialog .option", "Line");
   await p.click(".indicators");
-  await p.click('dialog label[for="study-rsi"]');
+  await p.click("dialog #study-rsi");
   await p.click('dialog [aria-label="Close"]');
   await p.until(`document.querySelectorAll(".cell")[4].innerText.includes("RSI")`);
   const now = await cells(p);

@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ICT_DEFAULTS, type Gap, type IctResult, type IctSettings, type Level } from "../lib/ict.ts";
-import { paintGaps, paintLevels, type IctView } from "../lib/ictPaint.ts";
+import { paintGaps, paintLevels, type PaintView } from "../lib/ictPaint.ts";
 
 const T0 = 1_790_000_000;
 const STEP = 60;
 const bar = (i: number) => T0 + i * STEP;
 // 10 px per bar from bar 0 at x = 0; 10 px per price unit, price 100 at y = 0.
-const view = (over: Partial<IctView> = {}): IctView => ({ w: 800, h: 600, at: (t, p) => ({ x: ((t - T0) / STEP) * 10, y: (100 - p) * 10 }), lastTime: bar(40), step: STEP, digits: 2, ...over });
+const view = (over: Partial<PaintView> = {}): PaintView => ({ w: 800, h: 600, at: (t, p) => ({ x: ((t - T0) / STEP) * 10, y: (100 - p) * 10 }), lastTime: bar(40), step: STEP, digits: 2, ...over });
 
 type Call = { op: string; args: number[]; text?: string; font: string; fill: string; stroke: string; width: number; dash: number[]; base: string; alpha: number };
 function recorder() {

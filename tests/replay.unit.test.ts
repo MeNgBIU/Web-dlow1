@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Bar } from "../lib/data.ts";
 import { calcIct, ictMachine, ICT_DEFAULTS } from "../lib/ict.ts";
-import { STUDIES } from "../lib/indicators.ts";
+import { settingsOf, STUDIES } from "../lib/indicators.ts";
 import { onBoundary, STEP, TIMEFRAMES, type Tf } from "../lib/market/candles.ts";
 import { after, before, closedAt, closeOf, cut, openOf, partOf, PATIENCE, Replay, SPEEDS, steppers, until, WARM, type Shown } from "../lib/replay.ts";
 
@@ -293,11 +293,13 @@ test("where the small candles do not reach back, the clock follows the larger on
 
 test("indicators at the clock are those of that moment: the same as if later candles did not exist", () => {
   for (const study of STUDIES) {
-    const all = study.make(study.length);
+    if (!study.make) continue; // the ICT indicator has its own test below
+    const make = () => study.make!(settingsOf(study));
+    const all = make();
     const values = M15.bars.map((b) => all.push(b));
     for (const t of [at("2026-12-14T10:15:00"), at("2026-12-16T18:00:00")]) {
       const { bars } = cut(M15, t);
-      const m = study.make(study.length);
+      const m = make();
       const now = bars.map((b, i) => (i < bars.length - 1 ? m.push(b) : m.peek(b)));
       assert.deepEqual(now, values.slice(0, bars.length), study.id);
     }

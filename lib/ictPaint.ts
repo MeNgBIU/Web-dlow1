@@ -5,7 +5,8 @@ import { fmt } from "./data.ts";
 import type { Gap, IctResult, IctSettings } from "./ict.ts";
 
 type XY = { x: number; y: number };
-export type IctView = {
+/** What a painter needs to know about the part of the chart on screen. */
+export type PaintView = {
   w: number; // width of the price pane
   h: number;
   at: (t: number, p: number) => XY; // a moment and a price on the screen (any moment, also between candles)
@@ -17,9 +18,9 @@ const DASH = { solid: [], dashed: [5, 4], dotted: [1.5, 3] };
 
 /** Where a level or gap ends on the screen: where it was taken or filled; while active, `extendBars` bars past the newest candle (or at
  *  it). Liquidity lines and gaps end at the same place, and never run to the edge of the chart by themselves. */
-const endOf = (v: IctView, s: IctSettings, ended: number | null, extend: boolean) => v.at(ended ?? v.lastTime + (extend ? s.extendBars * v.step : 0), 0).x;
+const endOf = (v: PaintView, s: IctSettings, ended: number | null, extend: boolean) => v.at(ended ?? v.lastTime + (extend ? s.extendBars * v.step : 0), 0).x;
 
-export function paintGaps(ctx: CanvasRenderingContext2D, r: IctResult, s: IctSettings, v: IctView) {
+export function paintGaps(ctx: CanvasRenderingContext2D, r: IctResult, s: IctSettings, v: PaintView) {
   ctx.save();
   for (const g of r.gaps) {
     if (!shown(g, s)) continue;
@@ -57,7 +58,7 @@ export function paintGaps(ctx: CanvasRenderingContext2D, r: IctResult, s: IctSet
   ctx.restore();
 }
 
-export function paintLevels(ctx: CanvasRenderingContext2D, r: IctResult, s: IctSettings, v: IctView) {
+export function paintLevels(ctx: CanvasRenderingContext2D, r: IctResult, s: IctSettings, v: PaintView) {
   ctx.save();
   ctx.font = `600 ${s.labelSize}px Inter, system-ui, sans-serif`;
   const used: { left: number; right: number; top: number; bottom: number }[] = []; // the boxes of the labels already painted

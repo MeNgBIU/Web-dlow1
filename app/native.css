@@ -66,15 +66,6 @@
   bottom: 44px;
   left: 12px;
 }
-.check.study label {
-  flex: 1;
-}
-.check.study input[type="number"] {
-  width: 76px;
-  min-height: 36px;
-  margin: 0 12px 0 0;
-  padding: 0 8px;
-}
 .option .num {
   font-variant-numeric: tabular-nums;
   margin-left: auto;
@@ -629,14 +620,14 @@ dialog.side::backdrop {
   }
 }
 
-/* "Dlow ICT Liquidity & FVG" in the legend: its name opens the settings; the legend itself lets the chart have the pointer. */
-.legends .ictchip {
+/* An indicator in the legend: its name opens its settings; the legend itself lets the chart have the pointer. */
+.legends .indchip {
   pointer-events: auto;
   align-items: center;
   gap: 1px;
   display: inline-flex;
 }
-.ictchip button {
+:is(.indchip, .legends) > button {
   color: var(--muted);
   font: inherit;
   background: none;
@@ -647,18 +638,132 @@ dialog.side::backdrop {
   display: inline-flex;
   align-items: center;
 }
-.ictchip .ictname {
+.legends > .indmore {
+  pointer-events: auto;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+}
+.indchip .indname {
   color: var(--text);
+  text-align: left;
   font-weight: 500;
 }
+.indchip > span.indname {
+  padding: 0 4px;
+}
+.indchip.off .indname {
+  color: var(--muted);
+}
+.indchip b i {
+  font-style: normal;
+}
 @media (hover: hover) {
-  .ictchip button:hover {
+  :is(.indchip, .legends) > button:hover {
     background: var(--hover, color-mix(in srgb, var(--muted) 14%, transparent));
     color: var(--text);
   }
 }
-.ictchip button[aria-pressed="true"] {
+.indchip > button[aria-pressed="true"] {
   color: var(--down, #e0606e);
+}
+/* The window "Indicators": those on the chart, and those to add. */
+.studygroup > span {
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+.indlist,
+.indadd {
+  flex-direction: column;
+  display: flex;
+}
+.indrow {
+  border-top: 1px solid var(--subline);
+  align-items: center;
+  min-height: 48px;
+  display: flex;
+}
+.indrow:first-child {
+  border-top: 0;
+}
+.indrow .indname {
+  color: var(--text);
+  text-align: left;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  flex: 1;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+  font-size: var(--t14);
+  font-weight: 500;
+  display: flex;
+}
+.indrow .indname > * {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+.indrow small,
+.addstudy small {
+  color: var(--muted);
+  font-size: var(--t12);
+  font-weight: 400;
+}
+.indrow.off .indname > span {
+  color: var(--muted);
+}
+.indrow .ic {
+  flex: none;
+  width: 36px;
+  height: 40px;
+}
+.indrow .ic[aria-pressed="true"] {
+  color: var(--down, #e0606e);
+}
+.addstudy {
+  color: var(--text);
+  text-align: left;
+  border-radius: var(--rs);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  font-size: var(--t14);
+  font-weight: 500;
+  display: flex;
+}
+.addstudy > span {
+  margin-right: auto;
+}
+.addstudy svg {
+  color: var(--focus);
+  flex: none;
+}
+.addstudy:disabled {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  :is(.addstudy, .indrow .indname):not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+.indacts {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  display: flex;
+}
+.indacts .btn-flat {
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  display: inline-flex;
+}
+.indacts .bad {
+  color: var(--down);
 }
 h3.studygroup,
 .ictset h3 {
@@ -672,8 +777,11 @@ h3.studygroup,
   margin-top: 2px;
 }
 @media (pointer: coarse), (max-width: 760px) {
-  .ictchip button {
-    min-width: 30px;
+  .native .legends {
+    gap: 0 4px;
+  }
+  :is(.indchip, .legends) > button {
+    min-width: 28px;
     min-height: 30px;
     justify-content: center;
   }
